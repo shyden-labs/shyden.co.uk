@@ -97,18 +97,19 @@ if (form) {
     });
   }
 
-  // ── the tool's three built collapsible sections ─────────────────────────
-  // Student details, Grouping options, Import / export. Same reason this is
-  // wired here, ahead of `reduceMotion`'s throw site below, as #cg-howto's
-  // own toggle just above: a mid-module failure further down must not be
-  // able to leave any section header un-openable. Unlike #cg-howto, nothing
-  // here is read from or written to `remember` -- design doc section 11
-  // names exactly two UI preferences allowed to persist (the how-to
-  // collapsed state, and a later print panel), and these are not one of
-  // them, so every visit starts collapsed with no localStorage involved.
-  // Sound & animation is not in this list: see ClassroomGroupsPage.astro's
-  // own comment on why that section is not built yet.
-  for (const id of ['cg-students', 'cg-grouping', 'cg-io']) {
+  // ── the tool's four collapsible sections ─────────────────────────────────
+  // Student details, Grouping options, Import / export, Sound & animation.
+  // Same reason this is wired here, ahead of `reduceMotion`'s throw site
+  // below, as #cg-howto's own toggle just above: a mid-module failure
+  // further down must not be able to leave any section header un-openable.
+  // Unlike #cg-howto, nothing here is read from or written to `remember` --
+  // design doc section 11 names exactly two UI preferences allowed to
+  // persist (the how-to collapsed state, and a later print panel), and
+  // these are not one of them, so every visit starts collapsed with no
+  // localStorage involved -- Sound & animation included, even though the
+  // sound/speed VALUES it holds are themselves remembered (see `SOUND_KEY`
+  // below): the OPEN/CLOSED state of the section wrapping them is not.
+  for (const id of ['cg-students', 'cg-grouping', 'cg-io', 'cg-sound']) {
     const toggle = $<HTMLButtonElement>(`${id}-toggle`);
     const body = $<HTMLElement>(`${id}-body`);
     if (!toggle || !body) continue;
@@ -142,7 +143,13 @@ if (form) {
   const classInput = $<HTMLInputElement>('cg-class')!;
   const summary = $<HTMLParagraphElement>('cg-summary')!;
   const tables = $<HTMLDivElement>('cg-tables')!;
-  const soundToggle = $<HTMLInputElement>('cg-sound')!;
+  // `cg-sound` (no suffix) is the SECTION now -- ClassroomGroupsPage.astro's
+  // own comment on the tool-sections block has the full reason -- so the
+  // checkbox itself moved to `cg-sound-check`. `SOUND_KEY` below stays the
+  // bare string 'cg-sound': it names a localStorage entry, a namespace with
+  // no relationship to a DOM id, and changing it would silently orphan
+  // anyone's already-stored preference for no behavioural gain.
+  const soundToggle = $<HTMLInputElement>('cg-sound-check')!;
   const soundText = $<HTMLSpanElement>('cg-sound-text')!;
   const speedSelect = $<HTMLSelectElement>('cg-speed')!;
   const goButton = $<HTMLButtonElement>('cg-go')!;
