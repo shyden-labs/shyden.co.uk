@@ -448,3 +448,32 @@ describe('the visual-regression job cannot rewrite what it checks', () => {
     expect(ci).toMatch(/VISUAL:\s*'1'/);
   });
 });
+
+/**
+ * The visual comparison policy is pinned to a VALUE, not to a comment (#134).
+ *
+ * `maxDiffPixelRatio` drifted to 0.002 with a comment calling it "the flake
+ * policy, stated rather than discovered" — and that allowance was large
+ * enough to hide a recolour of every control boundary on a page. The comment
+ * was true about its intent and wrong about its effect, which is the only
+ * kind of wrong a comment can be.
+ *
+ * Imported rather than read as source text: this asserts what Playwright
+ * actually receives, so a second `expect` block or a project-level override
+ * cannot satisfy it while the real value says something else.
+ */
+describe('the visual comparison policy', () => {
+  it('tolerates no differing pixels, because the render is deterministic', async () => {
+    const config = (await import('../../playwright.config')).default;
+    expect(config.expect?.toHaveScreenshot?.maxDiffPixelRatio).toBe(0);
+  });
+
+  it('still absorbs sub-visible per-pixel noise', () => {
+    // The two halves are a pair: the ratio bounds HOW MANY pixels may differ,
+    // the threshold bounds HOW MUCH each one may. Dropping the ratio to zero
+    // without a threshold would make anti-aliasing a failure.
+    return import('../../playwright.config').then((m) => {
+      expect(m.default.expect?.toHaveScreenshot?.threshold).toBe(0.1);
+    });
+  });
+});
