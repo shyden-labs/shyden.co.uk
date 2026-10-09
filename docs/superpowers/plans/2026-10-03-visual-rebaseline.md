@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-03-visual-rebaseline-design.md` (reviewed to zero in 24 passes; decision 4 and Unit 4 added in passes 19-24). Read it before any task.
 
+> **2026-10-09 (#510): the two probe workflows are gone from `develop`.** Every workflow count in this plan was measured with them present (10 files), so each is two high against `develop` today (8): Task 5's "11 also holds through Task 6 alone" is 9 there, and the final total is 12 either way (8 + the four this plan adds). The next review pass re-measures every count and converts each inline `toBeGreaterThanOrEqual` count to a recorded floor (`floorBreach`, global rule 2026-10-05) before any task is built.
+
 ## Global Constraints
 
 - Acts only for pull requests opened by `dependabot[bot]`, from this repository, level with `develop`, that update Playwright and nothing else (operator decision 3, 2026-10-03).
@@ -58,7 +60,7 @@ The spec's first planned task, finding a Playwright release that drifts, was def
 - Modify `tests/unit/script-entry.test.ts`: register both scripts (Tasks 4 and 8), and the new command (Task 10).
 - Modify `tests/unit/pipeline-wiring.test.ts`: two trigger pins (Task 5), the `--update-snapshots` guard (Task 6), the new guards (Tasks 6, 7, 9 and 10).
 - Modify `CLAUDE.md`: the rebaseline paragraph and the lock that holds its merge (Task 11).
-- Delete `.github/workflows/probe-459.yml` and `.github/workflows/probe-459-relay.yml`, the throwaway measurement merged in #460 (Task 11).
+- ~~Delete `.github/workflows/probe-459.yml` and `.github/workflows/probe-459-relay.yml`~~: already deleted on `develop` by #510 (2026-10-09), once Dependabot's row was recorded on #459 (comment 6082873698).
 
 ### How a review pass runs this plan
 
@@ -4557,7 +4559,6 @@ git commit -m "visual-rebaseline: commit nothing until develop requires the lock
 
 **Files:**
 - Modify: `CLAUDE.md`
-- Delete: `.github/workflows/probe-459.yml`, `.github/workflows/probe-459-relay.yml`
 
 - [ ] **Step 1: Add the paragraph**
 
@@ -4574,13 +4575,9 @@ git commit -m "visual-rebaseline: commit nothing until develop requires the lock
 
 Write `~/.claude/projects/-Users-shyden-Developer-Repos-shyden-co-uk/memory/a-rebaseline-waits-for-the-operator.md` with frontmatter `name: a-rebaseline-waits-for-the-operator`, `type: feedback`, and this body: a pull request carrying an automatic rebaseline is held by the required check `operator-review` until the operator approves its PNG diff at the head; an agent never posts that status, never approves for him, never pushes to such a branch to move it along, and never merges past a red or missing check. **Why:** operator decision 4, 2026-10-03 (#459 comment 5967363108), after a side review found only a label and a sentence standing between a bot-written baseline and `develop`, while agents merge green pull requests there without asking; and his words, *"we cannot afford to allow any visual bugs go unnoticed and unfixed"*. **How to apply:** when `operator-review` is red or missing on a pull request, notify the operator with its link and move on to other work. Then add its one-line pointer to `MEMORY.md`.
 
-- [ ] **Step 2: Retire the probe**
+- [ ] **Step 2: The probe is already retired**
 
-The probe merged in #460 measured the tokens this design rests on. Its rows are on #459 (comment 5967707811), and its last row, a Dependabot-triggered `pull_request_target`, is read before this merges (Step 6).
-
-```bash
-git rm .github/workflows/probe-459.yml .github/workflows/probe-459-relay.yml
-```
+The probe merged in #460 measured the tokens this design rests on. Its rows are on #459 (comment 5967707811, and Dependabot's own row in comment 6082873698), and #510 deleted both workflows from `develop` before the release (operator decision 2026-10-04). Confirm they are gone after merging `origin/develop` in: `git ls-files .github/workflows | grep -c probe-459` prints `0`, beside `git ls-files .github/workflows | grep -c ci.yml` printing `1` as the known positive. Nothing to delete here.
 
 - [ ] **Step 3: Run the whole gate and push**
 
@@ -4589,7 +4586,7 @@ Expected: clean, `0 / 0 / 0`, green.
 
 ```bash
 git add CLAUDE.md
-git commit -m "CLAUDE.md: the visual rebaseline and the lock that holds it; retire the probe (Refs #459)"
+git commit -m "CLAUDE.md: the visual rebaseline and the lock that holds it (Refs #459)"
 git push -u origin 459-visual-rebaseline
 ```
 
@@ -4609,7 +4606,7 @@ Write the body to `.superpowers/sdd/459/pr.md` with `Refs #459` and the attribut
 
 - [ ] **Step 6: Merge only once Dependabot's own row is measured**
 
-Read #459 for the probe's row from a pull request Dependabot opened (`.superpowers/sdd/459/probe-read.sh`, with `measure.sha` at that pull request's head). If it is not recorded yet, the pull request stays open until Dependabot's next run (Monday, 06:00 UTC) records it. If its `pull_request_target` run could not post a status (anything but HTTP 201), stop: a Dependabot pull request would never get its `success`, and the design goes back to the operator.
+Measured 2026-10-05 and recorded on #459 (comment 6082873698): runs 37272162539 and 37272182844, `pull_request_target`, actor `dependabot[bot]`, `POST statuses/<head>` -> **HTTP 201**. The design stands. Re-read that comment before merging rather than trusting this line.
 
 - [ ] **Step 7: Merge and deploy**
 
