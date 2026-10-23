@@ -1,83 +1,41 @@
-# Handover — 2026-09-26 ~14:30Z: #348 shipped to dev; #350 next
+# Handover — 2026-10-23 08:00Z (Jakarta 15:00)
 
-Nothing local is running: no waiter, no preview, no container. The main checkout is on `develop` at `24798a5`, level with `origin/develop`; only this file is modified. This session's scratchpad (`$S`) is `/private/tmp/claude-501/-Users-shyden-Developer-Repos-shyden-co-uk/25c97635-9ff3-41a1-acd5-5108fe08142d/scratchpad`. It holds `wait-pr.sh <pr> <sha-file>`, `wait-dev.sh <sha-file>`, `board-done.sh <n> Done` (asserts the board title before it writes), and `mut348.py` (a mutation harness that refuses a target with uncommitted work).
+**Rules:** no CI bot pushes; NEVER force-push (scratch refs too: a re-record uses a NEW ref name). Every failure found is told in CHAT. Node 26: `PATH=/opt/homebrew/opt/node/bin:$PATH`. Board: `python3 .superpowers/sdd/board/set-status.py <n> "<Status>"`. Merge into develop with a MERGE COMMIT. Commit messages need `Gaps checked:` (Before / After / New passes; message file in its own call, named literally). Records: `gh workflow run record-floors.yml --ref develop -f ref=refs/floors/<new-name> -f mode=unit`, fold BY HAND (`node scripts/fold-record.mjs <run>`). Record before the first push. Filing: `node ~/Developer/Repos/repo-template/scripts/file-story.ts PVT_kwDOEOcG584BiyCS "Shyden Site" <story.json>` (its read-back is refused by gh_route; the filing works; read the number from `gh issue list`).
 
-## Done this session: #348, the translation-reports review script
+**Phones:** both left the Mac ~22:35Z (iPhone "unavailable", Android gone from adb). Shared with ShyTalk and yawelo-idle (NOT steadyhand: no phone); message both on take and release. iPhone real taps: global Appium 3.4.2 + xcuitest, WDA preinstalled; caps + probes in `.superpowers/sdd/853/`. nativeWebTap hangs: tap the native text field. LAN preview: `python3 -m http.server 4331 --bind 0.0.0.0 --directory <dist>`.
 
-- `npm run reports:review <shyden-reports-dev|shyden-reports>`:
-  - pure decisions in `src/lib/report-review.ts`;
-  - wiring in `scripts/reports-review.mjs`;
-  - the engine client shared with `i18n-back-translate.mjs` in `scripts/back-translate-client.mjs`.
-- Plan `docs/superpowers/plans/2026-09-26-reports-review.md`: three review passes, the last clean.
-- 22 mutations red as predicted.
-- PR #358 merged as `24798a5`, with 15 checks read by name (`back-translation review` among them).
-- deploy-dev run 36248541244, job by job: success. `dev-verified` = success.
-- Closed, and on Done.
-- Memory saved: `a-mutation-harness-refuses-a-dirty-target`.
+develop `2bb6ed62`. Main checkout is on stale `380-locale-copy-budget`; read develop via `origin/develop`.
 
-## Next: #350 (a report route for the 404's translated `notFound` blocks)
+## Running now
+- Local, DIES with the session: scratch push of `-853p` HEAD `2c6c43e8` to `refs/floors/936-merge-939-1` (re-run it from `-853p` with `git push origin HEAD:refs/floors/936-merge-939-1`; read `git ls-remote` after).
 
-- A UI feature, so a plan reviewed to zero first. The operator's rule: run the plan's code, not only read it.
-- Facts already read:
-  - `src/pages/404.astro` builds `others` from `LOCALES` minus the default, each with `copy: getSiteStrings(locale).notFound`.
-  - The footer's report form is inside `src/components/Footer.astro`, gated by `isBetaLocale(lang)` (`reportPage`, line ~62).
-  - AC4 pins the page's script inventory (`tests/e2e/theme-script.spec.ts`).
-  - AC6 needs the 404's visual baselines recaptured in the pinned container, which is a whole-machine job.
-- Then **#349**. Its AC1 is a question for the operator: ask it with `AskUserQuestion`, with the content inside the question.
-- Then **#354**, which needs the real iPhone.
+## Now (in order)
+1. **#936 / PR #937** (`../shyden.co.uk-853p`, now on `936-coverage-reader-waits`; local merge of develop `2c6c43e8`, NOT pushed to the branch; floors.json resolved by `floors-three-way.py`, 671 ids; unit 4,246 green). Mutant already proved (only its 2 integration tests RED). Next: scratch ref read -> `record-floors.yml` on `refs/floors/936-merge-939-1` -> fold -> push the branch -> delete the scratch ref -> CI green on the head -> merge with a merge commit -> dev-verified -> close #936 N of N.
+2. #938 DONE: PR #939 merged `2bb6ed62`, dev-verified 07:52Z, closed 4 of 4; mutant branches deleted; #940 recurrence posted (run 39916772224).
+3. **#853 / PR #935** (`../shyden.co.uk-853b`, `853-bar-above-keyboard` `cfc8ccba`, pushed, CI GREEN, both mutants posted). Rulings: lift above the keyboard; hidden when zoomed (lift only while a typing field has focus). OWED: phone re-check of `cfc8ccba` (iPhone keyboard probe still lifts; Android pinch does not; capture the Android from the page, not adb screencap). Then merge, dev-verified, AC2 evidence; #853 stays open on #840.
+4. **#906**'s last item: Playwright 1.64.1 with `GST_PLUGIN_FEATURE_RANK=fakeaudiosink:MAX`.
+5. **#913** on `74a2fc25` (`../shyden.co.uk-913`, not pushed). Then #608, #907, #912, #910, #900, #901, #914, #902, #896 rework.
 
-## Parked: #205 (PR #213, branch `205-evidence-carousel`)
+## Filed today
+#934 (After release; #807's check is loose on iPhone), #936, #938, #940 (P2: webkit board-travel sampler lost 1 of 12 flights; Todo). Traffic figures sent to repo-template#18 (30 days: 80,516 requests, 0 errors).
 
-Unchanged from the previous handover:
+## Worktrees
+`-853p` (#936 now), `-853b` (#853): keep. Removable: `-853`, `-932`, `-911p`, `-896`, `-916`, `-919`. Parked: `-899` (#912 uncommitted), `-906`, `-907` (`061009aa`), `-913`, `-probe`, `-npmp`, `-916p`, `-919p`.
 
-- Head `307c0fb`; it needs its branch updated.
-- The preview https://claude.ai/artifact/W5a4cfGN89NQ6ZtW4hoZmG is waiting for the operator to use it.
-- **Then:**
-  1. `ArtifactComments` watch, then read.
-  2. `ArtifactData list signoff/preview-205/items`.
-  3. Record it on PR #213, checked with `node scripts/closing-keywords.mjs`.
-  4. Update the branch and read the checks by name.
-  5. Merge with a merge commit, read `dev-verified`, and close #205.
+## Waiting on Shyden
+1. **#897 AC3**: add `gaps-checked` to develop's required checks.
+2. **#907**: Compatibility date 2026-09-30, no flags, Pages `shyden-site` and `shyden-site-dev`.
+3. **#910 D1-D4** (on #910).
+4. **#892 rulesets** (2FA confirm in Chrome, then "main: merge commits only").
+5. **#872 prod**: migration 0002 typed in the prod D1 console, NOT executed; then `REPORT_COUNTER_SECRET` on Pages shyden-site Production.
+6. **#909** live tests: `! cd ~/.claude/scripts/github-app && /opt/homebrew/opt/python3/bin/python3 gh_route.live-test.py; /opt/homebrew/opt/python3/bin/python3 git_credential.live-test.py`
+7. Reconnect the phones (for #853's re-check).
+8. Branches to delete (his call): list in the 09:35Z 2026-10-22 handover (git history of this file).
 
-## For the operator (production stays yours)
+## Progress (board-progress.ts from repo-template `8c19e5c`, 07:18Z)
+- By tickets: 71% complete (332 of 469). ETA 2026-11-28 (medium), measured 3.86/day over 7 days.
+- By effort: 614 points remaining (1994 - 1380). ETA 2026-12-03 (medium), measured 15.00 pts/day; 88 closed unscored at 4.2 (assumed).
+- Outside waits: Shyden's items above; phones.
 
-- **#205's preview:** open a journey, download one screenshot and one recording, then press "Send review to Claude".
-- **Before #97 reaches prod:** the runbook's WAF rate-limit rule on `/api/report`, and confirming the Workers plan.
-- **Noticed, not changed:**
-  - `shyden-site` (prod) carries a `DEV_PASSWORD` env var.
-  - `shyden-reports-dev` holds 5 `automated dev check` rows, which the runbook's second `DELETE` clears.
-- **For your end-of-board read:**
-  - #189, #352, #351, #355 and #348 on dev.
-  - #346: 200 clean Firefox repeats are on the issue. Retire it, or keep it open?
-  - zh `site.nav.contact` in `AWAITING_READ`.
-  - #142's page: https://claude.ai/artifact/D4FaM5xxu2rjdoKen6UsPk
-  - #319's page: https://claude.ai/artifact/Bb9kLd4i2oN9rMnvZsC9hk
-- Nothing was opened towards `main`.
-
-## The operating mode, from 2026-09-24 (unchanged)
-
-The operator: _"review the plan on a /loop until there's no findings, then approve it. do this for all future plans. once all tickets are completed, i will manually test and review and make suggestions to improve after that. for now, just complete everything by yourself making sure you self-review everything comprehensively"_. Then: _"dont forget to pause to clear the session though"_.
-
-- **A ticket merges into `develop` on a comprehensive self-review:**
-  - CI green, read by name on the head being merged;
-  - mutations wherever guards changed;
-  - a full read of the diff;
-  - a grep of `tests/dev`, `tests/prod` and `tests/device` for every changed fact.
-- **Production stays the operator's.** Never open or merge a `develop` → `main` promotion.
-- **Pause to clear at every boundary.**
-
-## Environment notes, not code problems
-
-- **Mutations: commit first.** A mutation harness that reverts with `git checkout --` destroys uncommitted work in its target. `mut348.py` now refuses a dirty target.
-- **`absence-liveness.test.ts`** wants `searched(x, { of, what })` inside the assertion itself. A helper returning an empty collector is traced and flagged.
-- **An artifact page runs in a sandboxed frame that Chrome automation cannot scroll.**
-- **Old branches meet `checkJs`**, over every `.js`/`.mjs` under `scripts/`.
-- **wrangler's OAuth login expires.** The operator re-runs `! npx wrangler login`. `wrangler pages dev` loads `.env.local` unasked.
-- **Shell:**
-  - `sips` crop is a silent no-op.
-  - In zsh, never `echo ==`, and brace every variable before a colon.
-  - macOS `git grep -E` has no `\b`.
-  - The Bash `grep` wrapper skips `.github/` and gitignored paths. Use `command grep`.
-- **The Shyden Site board** is `PVT_kwDOEOcG584BiyCS`. Assert its title before any write. Never touch project 1.
-- **Previews:** one per project; stop it with `npx astro preview stop`.
-- **`gh project item-list 2` truncates.** Use `--limit 1000` and check against `totalCount`.
+## Told in chat, not yet filed
+- `~/.claude/hooks/local-suites-unit-only.py` refuses `npm run test:guards` but let `npx vitest run --config vitest.guards.config.ts` run locally (07:00Z). Asked Shyden where to ticket it.
