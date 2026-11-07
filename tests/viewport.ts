@@ -88,15 +88,21 @@ export const spillPastCard = (
     if (card === null) throw new Error(`no #${id} to measure against`);
     const box = card.getBoundingClientRect();
     const style = getComputedStyle(card);
-    const inner =
+    // Both edges (#390 F53): a child pushed past the left edge spills too.
+    const innerRight =
       box.right -
       parseFloat(style.paddingRight) -
       parseFloat(style.borderRightWidth);
+    const innerLeft =
+      box.left +
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.borderLeftWidth);
     let over = 0;
     let who = '';
     for (const el of card.querySelectorAll('*')) {
       if (el.getClientRects().length === 0) continue;
-      const spill = el.getBoundingClientRect().right - inner;
+      const rect = el.getBoundingClientRect();
+      const spill = Math.max(rect.right - innerRight, innerLeft - rect.left);
       if (spill > over) {
         over = spill;
         who = String(el.className).split(' ')[0] || el.tagName;
