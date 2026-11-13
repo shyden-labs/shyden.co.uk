@@ -1039,7 +1039,7 @@ async function runDesktopGroup() {
       // `resolveReporter`), so a relative path on this same flag is enough;
       // measured directly against this exact invocation shape before being
       // trusted, not assumed.
-      '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
+      '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts,/private/tmp/claude-501/-Users-shyden-Developer-Repos-shyden-co-uk/59f548d7-7ca0-451f-be7d-5f13d5d6376a/scratchpad/actions-reporter.mjs',
       // Two workers, not Playwright's default of half the cores (3 on the
       // 6-core, 8 GB laptop): at 3, five engines pushed it into swap, local
       // file serving slowed from 8 ms to 490 ms, and a chromium page stopped
@@ -1113,7 +1113,7 @@ async function runAndroidGroup(excludedByDesign) {
       '--config=playwright.device.config.ts',
       // See runDesktopGroup's identical comment: html + jsonl-reporter are
       // additive, list+json are unchanged, no config file needed a change.
-      '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
+      '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts,/private/tmp/claude-501/-Users-shyden-Developer-Repos-shyden-co-uk/59f548d7-7ca0-451f-be7d-5f13d5d6376a/scratchpad/actions-reporter.mjs',
     ],
     {
       env: {
