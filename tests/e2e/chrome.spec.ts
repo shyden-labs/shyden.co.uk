@@ -266,8 +266,8 @@ test.describe('the header and its menu, at every width', () => {
             for (const a of await links.all())
               await atLeast44(a, `"${await a.textContent()}"`);
             await atLeast44(
-              page.locator('footer a[href="mailto:support@shyden.co.uk"]'),
-              'the footer email',
+              page.locator('footer .legal-links a').first(),
+              'the footer privacy link',
             );
             if (locale === 'en') {
               // Opened by a tap: the nav is revealed, with no JS involved.

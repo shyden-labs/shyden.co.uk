@@ -1247,12 +1247,6 @@
         "verdict": "agrees",
         "note": "Read beside its English; Shyden approved the set, 2026-11-02 (#1017)"
       },
-      "取得联系": {
-        "english": "Get in touch",
-        "writers": ["edited after DeepL"],
-        "verdict": "agrees",
-        "note": "Read beside its English; Shyden approved the set, 2026-11-02 (#1017)"
-      },
       "学号 {absent} 缺席。": {
         "english": "Student ID {absent} is absent.",
         "writers": ["edited after DeepL"],
@@ -2225,7 +2219,7 @@
       },
       "ติดต่อ": {
         "english": "contact",
-        "writers": ["DeepL", "edited after DeepL"],
+        "writers": ["DeepL"],
         "verdict": "agrees"
       },
       "Shyden — ซอฟต์แวร์ขนาดเล็ก ที่พัฒนาด้วยความใส่ใจ": {
@@ -4029,12 +4023,6 @@
         "writers": ["no DeepL draft"],
         "verdict": "agrees"
       },
-      "Hubungi": {
-        "english": "Contact",
-        "writers": ["no DeepL draft"],
-        "verdict": "agrees",
-        "note": "Read beside its English; Shyden approved the set, 2026-11-02 (#1017)"
-      },
       "Pertahankan daftar saat ini": {
         "english": "Maintain current list",
         "writers": ["no DeepL draft"],
@@ -5043,7 +5031,7 @@
       },
       "Liên hệ": {
         "english": "Contact",
-        "writers": ["DeepL", "edited after DeepL"],
+        "writers": ["DeepL"],
         "verdict": "agrees"
       },
       "Shyden — phần mềm nhỏ, được phát triển với sự tận tâm": {

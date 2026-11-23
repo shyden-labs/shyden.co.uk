@@ -172,7 +172,7 @@ test.describe('homepage content', () => {
     // to ours, noreferrer withholds the referrer.
     await expect.soft(cta).toHaveAttribute('rel', 'noopener noreferrer');
     await expect.soft(cta).toHaveAttribute('target', '_blank');
-    for (const id of ['shytalk', 'yawelo-idle', 'tools', 'contact']) {
+    for (const id of ['shytalk', 'yawelo-idle', 'tools']) {
       await expect.soft(page.locator(`#${id}`)).toBeVisible();
     }
     await shoot(
@@ -203,18 +203,6 @@ test.describe('homepage content', () => {
       'the ShyTalk showcase and its two-tone wordmark',
       showcase,
     );
-
-    // The label from the catalogue, not a copy of it: #665 changed "Email us"
-    // to "Email me" and #1017 to "Get in touch", and a literal here went red
-    // on copy it does not judge.
-    await expect
-      .soft(
-        page.locator('#contact').getByRole('link', {
-          name: getSiteStrings('en').home.getInTouch,
-          exact: true,
-        }),
-      )
-      .toHaveAttribute('href', 'mailto:support@shyden.co.uk');
 
     // #390 F62. The bezel read `var(--line)`, a property defined nowhere, so
     // the whole border declaration was invalid and computed to `0px none`: the

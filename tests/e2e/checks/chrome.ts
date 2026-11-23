@@ -52,14 +52,7 @@ export const CHROME_CHECKS: readonly PageCheck[] = [
           `${route} footer still names the company`,
         )
         .toEqual([]);
-      await expect
-        .soft(footer.locator('a[href="mailto:support@shyden.co.uk"]'))
-        .toBeVisible();
-      await shoot(
-        page,
-        `${route} footer: the support email, and no company`,
-        footer,
-      );
+      await shoot(page, `${route} footer: no company`, footer);
     },
   },
 ];

@@ -214,10 +214,7 @@
         "writers": ["edited after DeepL"],
         "by": { "Azure Translator": "New Random" }
       },
-      "แทนที่": {
-        "writers": ["DeepL"],
-        "by": { "Azure Translator": "Replace" }
-      },
+      "แทนที่": { "writers": ["DeepL"], "by": { "Azure Translator": "Replace" } },
       "กลุ่มเหล่านี้ล้าสมัยแล้ว โปรดสุ่มใหม่ก่อนพิมพ์": {
         "writers": ["edited after DeepL"],
         "by": {

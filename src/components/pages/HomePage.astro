@@ -189,12 +189,6 @@ const yaweloIdleFeatures = [
       </WorkCard>
     </div>
   </section>
-
-  <section id="contact" class="wrap contact">
-    <p>
-      <Button href="mailto:support@shyden.co.uk">{t.getInTouch}</Button>
-    </p>
-  </section>
 </BaseLayout>
 <script>
   import { onVideoKey, onVideoKeyUp } from '../../lib/videoKeys';
@@ -373,15 +367,6 @@ const yaweloIdleFeatures = [
     display: grid;
     grid-template-columns: 1fr;
     gap: 1rem;
-  }
-  /* The closing band. Its own rule rather than a Footer concern: the footer
-     carries the support address on every page, this carries the homepage's
-     invitation. (It named the registration details until #370 removed them
-     with the dissolved company.) */
-  .contact {
-    border-top: 1px solid var(--border);
-    text-align: center;
-    padding-block: 2.5rem;
   }
   @media (min-width: 720px) {
     .grid-2 {

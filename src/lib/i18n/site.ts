@@ -67,7 +67,6 @@ export const siteEn = {
     workClassroomBody:
       'Type or import a class list and get fair, random groups in seconds. Built for teachers, free forever.',
     openClassroom: 'Open the group creator',
-    getInTouch: 'Get in touch',
     pauseMotion: 'Pause motion',
   },
 
@@ -252,7 +251,6 @@ export const siteId: SiteStrings = {
     workClassroomBody:
       'Ketik atau impor daftar kelas dan dapatkan kelompok acak yang adil dalam hitungan detik. Dibuat untuk guru, gratis selamanya.',
     openClassroom: 'Buka pembuat kelompok',
-    getInTouch: 'Hubungi',
     pauseMotion: 'Jeda gerakan',
   },
 
@@ -415,7 +413,6 @@ export const siteZh: SiteStrings = {
     workClassroomBody:
       '输入或导入班级名单，几秒钟内即可生成公平、随机的分组。专为教师设计，永久免费。',
     openClassroom: '打开小组创建器',
-    getInTouch: '取得联系',
     pauseMotion: '暂停动画',
   },
   notFound: {
@@ -575,7 +572,6 @@ export const siteVi: SiteStrings = {
     workClassroomBody:
       'Nhập hoặc tải lên danh sách lớp và nhận các nhóm ngẫu nhiên, công bằng chỉ trong vài giây. Dành cho giáo viên, miễn phí mãi mãi.',
     openClassroom: 'Mở trình tạo nhóm',
-    getInTouch: 'Liên hệ',
     pauseMotion: 'Tạm dừng chuyển động',
   },
   notFound: {
@@ -736,7 +732,6 @@ export const siteTh: SiteStrings = {
     workClassroomBody:
       'พิมพ์หรือนำเข้ารายชื่อชั้นเรียน และรับกลุ่มที่ยุติธรรมและสุ่มภายในไม่กี่วินาที ออกแบบมาสำหรับครู ใช้ฟรีตลอดไป',
     openClassroom: 'เปิดเครื่องมือสร้างกลุ่ม',
-    getInTouch: 'ติดต่อ',
     pauseMotion: 'หยุดภาพเคลื่อนไหว',
   },
   notFound: {
