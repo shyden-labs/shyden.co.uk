@@ -1,6 +1,6 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 import { BASE_URL, PASSWORD } from './tests/functions/local.mjs';
-import { ENGINES, engineUse } from './tests/engines';
+import { engineProjects } from './tests/engines';
 
 /**
  * The Functions-runtime suite (#97, spec 10): real submissions to the real
@@ -36,8 +36,5 @@ export default defineConfig({
     colorScheme: 'dark',
     httpCredentials: { username: 'dev', password: PASSWORD, send: 'always' },
   },
-  projects: ENGINES.map(({ name, device }) => ({
-    name,
-    use: engineUse(devices[device], process.env),
-  })),
+  projects: engineProjects(process.env),
 });

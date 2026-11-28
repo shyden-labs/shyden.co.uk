@@ -1,5 +1,5 @@
-import { defineConfig, devices } from '@playwright/test';
-import { ENGINES, engineUse } from './tests/engines';
+import { defineConfig } from '@playwright/test';
+import { engineProjects } from './tests/engines';
 import { onBuild } from './tests/sanity-on-build';
 
 // Post-deploy PROD config: runs tests/prod/*.spec.ts against the REAL deployed
@@ -79,8 +79,5 @@ export default defineConfig({
   reporter: [['list']],
   // Every engine on every release (#1250), as the dev check runs them
   // (#1032 AC5): a release that breaks one engine is caught on the live site.
-  projects: ENGINES.map(({ name, device }) => ({
-    name,
-    use: engineUse(devices[device], process.env),
-  })),
+  projects: engineProjects(process.env),
 });
