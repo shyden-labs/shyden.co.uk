@@ -23,6 +23,9 @@ export interface TravelOptions {
   hideList: () => void;
   refit: () => void;
   onLand: (i: number) => void;
+  /** Reduced motion (#1339): the same schedule, every note, nothing moving:
+   *  each student simply appears in their seat on their turn. */
+  still?: boolean;
 }
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -67,6 +70,7 @@ export async function travel(
   const chips = o.order.map((n) =>
     o.list.querySelector<HTMLElement>(`.waiting-student[data-number="${n}"]`),
   );
+  if (o.still) return seatInTurn(o, rows, chips, stop);
   // Clear every resting transform first, then read every box: one layout.
   for (const row of rows) row?.classList.add('travelling');
   const boxes = rows.map((row, i) => ({
@@ -152,6 +156,39 @@ export async function travel(
   if (during === 'superseded') for (const m of moves) m.cancel();
   if (during === 'finish') for (const m of moves) m.finish();
   return during === 'superseded' ? 'superseded' : 'dealt';
+}
+
+/** The still deal: each row is seated at its scheduled start, with no
+ *  animation at all. Finishing early seats the rest at once, unsounded. */
+async function seatInTurn(
+  o: TravelOptions,
+  rows: readonly (HTMLElement | null)[],
+  chips: readonly (HTMLElement | null)[],
+  stop: Promise<Stop>,
+): Promise<'dealt' | 'superseded'> {
+  const timers: number[] = [];
+  const seat = (i: number): void => {
+    chips[i]?.classList.add('left');
+    rows[i]?.classList.add('dealt', 'landed');
+  };
+  const seated = new Promise<'seated'>((resolve) => {
+    if (rows.length === 0) resolve('seated');
+    rows.forEach((_, i) => {
+      timers.push(
+        window.setTimeout(() => {
+          seat(i);
+          o.onLand(i);
+          if (i === rows.length - 1) resolve('seated');
+        }, o.schedule.starts[i]),
+      );
+    });
+  });
+  const first = await Promise.race([seated, stop]);
+  timers.forEach((id) => clearTimeout(id));
+  if (first === 'superseded') return 'superseded';
+  rows.forEach((_, i) => seat(i));
+  fold(o, false);
+  return 'dealt';
 }
 
 /**

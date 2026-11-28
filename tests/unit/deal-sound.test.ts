@@ -13,6 +13,9 @@ import {
   FANFARE_STAGES_S,
   RING_OUT_S,
   endingPlan,
+  roomImpulse,
+  ROOM_S,
+  ROOM_WET,
   type EndingEvent,
 } from '../../src/lib/dealSound';
 import { createPrng } from '../../src/lib/sfx';
@@ -244,5 +247,38 @@ describe('the ending, timed from the last landing', () => {
     expect(other).toEqual(
       plan().filter((event) => event.kind !== 'confettiNote'),
     );
+  });
+});
+
+describe('the room the deal plays in', () => {
+  const impulse = () => roomImpulse(48000, createPrng(1339));
+
+  it('rings for 4.2 s, as the approved preview did', () => {
+    expect(ROOM_S).toBe(4.2);
+    expect(impulse()).toHaveLength(Math.round(48000 * 4.2));
+  });
+
+  it('sends 0.28 of the sound into the room', () => {
+    expect(ROOM_WET).toBe(0.28);
+  });
+
+  it('dies away: no sample is louder than its decay allows', () => {
+    const ir = impulse();
+    const over = ir.filter(
+      (v, i) => Math.abs(v) > (1 - i / ir.length) ** 2.2 + 1e-6,
+    );
+    expect(over).toHaveLength(0);
+  });
+
+  it('is loud at the start and silent at the end', () => {
+    const ir = impulse();
+    const peak = (from: number, to: number) =>
+      Math.max(...Array.from(ir.subarray(from, to), Math.abs));
+    expect(peak(0, 4800)).toBeGreaterThan(0.5);
+    expect(peak(ir.length - 480, ir.length)).toBeLessThan(0.001);
+  });
+
+  it('is the same room from the same seed', () => {
+    expect(impulse()).toEqual(impulse());
   });
 });

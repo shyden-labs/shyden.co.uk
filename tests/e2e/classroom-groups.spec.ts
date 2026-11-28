@@ -531,13 +531,13 @@ test.describe('classroom group creator', () => {
     expect(await audioContextCount(page)).toBe(1);
   });
 
-  // Task 9: the operator picked sound set C, six real CC0 files at
-  // src/assets/sfx/ (provenance and licence in that directory's own
-  // CREDITS.md), imported through Vite in classroom-groups.ts's own "sound"
-  // section. The tests below, and the load-time journey above, are what actually protect that: the
-  // files really ship and really serve; sound-off and reduced-motion really
-  // download nothing (the CLAUDE.md/third-party-requests promise, asserted
-  // rather than assumed); sound-on requests really are ours, same-origin;
+  // #1339: the deal's 22 CC0 recordings at src/assets/sfx/ (provenance and
+  // licence in that directory's own CREDITS.md), imported through Vite in
+  // classroom-groups.ts's own "sound" section. The tests below, and the
+  // load-time journey above, are what actually protect that: the files
+  // really ship and really serve; sound-off really downloads nothing (the
+  // CLAUDE.md/third-party-requests promise, asserted rather than assumed);
+  // sound-on requests really are ours, same-origin;
   // and the tool really keeps working when every one of those requests is
   // blocked -- the one that stands in for a browser that cannot decode AAC.
   // Its own block, and its own fixture. This journey renders NOTHING: it

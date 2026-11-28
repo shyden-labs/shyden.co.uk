@@ -209,3 +209,39 @@ export function endingPlan(rng: () => number): EndingEvent[] {
   }
   return events;
 }
+
+// ── the room: the approved preview's reverb ─────────────────────────────
+
+/** How long the room rings. */
+export const ROOM_S = 4.2;
+/** How much of the sound is sent into the room. */
+export const ROOM_WET = 0.28;
+
+/**
+ * One channel of the room's impulse response at `sampleRate`: random
+ * reflections under a curve that falls from 1 to 0 over ROOM_S, exactly
+ * the preview's `(1 - i / len) ** 2.2`. Convolved with the deal, it is
+ * reverb; it is never played as a sound of its own.
+ */
+export function roomImpulse(
+  sampleRate: number,
+  rng: () => number,
+): Float32Array<ArrayBuffer> {
+  const length = Math.round(sampleRate * ROOM_S);
+  const impulse = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    impulse[i] = (rng() * 2 - 1) * (1 - i / length) ** 2.2;
+  }
+  return impulse;
+}
+
+/** The level everything leaves at, into the limiter: the preview's 0.8. */
+export const DEAL_OUT_GAIN = 0.8;
+/** The preview's limiter, so the ending's layers can stack without
+ *  clipping. */
+export const DEAL_LIMITER = {
+  thresholdDb: -16,
+  ratio: 5,
+  attackS: 0.003,
+  releaseS: 0.2,
+} as const;
