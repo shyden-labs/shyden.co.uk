@@ -2650,6 +2650,66 @@ const sexWhyText = sexWhy(roster, t);
   #cg-roster .cg-add-several-inline input {
     width: 5rem;
   }
+  /* #1339: the "All together" celebration, drawn by celebration.ts over the
+     results as the Jackpot ending's fanfare plays. Global, like the rest of
+     this block, because every card it touches is made by script. The canvas
+     takes no pointer, so Shuffle again and every card under it still work.
+     With reduced motion nothing waves or sweeps: the glow alone stays. */
+  #cg-results {
+    position: relative;
+  }
+  #cg-results canvas.cel {
+    /* Read by celebration.ts for the stars it draws. */
+    --cel-star: var(--celebration-star);
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #cg-results .group.cel-wave {
+    animation: cel-wave 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+    animation-delay: calc(var(--cel-k, 0) * 110ms);
+  }
+  @keyframes cel-wave {
+    45% {
+      transform: translateY(-18px) scale(1.04);
+    }
+  }
+  #cg-results .group-mark {
+    position: relative;
+  }
+  #cg-results .group-mark.cel-shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--group-ink) 65%, transparent) 50%,
+      transparent 70%
+    );
+    transform: translateX(-120%);
+    animation: cel-shine 0.9s ease-out both;
+    animation-delay: calc(var(--cel-k, 0) * 90ms);
+  }
+  @keyframes cel-shine {
+    to {
+      transform: translateX(120%);
+    }
+  }
+  #cg-results .group.cel-glow {
+    box-shadow: 0 0 28px 4px var(--group-tone, var(--accent));
+    transition: box-shadow 1.2s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #cg-results .group.cel-wave,
+    #cg-results .group-mark.cel-shine::after {
+      animation: none;
+    }
+  }
 </style>
 
 <style>

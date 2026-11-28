@@ -36,30 +36,10 @@ import {
   type RosterHandlers,
   type PrintColumn,
 } from './roster-ui';
-import {
-  envelopeTotalS,
-  landVoicePlan,
-  doneVoicePlans,
-  shuffleGrainPlans,
-  DONE_STAGGER_S,
-  DONE_RISER,
-  DONE_REVERB_SEND,
-  SHUFFLE_SUB,
-  SHUFFLE_REVERB_SEND,
-  MASTER_GAIN,
-  MASTER_HIGHPASS_HZ,
-  MASTER_LOWPASS_HZ,
-  MASTER_COMPRESSOR,
-  REVERB_RETURN_GAIN,
-  generateReverbImpulseResponse,
-  generateSaturatorCurve,
-  createPrng,
-  admitVoice,
-  FAST_STEP_S,
-  NORMAL_STEP_S,
-  type Envelope,
-  type VoicePlan,
-} from '../lib/sfx';
+import { createPrng, FAST_STEP_S, NORMAL_STEP_S } from '../lib/sfx';
+import { sfxUrlsByName, createDealBus, createSampleCache } from './deal-bus';
+import { createDealAudio } from './deal-audio';
+import { startCelebration, type Celebration } from './celebration';
 import {
   getStrings,
   isLocale,
@@ -88,18 +68,15 @@ import { sectionState } from '../lib/sections';
 import { staleReason, type Snapshot } from '../lib/staleness';
 import { avatarSymbolId } from '../lib/avatars';
 import { liftFor } from '../lib/keyboard-dock';
-import { landAssetIndex, SFX_ASSET_GAIN } from '../lib/sfxAssets';
-// Six real, mastered CC0 samples (src/assets/sfx/CREDITS.md has provenance
-// and licence) -- imported through Vite so a missing file fails the BUILD,
-// not a 404 nobody notices at runtime, and so each becomes a content-hashed,
-// same-origin URL string with no code here needing to know or care what
-// that hash is. See the "── sound" section below for how each is used.
-import shuffleAssetUrl from '../assets/sfx/shuffle.m4a';
-import land1AssetUrl from '../assets/sfx/land-1.m4a';
-import land2AssetUrl from '../assets/sfx/land-2.m4a';
-import land3AssetUrl from '../assets/sfx/land-3.m4a';
-import land4AssetUrl from '../assets/sfx/land-4.m4a';
-import doneAssetUrl from '../assets/sfx/done.m4a';
+import { SFX_MANIFEST } from '../lib/sfxAssets';
+
+/** Every recording's built URL, by its file name: Vite content-hashes each
+ *  one and hands back where it is served. */
+const builtSfxUrls = import.meta.glob<string>('../assets/sfx/*.m4a', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 import { enhanceReportForm } from './report-form';
 import { absentNumbers, waitingRoll } from '../lib/absence';
 import {
@@ -452,17 +429,10 @@ if (form) {
   // need one) stays down in "── sound", triggered only from inside an
   // actual effect call -- exactly where AudioContext creation already
   // happened before this task.
-  const landAssetUrls: readonly string[] = [
-    land1AssetUrl,
-    land2AssetUrl,
-    land3AssetUrl,
-    land4AssetUrl,
-  ];
-  const allSfxAssetUrls: readonly string[] = [
-    shuffleAssetUrl,
-    ...landAssetUrls,
-    doneAssetUrl,
-  ];
+  /** Each recording the deal plays (SFX_MANIFEST), by name, to its built
+   *  URL. A name with no built file is left out, and plays its tone. */
+  const sfxAssetUrls = sfxUrlsByName(SFX_MANIFEST, builtSfxUrls);
+  const allSfxAssetUrls: readonly string[] = Object.values(sfxAssetUrls);
 
   /** Resolved bytes per URL, or `null` once a fetch has failed -- fetched at
    *  most once per URL regardless of how many times ensureBytesLoading is
@@ -487,18 +457,15 @@ if (form) {
    * - on load, only if a real effect could actually fire at the settings
    *   this page loaded with (checked AND not `skip` -- `speed === 'skip'`
    *   never calls sfx.shuffle/land/done at all, see animate() below, so
-   *   prefetching for it would spend a phone's data for nothing a
-   *   reduced-motion visitor was promised they would not pay);
-   * - at the moment the toggle is switched ON, unconditionally -- a
-   *   deliberate asymmetry: an active click is the visitor naming their own
-   *   intent, worth six small requests (52KB total, CREDITS.md) regardless
-   *   of the CURRENT speed selection, where the passive page-load trigger
-   *   has to honour the stronger, explicit "downloads nothing" promise a
-   *   reduced-motion visitor is owed.
+   *   prefetching for it would spend a phone's data for nothing);
+   * - at the moment the toggle is switched ON, unconditionally: an active
+   *   click is the visitor naming their own intent, worth the 22 requests
+   *   (575 KB, CREDITS.md) whatever the current speed.
    *
-   * Both call sites are further down (the on-load one at the end of
-   * "── settings", after reduceMotion has had its chance to force `skip`;
-   * the toggle-on one inside soundToggle's own `change` listener).
+   * A reduced-motion visitor hears the full deal (Shyden, 2026-11-28,
+   * #1339), so motion no longer changes either trigger. Both call sites are
+   * further down (the on-load one at the end of "── settings", the toggle-on
+   * one inside soundToggle's own `change` listener).
    */
   const prefetchSoundAssets = (): void => {
     for (const url of allSfxAssetUrls) void ensureBytesLoading(url);
@@ -519,17 +486,17 @@ if (form) {
     // "at the moment the toggle is switched on" -- the second of the two
     // prefetch triggers (see prefetchSoundAssets's own doc comment above).
     if (soundToggle.checked) prefetchSoundAssets();
+    // Switched off mid-deal or mid-ending: silence now (#1339).
+    else sfx.stop();
   });
 
-  // A device asking for reduced motion gets the result without the show, but
-  // the teacher can still opt back in — it is a default, not a lock.
-  if (reduceMotion) speedSelect.value = 'skip';
+  // A device asking for reduced motion gets the full deal at its pace, with
+  // every note, and nothing moving (Shyden, 2026-11-28, #1339): tokens.css
+  // cuts every transition, the board places each student without a flight,
+  // and the celebration is the glow alone. So the speed is left as it is.
 
   // The first of the two prefetch triggers: sound already wanted AND an
   // effect could actually fire at the settings this page loaded with.
-  // Placed after the reduceMotion line immediately above, not before it,
-  // because it has to read speedSelect.value AFTER that line has had its
-  // chance to force it to 'skip'.
   if (soundToggle.checked && speedSelect.value !== 'skip') {
     prefetchSoundAssets();
   }
@@ -1566,11 +1533,10 @@ if (form) {
     cannotDeal: () => goButton.disabled,
     refuseReason: () => refuse(t.staleRefuseBoard),
     // Design spec section 8: the reveal is animation, and the two ways a
-    // teacher can already turn animation off both apply here. `#cg-speed`
-    // is the one to read, because `reduceMotion` above has already forced
-    // it to `skip` -- one fact, read once, rather than two checks that
-    // could disagree.
-    animates: () => speedSelect.value !== 'skip',
+    // teacher can already turn animation off both apply here: Skip, and a
+    // device asking for reduced motion (which no longer forces Skip, since
+    // it hears the full deal, #1339).
+    animates: () => speedSelect.value !== 'skip' && !reduceMotion,
     // #743: opened before the first deal, the board waits with empty cards;
     // closed without one, the page is left as it was (AC4).
     onEnter: () => {
@@ -1578,6 +1544,9 @@ if (form) {
     },
     onLeave: () => {
       finishDealNow(); // #744: a deal still travelling lands at once
+      // #1339: closing the board ends the ending and the celebration.
+      stopCelebration();
+      sfx.stop();
       if (lastGroups !== null) return;
       hideWaiting();
       tables.textContent = '';
@@ -1630,317 +1599,42 @@ if (form) {
       })
     : null;
 
-  // ── sound (six real CC0 samples; synthesis is the fallback) ─────────────
-  // src/assets/sfx/ ships six mastered CC0 recordings -- shuffle.m4a,
-  // land-1..4.m4a, done.m4a; provenance and licence in that directory's own
-  // CREDITS.md -- imported above through Vite so a missing file fails the
-  // BUILD, not a 404 nobody notices at runtime. That is now the PRIMARY
-  // path for all three effects. Synthesis (src/lib/sfx.ts, unchanged by
-  // this task) is the FALLBACK: it plays instead, per sound, whenever the
-  // matching sample is not decoded YET (so the very first shuffle, fired
-  // before prefetching has had time to finish, is never silent), a fetch
-  // failed, or decodeAudioData rejected (a browser with no AAC support) --
-  // see sampleFor below. Both paths share the same lazily-created
-  // AudioContext/destination -- see ensureAudio below -- so which one
-  // played on a given call is invisible to anything outside this block.
-  //
-  // Everything that SHAPES the SYNTH fallback -- the inharmonic partials,
-  // the envelopes, the scale and chord, the grain cloud, the reverb IR's
-  // own generation, every gain -- is pure data/functions in src/lib/sfx.ts,
-  // unit-tested there (tests/unit/sfx.test.ts) with no AudioContext in
-  // sight; the REAL samples' own role→file manifest, round-robin and gain
-  // are pure data/functions in src/lib/sfxAssets.ts, unit-tested there
-  // (tests/unit/sfxAssets.test.ts) the same way. Everything below this
-  // comment is wiring only, exactly the split CLAUDE.md asks for. The synth
-  // signal chain, per voice, then the shared master bus (the real samples
-  // do NOT run through this -- they are already mastered; see
-  // sampleFor/playSample below):
-  //
-  //   voice ─┬─ partials: 3 oscillators, independent gain+pitch envelope
-  //          ├─ transient: a short noise burst through a resonant bandpass
-  //          └─ sub: a sine with its own falling pitch
-  //                 │
-  //                 ├─ voice gain (ADSR) → saturator (WaveShaper) → panner
-  //                 │        ├─ dry ─────────────────────────────→ master
-  //                 │        └─ send → convolver (synthesised IR) → master
-  //   master → highpass → lowpass → compressor → destination
-  let audio: AudioContext | null = null;
-  let master: GainNode | null = null;
-  let reverbConvolver: ConvolverNode | null = null;
-  let saturatorCurve: Float32Array<ArrayBuffer> | null = null;
+  // ── sound (#1339: real recorded notes, a timpani roll, the Jackpot) ─────
+  // What plays, and when, is pure data in src/lib/dealSound.ts; how it plays,
+  // and how it stops, is src/scripts/deal-audio.ts; the one AudioContext,
+  // made lazily on the first effect, its bus and the recordings decoded on
+  // first use are src/scripts/deal-bus.ts. This section only wires them to
+  // the page, with the bytes the prefetch above already holds. A recording
+  // not ready, a failed fetch or no AAC all fall back the same way: a plain
+  // tone at the same pitch, never noise.
   let variationRng: (() => number) | null = null;
 
-  /** Seeded once, lazily, from `Math.random()` -- fine here, this is Web
-   *  Audio wiring, not the pure module sfx.ts (which the brief explicitly
-   *  forbids `Math.random()` in, so its own output stays reproducible from
-   *  a seed for tests). Threaded through every land()/shuffle()/done()
-   *  call, exactly the way `buildGroups` above is handed `random:
-   *  Math.random` rather than reading it internally. */
+  /** Seeded once, from `Math.random()`: fine here, in the wiring; the pure
+   *  modules take it as a parameter so their tests can seed it. */
   const ensureVariationRng = (): (() => number) => {
     variationRng ??= createPrng(Math.floor(Math.random() * 0xffffffff));
     return variationRng;
   };
 
-  /**
-   * Creates the AudioContext, the master bus and the shared reverb
-   * convolver lazily, on first use -- exactly once, same as before this
-   * task (see the "reuses it" e2e test in classroom-groups.spec.ts). Every
-   * voice's DRY signal connects to `master`; every voice's WET send
-   * connects to `reverbConvolver`, which itself feeds back into `master`
-   * -- a shared send/return bus, not one convolver per voice, per the
-   * signal chain above.
-   */
-  const ensureAudio = (): {
-    ctx: AudioContext;
-    master: GainNode;
-    reverbConvolver: ConvolverNode;
-  } => {
-    if (!audio || !master || !reverbConvolver) {
-      audio = new (window.AudioContext ?? (window as any).webkitAudioContext)();
-      const ctx = audio;
+  const audioBus = createDealBus(
+    () => new (window.AudioContext ?? (window as any).webkitAudioContext)(),
+    ensureVariationRng(),
+  );
+  const sample = createSampleCache({
+    urls: sfxAssetUrls,
+    bytes: ensureBytesLoading,
+    decode: (bytes) => audioBus.ensure().ctx.decodeAudioData(bytes),
+  });
 
-      const highpass = ctx.createBiquadFilter();
-      highpass.type = 'highpass';
-      highpass.frequency.value = MASTER_HIGHPASS_HZ;
-      const lowpass = ctx.createBiquadFilter();
-      lowpass.type = 'lowpass';
-      lowpass.frequency.value = MASTER_LOWPASS_HZ;
-      lowpass.Q.value = 0.707; // flat/Butterworth -- "gentle", no resonant peak
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = MASTER_COMPRESSOR.thresholdDb;
-      compressor.knee.value = MASTER_COMPRESSOR.kneeDb;
-      compressor.ratio.value = MASTER_COMPRESSOR.ratio;
-      compressor.attack.value = MASTER_COMPRESSOR.attackS;
-      compressor.release.value = MASTER_COMPRESSOR.releaseS;
-      highpass.connect(lowpass).connect(compressor).connect(ctx.destination);
+  const dealAudio = createDealAudio({
+    ctx: () => audioBus.ensure().ctx,
+    bus: () => audioBus.ensure().bus,
+    sample,
+    rng: ensureVariationRng(),
+  });
 
-      master = ctx.createGain();
-      master.gain.value = MASTER_GAIN;
-      master.connect(highpass);
-
-      // The reverb IR is GENERATED, never fetched or bundled -- this send
-      // only ever colours the SYNTH fallback (see this block's own header
-      // comment on when that plays instead of a real sample), so there was
-      // never a recording for it to use in the first place. Its level is
-      // fixed mathematically at generation time (see REVERB_NORMALIZE_PEAK's
-      // own doc comment in sfx.ts), so `normalize` is turned OFF here: Web
-      // Audio's own auto-normalise would re-scale it a second, uncontrolled
-      // time on top of that.
-      const ir = generateReverbImpulseResponse(
-        ctx.sampleRate,
-        ensureVariationRng(),
-      );
-      const irBuffer = ctx.createBuffer(2, ir.left.length, ctx.sampleRate);
-      irBuffer.getChannelData(0).set(ir.left);
-      irBuffer.getChannelData(1).set(ir.right);
-      reverbConvolver = ctx.createConvolver();
-      reverbConvolver.normalize = false;
-      reverbConvolver.buffer = irBuffer;
-      const reverbReturn = ctx.createGain();
-      reverbReturn.gain.value = REVERB_RETURN_GAIN;
-      reverbConvolver.connect(reverbReturn);
-      reverbReturn.connect(master);
-
-      saturatorCurve = new Float32Array(generateSaturatorCurve());
-    }
-    return { ctx: audio, master, reverbConvolver };
-  };
-
-  /** A fresh buffer of white noise -- generated in memory from
-   *  Math.random(), never fetched or bundled. Reused by every noise-based
-   *  layer of the SYNTH FALLBACK specifically: land's transient, shuffle's
-   *  grains, done's riser -- the real samples (see sampleFor/playSample
-   *  below) need none of this. */
-  const noiseBuffer = (ctx: AudioContext, durationS: number): AudioBuffer => {
-    const length = Math.max(1, Math.round(ctx.sampleRate * durationS));
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-    return buffer;
-  };
-
-  /**
-   * attack -> decay -> release, ramped on the GainParam of whichever node
-   * the caller built -- scheduled entirely against `startTime` (always an
-   * `audio.currentTime`-derived value; see sfx.shuffle/land/done below),
-   * never `setTimeout`. `0.0001` is the floor every ramp starts and ends
-   * on: `exponentialRampToValueAtTime` requires a strictly positive
-   * target, so the true "silence" a browser could give us is not
-   * representable. Returns the envelope's own total duration so the
-   * caller knows when to `.stop()` its node.
-   */
-  const FLOOR_GAIN = 0.0001;
-  const applyEnvelope = (
-    gainParam: AudioParam,
-    peakGain: number,
-    envelope: Envelope,
-    startTime: number,
-  ): number => {
-    const totalS = envelopeTotalS(envelope);
-    gainParam.setValueAtTime(FLOOR_GAIN, startTime);
-    gainParam.exponentialRampToValueAtTime(
-      Math.max(FLOOR_GAIN, peakGain),
-      startTime + envelope.attackS,
-    );
-    gainParam.exponentialRampToValueAtTime(
-      Math.max(FLOOR_GAIN, peakGain * envelope.sustainLevel),
-      startTime + envelope.attackS + envelope.decayS,
-    );
-    gainParam.exponentialRampToValueAtTime(FLOOR_GAIN, startTime + totalS);
-    return totalS;
-  };
-
-  /** Everything currently needed to force a voice silent early -- see
-   *  admitAndTrack, which steals the oldest once MAX_POLYPHONY (sfx.ts) is
-   *  exceeded. `sources` covers every oscillator/buffer-source the voice
-   *  started, so stopNow() can stop all of them, not just the audible
-   *  one. */
-  interface VoiceHandle {
-    bodyGain: GainNode;
-    sources: (OscillatorNode | AudioBufferSourceNode)[];
-    stopNow: () => void;
-  }
-
-  /** How long a stolen voice takes to fade to silence, rather than being
-   *  cut instantly -- an instant gain-node cut can click (a discontinuous
-   *  jump in the waveform); a short forced ramp to the floor avoids that
-   *  even when a voice is being stolen well before its own natural
-   *  release would have reached it. */
-  const STEAL_FADE_S = 0.015;
-
-  /**
-   * Builds one full struck voice (land's own note, or one note of done's
-   * chord) from a resolved VoicePlan -- the signal chain in this section's
-   * own header comment, node for node: 3 partial oscillators + a noise
-   * transient + a falling sub, merged into one voice-gain node (the ADSR),
-   * through the shared saturator curve, through a panner, then split into
-   * a dry path to `master` and a send path (scaled by the plan's own
-   * `reverbSend`) into the shared convolver.
-   */
-  const scheduleVoice = (plan: VoicePlan, startTime: number): VoiceHandle => {
-    const { ctx, master: bus, reverbConvolver: convolver } = ensureAudio();
-
-    const bodyGain = ctx.createGain();
-    const bodyTotalS = applyEnvelope(
-      bodyGain.gain,
-      plan.bodyPeakGain,
-      plan.bodyEnvelope,
-      startTime,
-    );
-
-    const saturator = ctx.createWaveShaper();
-    saturator.curve = saturatorCurve!; // built above, in ensureAudio, before this can run
-    saturator.oversample = '2x';
-
-    const panner = ctx.createStereoPanner();
-    panner.pan.value = plan.pan;
-
-    bodyGain.connect(saturator).connect(panner);
-    panner.connect(bus);
-    const sendGain = ctx.createGain();
-    sendGain.gain.value = plan.reverbSend;
-    panner.connect(sendGain);
-    sendGain.connect(convolver);
-
-    const sources: (OscillatorNode | AudioBufferSourceNode)[] = [];
-
-    for (const partial of plan.partials) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(partial.freqStartHz, startTime);
-      osc.frequency.exponentialRampToValueAtTime(
-        partial.freqEndHz,
-        startTime + partial.pitchGlideS,
-      );
-      const gain = ctx.createGain();
-      applyEnvelope(
-        gain.gain,
-        partial.relativeGain,
-        partial.envelope,
-        startTime,
-      );
-      osc.connect(gain).connect(bodyGain);
-      osc.start(startTime);
-      osc.stop(startTime + bodyTotalS + 0.02);
-      sources.push(osc);
-    }
-
-    const transientTotalS = envelopeTotalS(plan.transient.envelope);
-    const transientSrc = ctx.createBufferSource();
-    transientSrc.buffer = noiseBuffer(ctx, transientTotalS);
-    const bandpass = ctx.createBiquadFilter();
-    bandpass.type = 'bandpass';
-    bandpass.frequency.value = plan.transient.filterCenterHz;
-    bandpass.Q.value = plan.transient.q;
-    const transientGain = ctx.createGain();
-    applyEnvelope(
-      transientGain.gain,
-      plan.transient.relativeGain,
-      plan.transient.envelope,
-      startTime,
-    );
-    transientSrc.connect(bandpass).connect(transientGain).connect(bodyGain);
-    transientSrc.start(startTime);
-    transientSrc.stop(startTime + transientTotalS + 0.02);
-    sources.push(transientSrc);
-
-    const subTotalS = envelopeTotalS(plan.sub.envelope);
-    const subOsc = ctx.createOscillator();
-    subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(plan.sub.freqStartHz, startTime);
-    subOsc.frequency.exponentialRampToValueAtTime(
-      plan.sub.freqEndHz,
-      startTime + subTotalS,
-    );
-    const subGain = ctx.createGain();
-    applyEnvelope(
-      subGain.gain,
-      plan.sub.relativeGain,
-      plan.sub.envelope,
-      startTime,
-    );
-    subOsc.connect(subGain).connect(bodyGain);
-    subOsc.start(startTime);
-    subOsc.stop(startTime + subTotalS + 0.02);
-    sources.push(subOsc);
-
-    const stopNow = (): void => {
-      try {
-        const now = ctx.currentTime;
-        bodyGain.gain.cancelScheduledValues(now);
-        bodyGain.gain.setValueAtTime(
-          Math.max(FLOOR_GAIN, bodyGain.gain.value),
-          now,
-        );
-        bodyGain.gain.exponentialRampToValueAtTime(
-          FLOOR_GAIN,
-          now + STEAL_FADE_S,
-        );
-        for (const src of sources) src.stop(now + STEAL_FADE_S + 0.005);
-      } catch {
-        // A stolen voice that goes silent a little abruptly is not worth
-        // breaking the tool over -- same "audio is decoration" reasoning
-        // as `play` below.
-      }
-    };
-
-    return { bodyGain, sources, stopNow };
-  };
-
-  /** MAX_POLYPHONY (sfx.ts) voices at once; the oldest is stolen (faded
-   *  and stopped early) the instant a 9th would otherwise start. Long
-   *  reverb tails (done's release runs to ~0.9s) plus a big class landing
-   *  many groups in a fast run must not pile up an unbounded number of
-   *  simultaneously-ringing voices. */
-  let activeVoices: VoiceHandle[] = [];
-  const admitAndTrack = (handle: VoiceHandle): void => {
-    const { activeVoices: next, stolen } = admitVoice(activeVoices, handle);
-    activeVoices = next;
-    stolen?.stopNow();
-  };
-
-  /** Sound only plays when the toggle is checked, and audio is decoration:
-   *  a browser refusing any part of this must never break the tool. */
+  /** Sound plays only while the switch is on, and a browser refusing any
+   *  part of it never breaks the tool. */
   const play = (effect: () => void): void => {
     if (!soundToggle.checked) return;
     try {
@@ -1950,211 +1644,35 @@ if (form) {
     }
   };
 
-  /** Decoded AudioBuffer per URL, populated lazily -- see sampleFor below.
-   *  Absence covers all three of the brief's fallback triggers identically:
-   *  not decoded yet, a fetch that failed, or a decodeAudioData rejection --
-   *  there is deliberately no separate "failed" state to check, because
-   *  every one of those is "fall back to synthesis for THIS call" alike. */
-  const decodedSamples = new Map<string, AudioBuffer>();
-  /** Which URLs have ever had a decode ATTEMPTED, so a call that finds "not
-   *  ready yet" does not restart the same decode on every subsequent call
-   *  while the first attempt is still in flight (or has already failed). */
-  const decodeAttempted = new Set<string>();
-
-  /**
-   * Synchronous readiness check: returns the decoded buffer if (and only
-   * if) it is ready RIGHT NOW, so a caller never has to await anything or
-   * schedule a setTimeout to find out -- exactly what lets shuffle()/land()/
-   * done() below decide, on every call, without blocking or delaying that
-   * call by even one tick. If nothing is ready yet, kicks off
-   * (fire-and-forget) whatever work is still needed -- awaiting the bytes
-   * this file's own prefetch may already have started, or starting them
-   * itself if nothing did -- so a LATER call within the same shuffle, or the
-   * next shuffle entirely, has a real chance of finding it ready. Never
-   * throws and never leaves an unhandled rejection: audio is decoration,
-   * per `play` above -- the same guarantee, just reached a different way,
-   * since this runs outside `play`'s own try/catch (fire-and-forget, not
-   * awaited by anything `play` wraps).
-   */
-  const sampleFor = (url: string): AudioBuffer | undefined => {
-    const ready = decodedSamples.get(url);
-    if (ready) return ready;
-    if (!decodeAttempted.has(url)) {
-      decodeAttempted.add(url);
-      void (async () => {
-        try {
-          const bytes = await ensureBytesLoading(url);
-          if (!bytes) return; // fetch failed -- stays absent, forever synth
-          const { ctx } = ensureAudio();
-          const buffer = await ctx.decodeAudioData(bytes);
-          decodedSamples.set(url, buffer);
-        } catch {
-          // decodeAudioData rejected -- e.g. a browser with no AAC support.
-          // Stays absent from decodedSamples; every future call for this
-          // URL keeps using the synth fallback, silently and correctly.
-        }
-      })();
-    }
-    return undefined;
-  };
-
-  /** Plays an already-decoded real sample: BufferSource → gain →
-   *  destination, straight to the shared AudioContext's own destination,
-   *  deliberately NOT through the synth's master/reverb/compressor bus --
-   *  these files are already mastered (src/assets/sfx/CREDITS.md); running
-   *  a finished recording through processing built for raw oscillators
-   *  would only recolour it. Still the SAME lazily-created AudioContext as
-   *  the synth path (ensureAudio's own cache), which is what keeps it true
-   *  that only one AudioContext ever exists regardless of which path a
-   *  given call actually took. */
-  const playSample = (buffer: AudioBuffer, gain: number): void => {
-    const { ctx } = ensureAudio();
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const gainNode = ctx.createGain();
-    gainNode.gain.value = gain;
-    source.connect(gainNode).connect(ctx.destination);
-    source.start(ctx.currentTime);
+  /** The celebration running now, if any: one at a time. */
+  let celebration: Celebration | null = null;
+  const stopCelebration = (): void => {
+    celebration?.stop();
+    celebration = null;
   };
 
   const sfx = {
-    // The real recording, if ready (shuffle.m4a); otherwise a granular
-    // riffle SYNTH FALLBACK: 16-22 independently-filtered noise grains over
-    // a soft arch, plus one onset thump -- see shuffleGrainPlans' own doc
-    // comment in sfx.ts for why this reads as discrete objects in motion
-    // rather than one continuous whoosh.
-    shuffle: () =>
-      play(() => {
-        const sample = sampleFor(shuffleAssetUrl);
-        if (sample) {
-          playSample(sample, SFX_ASSET_GAIN.shuffle);
-          return;
-        }
-
-        const { ctx, master: bus, reverbConvolver: convolver } = ensureAudio();
-        const startTime = ctx.currentTime;
-        const rng = ensureVariationRng();
-
-        for (const grain of shuffleGrainPlans(rng)) {
-          const grainStart = startTime + grain.onsetS;
-          const grainTotalS = envelopeTotalS(grain.envelope);
-          const src = ctx.createBufferSource();
-          src.buffer = noiseBuffer(ctx, grainTotalS);
-          const bandpass = ctx.createBiquadFilter();
-          bandpass.type = 'bandpass';
-          bandpass.frequency.value = grain.filterCenterHz;
-          bandpass.Q.value = grain.q;
-          const gain = ctx.createGain();
-          applyEnvelope(gain.gain, grain.peakGain, grain.envelope, grainStart);
-          const panner = ctx.createStereoPanner();
-          panner.pan.value = grain.pan;
-          src.connect(bandpass).connect(gain).connect(panner);
-          panner.connect(bus);
-          const sendGain = ctx.createGain();
-          sendGain.gain.value = SHUFFLE_REVERB_SEND;
-          panner.connect(sendGain);
-          sendGain.connect(convolver);
-          src.start(grainStart);
-          src.stop(grainStart + grainTotalS + 0.02);
-        }
-
-        const subOsc = ctx.createOscillator();
-        subOsc.type = 'sine';
-        subOsc.frequency.setValueAtTime(SHUFFLE_SUB.startHz, startTime);
-        subOsc.frequency.exponentialRampToValueAtTime(
-          SHUFFLE_SUB.endHz,
-          startTime + SHUFFLE_SUB.durationS,
-        );
-        const subGain = ctx.createGain();
-        applyEnvelope(
-          subGain.gain,
-          SHUFFLE_SUB.gain,
-          {
-            attackS: 0.005,
-            decayS: 0,
-            sustainLevel: 1,
-            releaseS: SHUFFLE_SUB.durationS,
-          },
-          startTime,
-        );
-        subOsc.connect(subGain).connect(bus);
-        subOsc.start(startTime);
-        subOsc.stop(startTime + SHUFFLE_SUB.durationS + 0.02);
-      }),
-    // The real recording, if ready -- round-robin over the four land-*.m4a
-    // takes (landAssetIndex, src/lib/sfxAssets.ts) so two consecutive
-    // groups never land on the same one. Otherwise a SYNTH FALLBACK: a
-    // soft, weighted struck voice -- inharmonic partials, a contact
-    // transient and a falling sub -- pitched from the pentatonic scale and
-    // stepping with the group index. See scheduleVoice's own doc comment.
-    land: (i: number) =>
-      play(() => {
-        const sample = sampleFor(landAssetUrls[landAssetIndex(i)]);
-        if (sample) {
-          playSample(sample, SFX_ASSET_GAIN.land);
-          return;
-        }
-
-        const { ctx } = ensureAudio();
-        const startTime = ctx.currentTime;
-        admitAndTrack(
-          scheduleVoice(landVoicePlan(i, ensureVariationRng()), startTime),
-        );
-      }),
-    // The real recording, if ready (done.m4a); otherwise a SYNTH FALLBACK:
-    // a riser swelling into a sus2/add9 cluster, each note the same
-    // struck-voice architecture as `land`, staggered and stretched to a
-    // much longer release -- "an arrival, not a snap-off". Every note
-    // scheduled against THIS SAME audio-clock startTime, offset by
-    // DONE_STAGGER_S, never by setTimeout.
-    done: () =>
-      play(() => {
-        const sample = sampleFor(doneAssetUrl);
-        if (sample) {
-          playSample(sample, SFX_ASSET_GAIN.done);
-          return;
-        }
-
-        const { ctx, master: bus, reverbConvolver: convolver } = ensureAudio();
-        const startTime = ctx.currentTime;
-        const rng = ensureVariationRng();
-
-        const riserTotalS = DONE_RISER.durationS + DONE_RISER.releaseS;
-        const riserSrc = ctx.createBufferSource();
-        riserSrc.buffer = noiseBuffer(ctx, riserTotalS);
-        const riserFilter = ctx.createBiquadFilter();
-        riserFilter.type = 'highpass';
-        riserFilter.Q.value = DONE_RISER.q;
-        riserFilter.frequency.setValueAtTime(DONE_RISER.startHz, startTime);
-        riserFilter.frequency.exponentialRampToValueAtTime(
-          DONE_RISER.endHz,
-          startTime + DONE_RISER.durationS,
-        );
-        const riserGain = ctx.createGain();
-        applyEnvelope(
-          riserGain.gain,
-          DONE_RISER.gain,
-          {
-            attackS: DONE_RISER.durationS,
-            decayS: 0,
-            sustainLevel: 1,
-            releaseS: DONE_RISER.releaseS,
-          },
-          startTime,
-        );
-        riserSrc.connect(riserFilter).connect(riserGain);
-        riserGain.connect(bus);
-        const riserSend = ctx.createGain();
-        riserSend.gain.value = DONE_REVERB_SEND;
-        riserGain.connect(riserSend);
-        riserSend.connect(convolver);
-        riserSrc.start(startTime);
-        riserSrc.stop(startTime + riserTotalS + 0.02);
-
-        doneVoicePlans(rng).forEach((plan, j) => {
-          admitAndTrack(scheduleVoice(plan, startTime + DONE_STAGGER_S[j]));
-        });
-      }),
+    /** A new deal: the last one's ending and celebration stop at once,
+     *  whether or not sound is on, then a soft timpani hit. */
+    shuffle: () => {
+      stopCelebration();
+      if (audioBus.started()) dealAudio.stop();
+      play(() => dealAudio.shuffle());
+    },
+    land: (i: number, n: number) => play(() => dealAudio.land(i, n)),
+    /** Every student is in: the roll, the Jackpot, and the celebration. */
+    done: () => {
+      play(() => dealAudio.done());
+      stopCelebration();
+      celebration = startCelebration(results, {
+        reduceMotion,
+        rng: ensureVariationRng(),
+      });
+    },
+    /** The board closed, or the sound was switched off: silence now. */
+    stop: () => {
+      if (audioBus.started()) dealAudio.stop();
+    },
   };
 
   // ── rendering ───────────────────────────────────────────────────────────
@@ -2362,11 +1880,8 @@ if (form) {
       landAll();
       return;
     }
-    // FAST_STEP_S/NORMAL_STEP_S live in sfx.ts, not here, so
-    // LAND_TRANSIENT_PLUS_BODY_S/LAND_RELEASE_S and this step can be
-    // compared in one place (sfx.test.ts) instead of trusting a
-    // hand-copied 45/110 to stay in sync with whatever this line actually
-    // uses.
+    // FAST_STEP_S/NORMAL_STEP_S live in sfx.ts, shared with the board's
+    // travelling deal (travel.ts), so the page and the board keep one pace.
     const step = (speed === 'fast' ? FAST_STEP_S : NORMAL_STEP_S) * 1000;
     sfx.shuffle();
     for (let i = 0; i < cards.length; i++) {
@@ -2376,7 +1891,7 @@ if (form) {
       // loop to the same completion path a full deal takes.
       if (dealSkip) break;
       cards[i].classList.add('dealt');
-      sfx.land(i);
+      sfx.land(i, cards.length);
       await new Promise((r) => setTimeout(r, step));
     }
     if (myDeal !== dealToken) return;
@@ -2447,7 +1962,8 @@ if (form) {
       signal: controller.signal,
       hideList: hideWaiting,
       refit: () => projector?.refit(),
-      onLand: (i) => sfx.land(i),
+      onLand: (i) => sfx.land(i, order.length),
+      still: reduceMotion,
     });
     if (travelling === controller) travelling = null;
     if (outcome === 'dealt') sfx.done();
