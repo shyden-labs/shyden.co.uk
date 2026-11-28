@@ -263,6 +263,8 @@ const DECORATIVE: Record<string, string> = {
     'the shadow the pinned action row on /classroom-groups casts up over what scrolls beneath it (#188). Nothing is read against it by design: scroll-padding keeps a focused field clear of the row, and 1.4.11 reaches only what identifies a control.',
   '--lift-shadow':
     "the phone mockup's shadow (PhoneFrame.astro). A box-shadow: nothing is read against it, and 1.4.11 reaches only what identifies a control.",
+  '--celebration-star':
+    "the celebration's twinkling stars (#1339), drawn on a canvas for a few seconds after a deal. Nothing is read against them and they identify no control; the names under the celebration are scored in both themes by classroom-groups-projector.spec.ts.",
 };
 
 /**
