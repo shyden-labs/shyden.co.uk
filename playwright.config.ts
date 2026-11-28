@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { ENGINES, engineUse } from './tests/engines';
+import { engineProjects } from './tests/engines';
 import { DESKTOP_RUN_LEAVES_OUT } from './tests/group-tags';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -304,9 +304,8 @@ export default defineConfig({
     // Every spec on every engine (#1067; Shyden 2026-11-05: one suite, run
     // unchanged on every browser). A collapsed nav wrapper once pushed the
     // header links off-screen and only a real engine could see it.
-    ...ENGINES.map(({ name, device }) => ({
-      name,
-      use: engineUse(devices[device], process.env),
+    ...engineProjects(process.env).map((project) => ({
+      ...project,
       testIgnore: [visualOnly],
     })),
     ...(process.env.VISUAL === '1' ? [VISUAL_PROJECT] : []),
