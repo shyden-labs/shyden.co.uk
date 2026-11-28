@@ -37,13 +37,7 @@ import {
   type PrintColumn,
 } from './roster-ui';
 import { createPrng, FAST_STEP_S, NORMAL_STEP_S } from '../lib/sfx';
-import {
-  DEAL_LIMITER,
-  DEAL_OUT_GAIN,
-  ROOM_S,
-  ROOM_WET,
-  roomImpulse,
-} from '../lib/dealSound';
+import { sfxUrlsByName, createDealBus, createSampleCache } from './deal-bus';
 import { createDealAudio } from './deal-audio';
 import { startCelebration, type Celebration } from './celebration';
 import {
@@ -437,12 +431,7 @@ if (form) {
   // happened before this task.
   /** Each recording the deal plays (SFX_MANIFEST), by name, to its built
    *  URL. A name with no built file is left out, and plays its tone. */
-  const sfxAssetUrls: Readonly<Record<string, string>> = Object.fromEntries(
-    Object.entries(SFX_MANIFEST).flatMap(([name, file]) => {
-      const url = builtSfxUrls[`../assets/sfx/${file}`];
-      return url ? [[name, url]] : [];
-    }),
-  );
+  const sfxAssetUrls = sfxUrlsByName(SFX_MANIFEST, builtSfxUrls);
   const allSfxAssetUrls: readonly string[] = Object.values(sfxAssetUrls);
 
   /** Resolved bytes per URL, or `null` once a fetch has failed -- fetched at
@@ -1612,19 +1601,12 @@ if (form) {
 
   // ── sound (#1339: real recorded notes, a timpani roll, the Jackpot) ─────
   // What plays, and when, is pure data in src/lib/dealSound.ts; how it plays,
-  // and how it stops, is src/scripts/deal-audio.ts. This section only wires
-  // them to the page: one AudioContext, made lazily on the first effect (the
-  // "shares exactly one AudioContext" and "creates no AudioContext at all"
-  // e2e tests), a bus through the approved preview's room and limiter, and
-  // the recordings decoded on first use from the bytes the prefetch above
-  // already holds. A recording not ready yet, a fetch that failed or a
-  // browser that cannot decode AAC all fall back the same way: deal-audio
-  // plays a plain tone at the same pitch, never noise.
-  //
-  //   voice → dry ─────────────────────→ out (0.8) → limiter → destination
-  //         └ room (convolver, 0.28) ─┘
-  let audio: AudioContext | null = null;
-  let bus: AudioNode | null = null;
+  // and how it stops, is src/scripts/deal-audio.ts; the one AudioContext,
+  // made lazily on the first effect, its bus and the recordings decoded on
+  // first use are src/scripts/deal-bus.ts. This section only wires them to
+  // the page, with the bytes the prefetch above already holds. A recording
+  // not ready, a failed fetch or no AAC all fall back the same way: a plain
+  // tone at the same pitch, never noise.
   let variationRng: (() => number) | null = null;
 
   /** Seeded once, from `Math.random()`: fine here, in the wiring; the pure
@@ -1634,76 +1616,19 @@ if (form) {
     return variationRng;
   };
 
-  const ensureAudio = (): { ctx: AudioContext; bus: AudioNode } => {
-    if (!audio || !bus) {
-      audio = new (window.AudioContext ?? (window as any).webkitAudioContext)();
-      const ctx = audio;
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = DEAL_LIMITER.thresholdDb;
-      limiter.ratio.value = DEAL_LIMITER.ratio;
-      limiter.attack.value = DEAL_LIMITER.attackS;
-      limiter.release.value = DEAL_LIMITER.releaseS;
-      limiter.connect(ctx.destination);
-      const out = ctx.createGain();
-      out.gain.value = DEAL_OUT_GAIN;
-      out.connect(limiter);
-      const dry = ctx.createGain();
-      dry.connect(out);
-      const rng = ensureVariationRng();
-      const room = ctx.createConvolver();
-      const impulse = ctx.createBuffer(
-        2,
-        Math.round(ctx.sampleRate * ROOM_S),
-        ctx.sampleRate,
-      );
-      impulse.getChannelData(0).set(roomImpulse(ctx.sampleRate, rng));
-      impulse.getChannelData(1).set(roomImpulse(ctx.sampleRate, rng));
-      room.buffer = impulse;
-      const wet = ctx.createGain();
-      wet.gain.value = ROOM_WET;
-      dry.connect(room).connect(wet).connect(out);
-      bus = dry;
-    }
-    return { ctx: audio, bus };
-  };
-
-  /** Decoded recordings by name, filled on first use: see `sample` below. */
-  const decodedSamples = new Map<string, AudioBuffer>();
-  const decodeAttempted = new Set<string>();
-
-  /**
-   * The recording of that name if it is decoded RIGHT NOW, else null, so a
-   * call never waits. A miss starts its decode (once), so a later note in
-   * the same deal, or the next deal, finds it ready. Never throws, never
-   * leaves an unhandled rejection: audio is decoration.
-   */
-  const sample = (name: string): AudioBuffer | null => {
-    const ready = decodedSamples.get(name);
-    if (ready) return ready;
-    const url = sfxAssetUrls[name];
-    if (url && !decodeAttempted.has(name)) {
-      decodeAttempted.add(name);
-      void (async () => {
-        try {
-          const bytes = await ensureBytesLoading(url);
-          if (!bytes) return;
-          // decodeAudioData detaches its buffer; the prefetched bytes stay
-          // whole for nobody else, but a copy keeps that a non-question.
-          const buffer = await ensureAudio().ctx.decodeAudioData(
-            bytes.slice(0),
-          );
-          decodedSamples.set(name, buffer);
-        } catch {
-          // No AAC, or a broken file: this name stays on its tone.
-        }
-      })();
-    }
-    return null;
-  };
+  const audioBus = createDealBus(
+    () => new (window.AudioContext ?? (window as any).webkitAudioContext)(),
+    ensureVariationRng(),
+  );
+  const sample = createSampleCache({
+    urls: sfxAssetUrls,
+    bytes: ensureBytesLoading,
+    decode: (bytes) => audioBus.ensure().ctx.decodeAudioData(bytes),
+  });
 
   const dealAudio = createDealAudio({
-    ctx: () => ensureAudio().ctx,
-    bus: () => ensureAudio().bus,
+    ctx: () => audioBus.ensure().ctx,
+    bus: () => audioBus.ensure().bus,
     sample,
     rng: ensureVariationRng(),
   });
@@ -1731,7 +1656,7 @@ if (form) {
      *  whether or not sound is on, then a soft timpani hit. */
     shuffle: () => {
       stopCelebration();
-      if (audio) dealAudio.stop();
+      if (audioBus.started()) dealAudio.stop();
       play(() => dealAudio.shuffle());
     },
     land: (i: number, n: number) => play(() => dealAudio.land(i, n)),
@@ -1746,7 +1671,7 @@ if (form) {
     },
     /** The board closed, or the sound was switched off: silence now. */
     stop: () => {
-      if (audio) dealAudio.stop();
+      if (audioBus.started()) dealAudio.stop();
     },
   };
 

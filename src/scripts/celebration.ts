@@ -36,13 +36,12 @@ interface Particle {
 }
 
 const CLASSES = ['cel-wave', 'cel-shine', 'cel-glow'] as const;
-const STAR_GOLD = '#ffd700';
 
 /** Restarts a CSS animation class on every element that matches. */
 const replay = (host: HTMLElement, selector: string, name: string): void => {
   const elements = host.querySelectorAll<HTMLElement>(selector);
   elements.forEach((el) => el.classList.remove(name));
-  void host.offsetWidth; // a reflow, so the class added back plays again
+  host.getBoundingClientRect(); // a layout read, so the class added back plays again
   elements.forEach((el, k) => {
     el.style.setProperty('--cel-k', String(k));
     el.classList.add(name);
@@ -72,12 +71,13 @@ export function startCelebration(
   const ctx = canvas.getContext('2d');
   ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-  const colours = (): string[] => {
-    const style = getComputedStyle(host);
-    return [1, 2, 3, 4, 5, 6].map(
-      (k) => style.getPropertyValue(`--group-${k}`).trim() || STAR_GOLD,
+  const style = getComputedStyle(canvas);
+  /** The stars' gold, a token (`--celebration-star`, tokens.css). */
+  const star = style.getPropertyValue('--cel-star').trim();
+  const colours = (): string[] =>
+    [1, 2, 3, 4, 5, 6].map(
+      (k) => style.getPropertyValue(`--group-${k}`).trim() || star,
     );
-  };
 
   const launch = (stage: CelebrationStage): void => {
     const palette = colours();
@@ -130,7 +130,7 @@ export function startCelebration(
         y: rng() * height,
         vx: 0,
         vy: 0,
-        colour: STAR_GOLD,
+        colour: star,
         life: 1,
         rotation: 0,
         spin: 0,

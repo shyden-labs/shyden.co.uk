@@ -749,7 +749,12 @@ test.describe('classroom group creator', () => {
     });
     await markSources(page);
     expect(await markedStillSounding(page)).toBeGreaterThan(0);
-    await tapOn(page.locator('#cg-sound-toggle'));
+    // `fill` opened Sound and animation to set the speed, so the switch is
+    // already in view: a tap on the toggle here would fold it away.
+    await expect(page.locator('#cg-sound-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await setCheckedOn(page.locator('#cg-sound-check'), false);
     await expect
       .poll(() => markedStillSounding(page), { timeout: 1000 })

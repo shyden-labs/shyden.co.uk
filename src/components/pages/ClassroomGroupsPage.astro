@@ -2659,6 +2659,8 @@ const sexWhyText = sexWhy(roster, t);
     position: relative;
   }
   #cg-results canvas.cel {
+    /* Read by celebration.ts for the stars it draws. */
+    --cel-star: var(--celebration-star);
     position: absolute;
     inset: 0;
     width: 100%;

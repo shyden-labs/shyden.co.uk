@@ -32,6 +32,9 @@
   --group-5: #ad1457;
   --group-6: #2e7d32;
   --group-ink: #ffffff;
+  /* #1339: the celebration's twinkling stars, drawn on its canvas only (no
+     text sits on them), so this is a colour, not an ink pair. */
+  --celebration-star: #ffd700;
   --ink-soft: #4d5866;
 
   /* A control that cannot be used right now (#250): an opaque fill, so the
