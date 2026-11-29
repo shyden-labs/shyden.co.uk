@@ -130,6 +130,11 @@ describe('the pre-push hook', () => {
       'exec',
       'fi',
       'unset',
+      // #1361: a push that only deletes branches ends here, before any check.
+      'if',
+      'printf',
+      'exit',
+      'fi',
       'fail()',
       'code=$?',
       'if',
@@ -244,5 +249,45 @@ describe.each([
     expect(check, 'the hook runs a check').toBeGreaterThanOrEqual(0);
     expect(queued, 'the hook takes the queue').toBeGreaterThanOrEqual(0);
     expect(queued).toBeLessThan(check);
+  });
+});
+
+/**
+ * A push that only deletes branches sends no commit, so it runs no check
+ * (#1361, Shyden's ruling 2026-11-29); every other push runs them all. The
+ * decision is `onlyDeletes` (`scripts/push-updates.mjs`, unit-tested on its
+ * own), read from the refs git hands the hook on stdin.
+ */
+describe('the pre-push hook and a delete-only push (#1361)', () => {
+  const DELETE_ONLY = [
+    "if node --input-type=module -e \"import { onlyDeletes } from './scripts/push-updates.mjs'; let text = ''; for await (const chunk of process.stdin) text += chunk; process.exit(onlyDeletes(text) ? 0 : 1);\"; then",
+    "printf 'pre-push: this push only deletes branches, so it sends nothing to check (#1361)\\n'",
+    'exit 0',
+    'fi',
+  ];
+  const lines = () =>
+    withoutCommentLines(hookSource(), '#')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+
+  it('ends a delete-only push with one line, and nothing else', () => {
+    const all = lines();
+    const start = all.indexOf(DELETE_ONLY[0] ?? '');
+    expect(start, 'the hook asks onlyDeletes').toBeGreaterThanOrEqual(0);
+    expect(all.slice(start, start + 4)).toEqual(DELETE_ONLY);
+  });
+
+  it('asks after taking the queue and before any check', () => {
+    const all = lines();
+    const asked = all.indexOf(DELETE_ONLY[0] ?? '');
+    const queued = all.findIndex((line) => line.startsWith('exec zsh '));
+    const check = all.findIndex((line) =>
+      /^(\[ -d node_modules|npm run )/.test(line),
+    );
+    expect(queued, 'the hook takes the queue').toBeGreaterThanOrEqual(0);
+    expect(check, 'the hook runs a check').toBeGreaterThanOrEqual(0);
+    expect(asked).toBeGreaterThan(queued);
+    expect(asked).toBeLessThan(check);
   });
 });
