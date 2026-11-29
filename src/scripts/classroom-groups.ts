@@ -1474,7 +1474,6 @@ if (form) {
   window.addEventListener('beforeprint', writePrintHead);
 
   const printPanel = renderPrintPanel(document, remember, {
-    onApply: writePrintHead,
     refuseReason: () => refusePrint(),
   });
   // Declared as a wrapper so the panel can be built before `refuse` exists

@@ -669,10 +669,17 @@ test.describe('the printed sheet', () => {
 
     // Ctrl/Cmd+P, not the in-page Print button. `writePrintHead` used to run
     // only from the print panel's apply, so printing the way people actually
-    // print produced a sheet with no class name and no date. The keys are
-    // pressed for real (#1363): a synthetic `beforeprint` proved only that
-    // the listener exists, not that the browser's own print reaches it.
-    await page.keyboard.press('ControlOrMeta+P');
+    // print produced a sheet with no class name and no date. The heading is
+    // written ONLY by `beforeprint`, the hook every route to paper shares
+    // (Shyden, 2026-11-29, #1363), so a real click on the panel's Print
+    // reaches it through the browser's own print, as Ctrl/Cmd+P does. A real
+    // Ctrl/Cmd+P never prints in a headless browser (measured on #1365), and
+    // a synthetic `beforeprint` is not real input. window.print() is NOT
+    // stubbed here: the browser's own print is what fires `beforeprint`.
+    await page.emulateMedia({ media: 'screen' });
+    await openPrintPanel(page);
+    await tapOn(panel(page).getByRole('button', { name: 'Print' }));
+    await page.emulateMedia({ media: 'print' });
     const head = page.locator('#cg-print-head');
     await expect.soft(head).toContainText('Year 9 — Set 2');
     await expect.soft(head).toContainText(/\d{4}-\d{2}-\d{2}/);
