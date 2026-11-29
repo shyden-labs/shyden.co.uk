@@ -55,17 +55,20 @@
     "typescript": "^6.0.3",
     "vite": "8.3.8",
     "vitest": "5.1.1",
-    "wrangler": "4.166.0",
+    "wrangler": "4.169.1",
     "yaml": "^2.9.1"
   },
   "overrides": {
+    "cloudflare": {
+      "formdata-node": "6.0.3"
+    },
     "http-cache-semantics": "4.2.0"
   },
   "allowScripts": {
     "@scarf/scarf@1.4.0": false,
     "esbuild@0.28.2": false,
     "fsevents@2.3.3": true,
-    "workerd@1.20261119.1": false
+    "workerd@1.20261127.1": false
   },
   "scarfSettings": {
     "enabled": false
