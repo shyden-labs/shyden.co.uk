@@ -2,7 +2,7 @@ import { recordDealTimes, dealSpread } from './deal-times';
 import { tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { openWaitingBoard } from './helpers';
+import { leaveBoard, openWaitingBoard } from './helpers';
 import { onRealDevice } from '../device/device-downloads';
 import { recorded } from './evidence';
 import { searched } from '../source-files';
@@ -513,7 +513,7 @@ test.describe('the board deals by moving students into their cards', () => {
     const font = async () =>
       parseFloat((await page.evaluate(measureBoard)).font);
     const afterFold = await font();
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     // Exact: while the board closes, its own "Exit full screen" matches too.
     await tapOn(page.getByRole('button', { name: 'Full screen', exact: true }));
     await expect.soft(board(page).locator('.student.dealt')).toHaveCount(COUNT);
@@ -706,7 +706,7 @@ test.describe('the board deals by moving students into their cards', () => {
     await openWaitingBoard(page, String(COUNT), '4');
     await press(page, 'Make Groups');
     await expectThirdLanding(page);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     const rows = page.locator('#cg-results .student.dealt');
     await expect(rows).toHaveCount(COUNT);
     await expect(rows.first()).toBeVisible();

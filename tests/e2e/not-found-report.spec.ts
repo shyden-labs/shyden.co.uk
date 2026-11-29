@@ -1,3 +1,4 @@
+import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -97,41 +98,48 @@ test('each block offers what it shows: its heading, sentence and link match its 
   }
 });
 
-test('a block walks its own fields from the keyboard, each labelled and described in its language', async ({
-  page,
-  browserName,
-}) => {
-  await page.goto(NOT_FOUND);
-  // The last block: were the ids shared, each label would name the FIRST
-  // element with its id, so the first block would pass by accident and the
-  // last cannot.
-  const locale = BETA[BETA.length - 1];
-  const t = getSiteStrings(locale).report;
-  const details = block(page, locale);
-  await tabTo(details.locator('summary'));
-  await page.keyboard.press('Enter');
-  await expect(details).toHaveAttribute('open', '');
-  for (const label of [t.quoteLabel, t.suggestionLabel, t.noteLabel]) {
-    await page.keyboard.press('Tab');
-    await expect(details.getByLabel(label, { exact: true })).toBeFocused();
-  }
-  const send = details.getByRole('button', { name: t.send });
-  // Safari keeps buttons out of a plain Tab walk by preference; Option+Tab,
-  // its own way of reaching every control, takes the next step there.
-  await page.keyboard.press(tabKey(browserName));
-  await expect(send).toBeFocused();
-  await expect(
-    details.getByLabel(t.quoteLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.quoteHint);
-  // Both free-text boxes announce this block's own line (#830).
-  await expect(
-    details.getByLabel(t.suggestionLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.personalDetailsHint);
-  await expect(
-    details.getByLabel(t.noteLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.personalDetailsHint);
-  await shoot(page, 'the open block, walked to its send button', details);
-});
+test(
+  'a block walks its own fields from the keyboard, each labelled and described in its language',
+  {
+    tag: DESKTOP_TAG,
+    annotation: {
+      type: GROUP_ONLY,
+      description: 'a hardware keyboard: the phones have no Tab key',
+    },
+  },
+  async ({ page, browserName }) => {
+    await page.goto(NOT_FOUND);
+    // The last block: were the ids shared, each label would name the FIRST
+    // element with its id, so the first block would pass by accident and the
+    // last cannot.
+    const locale = BETA[BETA.length - 1];
+    const t = getSiteStrings(locale).report;
+    const details = block(page, locale);
+    await tabTo(details.locator('summary'));
+    await page.keyboard.press('Enter');
+    await expect(details).toHaveAttribute('open', '');
+    for (const label of [t.quoteLabel, t.suggestionLabel, t.noteLabel]) {
+      await page.keyboard.press('Tab');
+      await expect(details.getByLabel(label, { exact: true })).toBeFocused();
+    }
+    const send = details.getByRole('button', { name: t.send });
+    // Safari keeps buttons out of a plain Tab walk by preference; Option+Tab,
+    // its own way of reaching every control, takes the next step there.
+    await page.keyboard.press(tabKey(browserName));
+    await expect(send).toBeFocused();
+    await expect(
+      details.getByLabel(t.quoteLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.quoteHint);
+    // Both free-text boxes announce this block's own line (#830).
+    await expect(
+      details.getByLabel(t.suggestionLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.personalDetailsHint);
+    await expect(
+      details.getByLabel(t.noteLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.personalDetailsHint);
+    await shoot(page, 'the open block, walked to its send button', details);
+  },
+);
 
 for (const locale of BETA)
   test(`${locale}: its sent status shows in its language, takes focus, and hides every other`, async ({

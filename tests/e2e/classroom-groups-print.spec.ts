@@ -2,6 +2,8 @@ import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
 import {
   withGroups,
   openPrintPanel,
@@ -169,32 +171,52 @@ test.describe('the print panel', () => {
       await changeOneAndReload(page, REMEMBERED.en, label);
     });
 
-  // Q-21. The panel is a dialog: Escape closes it, and it does not print on
-  // the way out. A panel a teacher cannot back out of is worse than a bare
-  // button.
-  test('Escape closes the panel without printing', async ({ page }) => {
-    // Counts CALLS to window.print. This used to assert that `<html>`
-    // carried no `data-print-what`, which was a proxy -- and stopped being
-    // a true one when the remembered choices began reaching the document at
-    // load (so that a teacher printing from the browser's own menu gets the
-    // sheet their stored preference says). The proxy would now fail while
-    // the behaviour it stood for is correct; this asserts the behaviour.
-    await page.addInitScript(() => {
+  // Q-21. The panel is a dialog, and a teacher can back out of it without
+  // printing: by its Cancel button, the tap every device has, and by Escape,
+  // a keyboard's own way out (desktop only: the phones have no Escape key,
+  // #1367). A panel a teacher cannot back out of is worse than a bare button.
+  // Each counts CALLS to window.print. This used to assert that `<html>`
+  // carried no `data-print-what`, which was a proxy -- and stopped being a
+  // true one when the remembered choices began reaching the document at load
+  // (so that a teacher printing from the browser's own menu gets the sheet
+  // their stored preference says). This asserts the behaviour.
+  const countPrints = (page: Page) =>
+    page.addInitScript(() => {
       (window as unknown as { __prints: number }).__prints = 0;
       window.print = () => {
         (window as unknown as { __prints: number }).__prints += 1;
       };
     });
+  const prints = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __prints: number }).__prints);
+
+  test('Cancel closes the panel without printing', async ({ page }) => {
+    await countPrints(page);
     await withGroups(page);
     await openPrintPanel(page);
-    await page.keyboard.press('Escape');
+    await tapOn(page.locator('#cg-print-cancel'));
     await expect(page.locator('#cg-print-panel')).toBeHidden();
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __prints: number }).__prints,
-      ),
-    ).toBe(0);
+    expect(await prints(page)).toBe(0);
   });
+
+  test(
+    'Escape closes the panel without printing',
+    {
+      tag: DESKTOP_TAG,
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Escape key',
+      },
+    },
+    async ({ page }) => {
+      await countPrints(page);
+      await withGroups(page);
+      await openPrintPanel(page);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#cg-print-panel')).toBeHidden();
+      expect(await prints(page)).toBe(0);
+    },
+  );
 
   // …and the choices DO reach the document at load, from what was
   // remembered, so the browser's own print menu produces the sheet the

@@ -4,6 +4,7 @@ import { onRealDevice } from '../device/device-downloads';
 import { typeInto } from '../real-typing';
 import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
+import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
 import { chooseSpeed, makeGroups } from '../make-groups';
 import {
   withGroups,
@@ -16,6 +17,7 @@ import {
   holdFirstGrantUntilTheNext,
   holdTheTidyUpExit,
   openWaitingBoard,
+  leaveBoard,
   contrastRatio,
 } from './helpers';
 import { searched } from '../source-files';
@@ -244,7 +246,7 @@ test.describe('the projector view', () => {
     await withGroups(page);
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     // Out immediately, while the grant is still in flight.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
@@ -272,7 +274,7 @@ test.describe('the projector view', () => {
   // it as a leftover took the document out of fullscreen under the second
   // board, and the page's own `fullscreenchange` handler then closed that
   // board with nobody asking. Measured on CPH2653: 7 of 40 runs of the
-  // Escape test below.
+  // leaving test below.
   test('a grant that lands during the next showing leaves that showing open', async ({
     page,
   }) => {
@@ -283,7 +285,7 @@ test.describe('the projector view', () => {
     await holdFirstGrantUntilTheNext(page);
     await withGroups(page);
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
     const race = () =>
@@ -334,7 +336,7 @@ test.describe('the projector view', () => {
     await withGroups(page);
     const open = page.getByRole('button', { name: 'Full screen' });
     await tapOn(open);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     // Read here, not before the click: on a phone the click scrolls the button
     // into view, and a box read before it points off the screen afterwards.
@@ -408,11 +410,12 @@ test.describe('the projector view', () => {
     await expect(page.locator('#cg-board')).toBeHidden();
   });
 
-  // The claim is ESCAPE EXITS, twice over: straight away, and again after
-  // the board has been sitting there.
-  // One page, three showings: Escape on a fresh board, Escape on a settled
+  // The claim is EXIT LEAVES, twice over: straight away, and again after
+  // the board has been sitting there. Exit is the tap a phone visitor makes;
+  // the keyboard's Escape has its own desktop test below (#1367).
+  // One page, three showings: Exit on a fresh board, Exit on a settled
   // one, and a board Shuffle pressed twice whose result the page shows on exit.
-  test('Escape puts the results back, fresh or settled, and a shuffle done on the board is what the page shows', async ({
+  test('Exit puts the results back, fresh or settled, and a shuffle done on the board is what the page shows', async ({
     page,
   }) => {
     await withGroups(page);
@@ -423,7 +426,7 @@ test.describe('the projector view', () => {
     await openBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeVisible();
     await expect.soft(page.locator('#cg-board #cg-results')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     // Leaving puts the results back on the page.
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
@@ -445,7 +448,7 @@ test.describe('the projector view', () => {
       .soft(page.locator('#cg-board .group').last())
       .toHaveClass(/revealed/);
     await expectFaded(page);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
@@ -486,7 +489,7 @@ test.describe('the projector view', () => {
     // more than the page (#1338: a shape, a group number, each student's
     // number), so the two pages' whole text no longer compares like with like.
     const onBoard = await namesByGroup(page.locator('#cg-board #cg-results'));
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     const after = await page.locator('#cg-results').innerText();
     expect
       .soft((await namesByGroup(page.locator('#cg-results'))).flat().sort())
@@ -495,6 +498,37 @@ test.describe('the projector view', () => {
     // trivially by nothing having changed at all.
     expect.soft(after).not.toBe(before);
   });
+
+  // The keyboard's own way out (#1367): a teacher at a laptop presses Escape,
+  // on a fresh board and on one that has sat long enough for its bar to fade.
+  // The phones have no Escape key, so this one test is the desktop group's.
+  test(
+    "a keyboard's Escape leaves the board, fresh or settled, and puts the results back",
+    {
+      tag: DESKTOP_TAG,
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Escape key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page);
+      await openBoard(page);
+      await expect.soft(page.locator('#cg-board #cg-results')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+      await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
+      await expect.soft(page.locator('#cg-results')).toBeVisible();
+      await clickable(page, '#cg-board-open');
+
+      await openBoard(page);
+      await expect.soft(page.locator('#cg-board')).toBeVisible();
+      await expectFaded(page);
+      await page.keyboard.press('Escape');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+      await expect.soft(page.locator('#cg-results')).toBeVisible();
+    },
+  );
 
   test('a warning raised by a board shuffle appears on the board', async ({
     page,
@@ -609,7 +643,7 @@ test.describe('the board before a shuffle (#743)', () => {
     await expect.soft(waiting.locator('.who')).toHaveCount(0);
 
     // Leaving without a shuffle leaves the page as it was.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     await expect.soft(page.locator('#cg-results')).toHaveCount(1);
     await expect.soft(page.locator('#cg-results')).toBeHidden();
@@ -637,7 +671,7 @@ test.describe('the board before a shuffle (#743)', () => {
     // The same arrangement, group by group (#1338: the board also shows
     // shapes and numbers the page does not, so whole text cannot compare).
     const onBoard = await namesByGroup(board(page));
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-results')).toBeVisible();
     expect
       .soft(await namesByGroup(page.locator('#cg-results')))
@@ -679,7 +713,7 @@ test.describe('the reveal', () => {
       /revealing/,
     );
     // Out again immediately, while later groups are still queued.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     // The groups are back on the page and none of them is left mid-reveal:
     // a pending timer firing now would add `revealed` to a card that is no
@@ -710,7 +744,7 @@ test.describe('the reveal', () => {
     await expect
       .soft(page.locator('#cg-board .group').last())
       .toHaveClass(/revealed/);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
@@ -840,7 +874,7 @@ test.describe('all three refuse while the groups are out of date', () => {
 
     await openBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-print-open');
 
@@ -1379,7 +1413,7 @@ test.describe('absent students on the board (#999)', () => {
       .soft(board(page).locator('#cg-grouped-note'))
       .toHaveText('10 of 12 grouped — numbers 3 and 7 are absent.');
     // The row is the board's: back on the page it is not shown.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     await expect.soft(page.locator('#cg-results .group').first()).toBeVisible();
     await expect.soft(page.locator('#cg-absent')).toBeHidden();
@@ -1415,7 +1449,7 @@ test.describe('absent students on the board (#999)', () => {
     );
     const row = board(page).locator('#cg-absent');
     await expect.soft(row.locator('.who')).toHaveText(['Ben']);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     const name = page
       .locator('.cg-student')
@@ -1600,7 +1634,7 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
       if ((await html.getAttribute('data-theme')) !== 'dark')
         await tapOn(toggle);
       await expect.soft(html).toHaveAttribute('data-theme', 'dark');
-      await page.keyboard.press('Escape');
+      await leaveBoard(page);
       await expect.soft(page.locator('#cg-board')).toBeHidden();
       await expect.soft(html).toHaveAttribute('data-theme', 'dark');
       await page.reload();
@@ -1685,7 +1719,7 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           });
         }
         await test.step(`${size.width}x${size.height}: the page keeps its own look`, async () => {
-          await page.keyboard.press('Escape');
+          await leaveBoard(page);
           await expect.soft(page.locator('#cg-board')).toBeHidden();
           await expect
             .soft(page.locator('#cg-results .group-mark').first())
@@ -1820,9 +1854,9 @@ test.describe('the celebration when the results land', () => {
     });
 
   // One board, three endings: one watched to its third stage, one cut short
-  // by Shuffle again, one cut short by Escape. Each cut is checked against a
+  // by Shuffle again, one cut short by Exit. Each cut is checked against a
   // celebration and a sound proved running first.
-  test('confetti, a wave, a shine and fireworks play, and Shuffle again or Escape stops them and the sound at once', async ({
+  test('confetti, a wave, a shine and fireworks play, and Shuffle again or Exit stops them and the sound at once', async ({
     page,
   }) => {
     await installSourceRecorder(page);
@@ -1869,7 +1903,7 @@ test.describe('the celebration when the results land', () => {
     await celebrating(page);
     await markSources(page);
     expect(await markedStillSounding(page)).toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await expect
       .soft(page.locator('#cg-results'))
