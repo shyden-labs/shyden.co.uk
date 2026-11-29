@@ -122,8 +122,13 @@ describe('the pre-push hook', () => {
       );
     // #717 added the exit-127 branch in fail() and the dependency check
     // before the first check.
+    // #1362 added the queue: the lock path, then the hand-over to zsh.
     expect(commands).toEqual([
       'set',
+      'lock="$HOME/.claude/scripts/test-lock.zsh"',
+      'if',
+      'exec',
+      'fi',
       'unset',
       'fail()',
       'code=$?',
@@ -195,5 +200,49 @@ describe('the pre-push hook', () => {
     expect(firstCheck, 'the hook runs a check').toBeGreaterThanOrEqual(0);
     expect(cleared, 'the hook clears the variables').toBeGreaterThanOrEqual(0);
     expect(cleared).toBeLessThan(firstCheck);
+  });
+});
+
+/**
+ * Every hook waits its turn in the machine-wide queue before its checks
+ * (#1362; Shyden 2026-11-29: "only 1 sessions should have access to run these
+ * checks at a time due to memory constraints, but we mustn't break or skip any
+ * checks"). The pattern is shyden-labs/repo-template#229's: when the queue's
+ * script exists and this process does not already hold it, the hook hands
+ * itself to zsh, which takes the lock and runs the SAME hook again with the
+ * same arguments and stdin; TEST_LOCK_HELD is then set, so the second run goes
+ * straight to its checks. Nothing is skipped either way.
+ */
+const QUEUE = (label: string) => [
+  'lock="$HOME/.claude/scripts/test-lock.zsh"',
+  'if [ -z "${TEST_LOCK_HELD:-}" ] && [ -f "$lock" ]; then',
+  `exec zsh -f -c 'source "$1" heavy "${label} \${PWD:t}" terminal || exit $?; shift; exec "$@"' zsh "$lock" "$0" "$@"`,
+  'fi',
+];
+
+describe.each([
+  ['.githooks/pre-push', 'pre-push', /^npm run /],
+  ['.githooks/commit-msg', 'commit-msg', /^exec node /],
+])('%s', (hook, label, firstCheck) => {
+  const lines = () =>
+    withoutCommentLines(readFileSync(hook, 'utf8'), '#')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+
+  it('waits in the machine-wide queue, then runs itself again whole (#1362)', () => {
+    const all = lines();
+    const start = all.indexOf(QUEUE(label)[0] ?? '');
+    expect(start, 'the hook names the queue').toBeGreaterThanOrEqual(0);
+    expect(all.slice(start, start + 4)).toEqual(QUEUE(label));
+  });
+
+  it('takes the queue before its first check (#1362)', () => {
+    const all = lines();
+    const queued = all.indexOf(QUEUE(label)[2] ?? '');
+    const check = all.findIndex((line) => firstCheck.test(line));
+    expect(check, 'the hook runs a check').toBeGreaterThanOrEqual(0);
+    expect(queued, 'the hook takes the queue').toBeGreaterThanOrEqual(0);
+    expect(queued).toBeLessThan(check);
   });
 });
