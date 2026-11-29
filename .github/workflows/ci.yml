@@ -676,14 +676,14 @@ jobs:
       # outside every folder a run empties.
       - name: List the whole suite
         if: needs.scope.outputs.docs_only != 'true'
-        run: npx playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"
+        run: node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"
       # Every desktop browser ran every listed test, the same total as the
       # others, with nothing skipped, failed or flaky; one total per browser
       # is printed (playwright-devices' one-suite, #1187; it replaces #1056's
       # own copy).
       - name: Every desktop browser ran the same suite
         if: needs.scope.outputs.docs_only != 'true'
-        run: npx one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" --report e2e-json/*/report.json
+        run: node_modules/.bin/one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" --report e2e-json/*/report.json
 
   # The visual-regression suite, in the SAME pinned image the baselines are
   # captured in (#33). Not a tidiness choice: a bare `ubuntu-latest` runner

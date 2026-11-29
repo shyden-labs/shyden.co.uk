@@ -803,10 +803,10 @@ describe('build-and-test judges the desktop browsers with one-suite (#1187)', ()
     expect(list).toBeGreaterThan(-1);
     expect(judge).toBeGreaterThan(list);
     expect(all[list]?.run?.trim()).toBe(
-      'npx playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"',
+      'node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"',
     );
     expect(all[judge]?.run?.trim()).toBe(
-      `npx one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" --report ${E2E_JSON}/*/report.json`,
+      `node_modules/.bin/one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" --report ${E2E_JSON}/*/report.json`,
     );
     expect(all[list]?.if).toBe(NOT_DOCS_ONLY);
     expect(all[judge]?.if).toBe(NOT_DOCS_ONLY);
