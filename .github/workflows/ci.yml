@@ -369,6 +369,18 @@ jobs:
           retention-days: 14
           overwrite: true
           if-no-files-found: error
+      # The shard's JSON report, whatever it did: build-and-test judges every
+      # desktop browser with playwright-devices' one-suite over all of them
+      # (#1187). `overwrite`, as above, for a re-run shard.
+      - name: Keep this shard's JSON report for one-suite
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-json-${{ matrix.shard }}
+          path: e2e-report/report.json
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
       # Only when something failed, and only then. `actions/upload-artifact`
       # is first-party -- the same `actions` org as checkout and setup-node
       # above -- so this adds no new trust boundary, and it is SHA-pinned with
@@ -616,6 +628,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
+        with:
+          cache: npm
+      # Playwright and one-suite, from the lockfile (#1187).
+      - run: npm ci --ignore-scripts
       # No shard ran on a docs-only pull request, so there is nothing to
       # collect (#582); the verdict below holds that none was written.
       - name: Collect every shard's account
@@ -648,6 +664,26 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: node scripts/e2e-shards.mjs e2e-accounts/*.json --capture capture-accounts/*.json
+      # Each shard's report in a folder of its own (no merge-multiple: every
+      # one is named report.json), so none replaces another (#1187).
+      - name: Collect every shard's JSON report
+        if: needs.scope.outputs.docs_only != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-json-*
+          path: e2e-json
+      # What every browser should run: the whole suite, unfiltered, listed
+      # outside every folder a run empties.
+      - name: List the whole suite
+        if: needs.scope.outputs.docs_only != 'true'
+        run: npx playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"
+      # Every desktop browser ran every listed test, the same total as the
+      # others, with nothing skipped, failed or flaky; one total per browser
+      # is printed (playwright-devices' one-suite, #1187; it replaces #1056's
+      # own copy).
+      - name: Every desktop browser ran the same suite
+        if: needs.scope.outputs.docs_only != 'true'
+        run: npx one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" --report e2e-json/*/report.json
 
   # The visual-regression suite, in the SAME pinned image the baselines are
   # captured in (#33). Not a tidiness choice: a bare `ubuntu-latest` runner
