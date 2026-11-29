@@ -42,6 +42,15 @@ fi
 # git itself keeps; each check then finds the repository from where it stands.
 unset $(git rev-parse --local-env-vars)
 
+# A push that only deletes branches sends no commit, so format and typecheck
+# have nothing to check in it (#1361, Shyden's ruling 2026-11-29). Git hands
+# this hook one line per ref on stdin; `onlyDeletes` (scripts/push-updates.mjs)
+# reads them, and anything it cannot read as a deletion runs every check.
+if node --input-type=module -e "import { onlyDeletes } from './scripts/push-updates.mjs'; let text = ''; for await (const chunk of process.stdin) text += chunk; process.exit(onlyDeletes(text) ? 0 : 1);"; then
+  printf 'pre-push: this push only deletes branches, so it sends nothing to check (#1361)\n'
+  exit 0
+fi
+
 fail() {
   code=$?
   # A check whose tool is missing exits 127, which is not the failure the check
