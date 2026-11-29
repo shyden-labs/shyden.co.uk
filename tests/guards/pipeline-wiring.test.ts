@@ -805,9 +805,12 @@ describe('build-and-test judges the desktop browsers with one-suite (#1187)', ()
     expect(all[list]?.run?.trim()).toBe(
       'node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"',
     );
-    expect(all[judge]?.run?.trim()).toBe(
-      `node_modules/.bin/one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" --report ${E2E_JSON}/*/report.json`,
-    );
+    // `--report` names one file, so each shard's report gets its own flag.
+    expect(all[judge]?.run?.trim().split('\n')).toEqual([
+      'reports=()',
+      `for report in ${E2E_JSON}/*/report.json; do reports+=(--report "$report"); done`,
+      `node_modules/.bin/one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" "\${reports[@]}"`,
+    ]);
     expect(all[list]?.if).toBe(NOT_DOCS_ONLY);
     expect(all[judge]?.if).toBe(NOT_DOCS_ONLY);
     // The package and Playwright come from the lockfile, installed first.

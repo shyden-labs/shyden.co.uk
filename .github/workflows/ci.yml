@@ -681,9 +681,15 @@ jobs:
       # others, with nothing skipped, failed or flaky; one total per browser
       # is printed (playwright-devices' one-suite, #1187; it replaces #1056's
       # own copy).
+      # `--report` names one file, so each shard's report gets its own flag. A
+      # glob that matched nothing stays the literal pattern, which one-suite
+      # refuses as a file it cannot read.
       - name: Every desktop browser ran the same suite
         if: needs.scope.outputs.docs_only != 'true'
-        run: node_modules/.bin/one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" --report e2e-json/*/report.json
+        run: |
+          reports=()
+          for report in e2e-json/*/report.json; do reports+=(--report "$report"); done
+          node_modules/.bin/one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" "${reports[@]}"
 
   # The visual-regression suite, in the SAME pinned image the baselines are
   # captured in (#33). Not a tidiness choice: a bare `ubuntu-latest` runner
