@@ -28,9 +28,33 @@ import { listedTargets } from '../suite-listing';
 const GROUP_ONLY_TESTS: readonly { id: string; tag: string; reason: string }[] =
   [
     {
+      // #1367: the key is the subject; Cancel is the shared way out.
+      id: 'tests/e2e/classroom-groups-print.spec.ts › the print panel › Escape closes the panel without printing',
+      reason: 'a hardware keyboard: the phones have no Escape key',
+      tag: 'desktop',
+    },
+    {
+      // #1367: every other board test leaves by Exit.
+      id: "tests/e2e/classroom-groups-projector.spec.ts › the projector view › a keyboard's Escape leaves the board, fresh or settled, and puts the results back",
+      reason: 'a hardware keyboard: the phones have no Escape key',
+      tag: 'desktop',
+    },
+    {
       // Shyden, 2026-11-18 (#1054): Space proven on every desktop browser.
       id: 'tests/e2e/homepage.spec.ts › the Yawelo Idle preview video › Space on the focused player plays it, and Space again pauses it',
       reason: 'a hardware keyboard: the phones have no Space key',
+      tag: 'desktop',
+    },
+    {
+      // #1367: the Tab walk is the subject.
+      id: 'tests/e2e/not-found-report.spec.ts › a block walks its own fields from the keyboard, each labelled and described in its language',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1367: the Tab walk is the subject.
+      id: 'tests/e2e/report-form.spec.ts › the disclosure opens from the keyboard and walks its fields in order',
+      reason: 'a hardware keyboard: the phones have no Tab key',
       tag: 'desktop',
     },
   ];
