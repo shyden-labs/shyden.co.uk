@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { relative } from 'node:path';
 import type { JSONReport } from '@playwright/test/reporter';
 import {
+  repoFolder,
   testsByTarget,
   type TargetTests,
 } from '@shyden-labs/playwright-devices';
@@ -12,7 +12,8 @@ import {
  * runner resolves them (a describe's included). Playwright names each file
  * relative to its config's `rootDir`, which differs by config
  * (`tests/e2e` for the desktop browsers, `tests` for the phone), so each id
- * is made relative to the repository: one test, one id, in every listing.
+ * is made relative to the repository (playwright-devices' `repoFolder`,
+ * shyden-labs/playwright-devices#85): one test, one id, in every listing.
  * It starts a process, so only the integration suite calls it.
  */
 export function listedTargets(config: string): Map<string, TargetTests> {
@@ -26,12 +27,9 @@ export function listedTargets(config: string): Map<string, TargetTests> {
       `playwright --list -c ${config} exited ${run.status}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
     );
   const report = JSON.parse(run.stdout) as JSONReport;
-  const root = relative(process.cwd(), report.config.rootDir);
-  return new Map(
-    [...testsByTarget(report, '')].map(([target, { tests }]) => [
-      target,
-      // Joined as text: `path.join` would normalise a `/` inside a title.
-      { tests: tests.map((test) => ({ ...test, id: `${root}/${test.id}` })) },
-    ]),
+  return testsByTarget(
+    report,
+    '',
+    repoFolder(process.cwd(), report.config.rootDir),
   );
 }
