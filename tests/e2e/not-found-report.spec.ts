@@ -1,4 +1,4 @@
-import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
+import { GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -101,7 +101,7 @@ test('each block offers what it shows: its heading, sentence and link match its 
 test(
   'a block walks its own fields from the keyboard, each labelled and described in its language',
   {
-    tag: DESKTOP_TAG,
+    tag: '@desktop',
     annotation: {
       type: GROUP_ONLY,
       description: 'a hardware keyboard: the phones have no Tab key',

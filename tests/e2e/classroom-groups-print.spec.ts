@@ -3,7 +3,7 @@ import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
+import { GROUP_ONLY } from '../group-tags';
 import {
   withGroups,
   openPrintPanel,
@@ -202,7 +202,7 @@ test.describe('the print panel', () => {
   test(
     'Escape closes the panel without printing',
     {
-      tag: DESKTOP_TAG,
+      tag: '@desktop',
       annotation: {
         type: GROUP_ONLY,
         description: 'a hardware keyboard: the phones have no Escape key',

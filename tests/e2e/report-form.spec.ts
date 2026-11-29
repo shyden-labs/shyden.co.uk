@@ -1,4 +1,4 @@
-import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
+import { GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -19,7 +19,7 @@ test.use(recorded);
 test(
   'the disclosure opens from the keyboard and walks its fields in order',
   {
-    tag: DESKTOP_TAG,
+    tag: '@desktop',
     annotation: {
       type: GROUP_ONLY,
       description: 'a hardware keyboard: the phones have no Tab key',

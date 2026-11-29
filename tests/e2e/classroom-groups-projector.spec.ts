@@ -4,7 +4,7 @@ import { onRealDevice } from '../device/device-downloads';
 import { typeInto } from '../real-typing';
 import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
-import { DESKTOP_TAG, GROUP_ONLY } from '../group-tags';
+import { GROUP_ONLY } from '../group-tags';
 import { chooseSpeed, makeGroups } from '../make-groups';
 import {
   withGroups,
@@ -505,7 +505,7 @@ test.describe('the projector view', () => {
   test(
     "a keyboard's Escape leaves the board, fresh or settled, and puts the results back",
     {
-      tag: DESKTOP_TAG,
+      tag: '@desktop',
       annotation: {
         type: GROUP_ONLY,
         description: 'a hardware keyboard: the phones have no Escape key',
