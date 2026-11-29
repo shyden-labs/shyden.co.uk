@@ -669,8 +669,10 @@ test.describe('the printed sheet', () => {
 
     // Ctrl/Cmd+P, not the in-page Print button. `writePrintHead` used to run
     // only from the print panel's apply, so printing the way people actually
-    // print produced a sheet with no class name and no date.
-    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    // print produced a sheet with no class name and no date. The keys are
+    // pressed for real (#1363): a synthetic `beforeprint` proved only that
+    // the listener exists, not that the browser's own print reaches it.
+    await page.keyboard.press('ControlOrMeta+P');
     const head = page.locator('#cg-print-head');
     await expect.soft(head).toContainText('Year 9 — Set 2');
     await expect.soft(head).toContainText(/\d{4}-\d{2}-\d{2}/);
