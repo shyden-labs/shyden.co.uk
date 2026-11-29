@@ -625,11 +625,8 @@ test.describe('the printed groups', () => {
 
 // ── What the operator found by pressing Print ──────────────────────────────
 test.describe('the printed sheet', () => {
-  test('carries no controls, a rule, or the class name and date', async ({
-    page,
-  }) => {
+  test('carries no controls and no rule', async ({ page }) => {
     await withGroups(page, 6);
-    await typeInto(page.locator('#cg-class'), 'Year 9 — Set 2');
     await page.emulateMedia({ media: 'print' });
     // Every button and link on the page, and which of them print: the
     // population the verdict is drawn from (#610).
@@ -667,22 +664,15 @@ test.describe('the printed sheet', () => {
     });
     expect.soft(foot).toBe('none');
 
-    // Ctrl/Cmd+P, not the in-page Print button. `writePrintHead` used to run
-    // only from the print panel's apply, so printing the way people actually
-    // print produced a sheet with no class name and no date. The heading is
-    // written ONLY by `beforeprint`, the hook every route to paper shares
-    // (Shyden, 2026-11-29, #1363), so a real click on the panel's Print
-    // reaches it through the browser's own print, as Ctrl/Cmd+P does. A real
-    // Ctrl/Cmd+P never prints in a headless browser (measured on #1365), and
-    // a synthetic `beforeprint` is not real input. window.print() is NOT
-    // stubbed here: the browser's own print is what fires `beforeprint`.
-    await page.emulateMedia({ media: 'screen' });
-    await openPrintPanel(page);
-    await tapOn(panel(page).getByRole('button', { name: 'Print' }));
-    await page.emulateMedia({ media: 'print' });
-    const head = page.locator('#cg-print-head');
-    await expect.soft(head).toContainText('Year 9 — Set 2');
-    await expect.soft(head).toContainText(/\d{4}-\d{2}-\d{2}/);
+    // The heading (class name and date) is checked where the panel's Print
+    // is clicked for real: 'the printed class list › the full register
+    // carries its class name, a date, no tint'. Ctrl/Cmd+P and the browser's
+    // own Print menu reach it through `beforeprint`, which no headless engine
+    // fires from real input (measured on #1363: a real Ctrl/Cmd+P prints
+    // nothing in any engine; a real window.print() hangs Firefox on its
+    // dialog and never fires `beforeprint` in WebKit), so that route is in
+    // the release hand-test instead (Shyden, 2026-11-29; CLAUDE.md,
+    // Releasing, step 5). A synthetic `beforeprint` is not real input.
   });
 });
 
