@@ -19,6 +19,18 @@
 # core.hooksPath at this directory. See #35.
 set -u
 
+# One hook's checks at a time (#1362; shyden-labs/repo-template#229, Shyden
+# 2026-11-29: several sessions' checks side by side froze the 8 GB Mac). When
+# the machine-wide queue exists and this process does not already hold it, the
+# hook hands itself to zsh, which waits its turn, takes the lock and runs this
+# SAME hook again with the same arguments and stdin; TEST_LOCK_HELD is then set,
+# so that run goes straight to its checks. A machine without the queue (CI)
+# runs them at once. Nothing is skipped either way.
+lock="$HOME/.claude/scripts/test-lock.zsh"
+if [ -z "${TEST_LOCK_HELD:-}" ] && [ -f "$lock" ]; then
+  exec zsh -f -c 'source "$1" heavy "commit-msg ${PWD:t}" terminal || exit $?; shift; exec "$@"' zsh "$lock" "$0" "$@"
+fi
+
 fail() {
   echo "commit-msg: $1" >&2
   exit 1
