@@ -13,6 +13,7 @@ import {
   type WorkflowJob,
 } from '../workflow-jobs';
 import { REQUIRED_CHECKS } from '../../scripts/deploy-gate.mjs';
+import { ENGINES } from '../engines';
 
 const WORKFLOWS = '.github/workflows';
 const loadParser = async () => {
@@ -739,6 +740,82 @@ describe('build-and-test stands for the whole suite, run as shards (#163)', () =
     // An env var, not an interpolation into the script: `toJSON(needs)`
     // carries job outputs, and an expression spliced into a `run:` is code.
     expect(verdict?.env?.NEEDS_JSON).toBe('${{ toJSON(needs) }}');
+  });
+});
+
+/** Where each shard's JSON report is kept, and where build-and-test reads them. */
+const E2E_JSON = 'e2e-json';
+
+/**
+ * The desktop browsers are judged by playwright-devices' `one-suite` (#1187
+ * AC4): each browser runs every listed test, the same total as the others,
+ * with nothing skipped, failed or flaky, read from each shard's own JSON
+ * report against one unfiltered `--list`. This repo's own per-browser totals
+ * check (#1056) was a copy of it and is gone.
+ */
+describe('build-and-test judges the desktop browsers with one-suite (#1187)', () => {
+  type Step = {
+    name?: string;
+    run?: string;
+    uses?: string;
+    if?: string;
+    with?: Record<string, unknown>;
+  };
+  const steps = (job: string): Step[] =>
+    (
+      parseCleanYaml(workflow('ci.yml'), 'ci.yml') as {
+        jobs: Record<string, { steps?: Step[] }>;
+      }
+    ).jobs[job]?.steps ?? [];
+  const NOT_DOCS_ONLY = "needs.scope.outputs.docs_only != 'true'";
+
+  it('keeps every e2e shard`s JSON report, whatever the shard did', () => {
+    const kept = steps('e2e').find(
+      (step) =>
+        step.uses?.startsWith('actions/upload-artifact@') &&
+        step.with?.name === `${E2E_JSON}-\${{ matrix.shard }}`,
+    );
+    expect(kept?.if).toBe('always()');
+    expect(kept?.with).toMatchObject({
+      path: 'e2e-report/report.json',
+      overwrite: true,
+      'if-no-files-found': 'error',
+    });
+  });
+
+  it('collects each shard`s report into its own folder, so no report replaces another', () => {
+    const collected = steps('build-and-test').find(
+      (step) =>
+        step.uses?.startsWith('actions/download-artifact@') &&
+        step.with?.pattern === `${E2E_JSON}-*`,
+    );
+    expect(collected?.if).toBe(NOT_DOCS_ONLY);
+    expect(collected?.with?.path).toBe(E2E_JSON);
+    expect(collected?.with?.['merge-multiple']).toBeUndefined();
+  });
+
+  it('lists the whole suite, then runs one-suite over every desktop browser`s reports', () => {
+    const all = steps('build-and-test');
+    const list = all.findIndex((step) =>
+      step.run?.includes('playwright test --list'),
+    );
+    const judge = all.findIndex((step) => step.run?.includes('one-suite'));
+    expect(list).toBeGreaterThan(-1);
+    expect(judge).toBeGreaterThan(list);
+    expect(all[list]?.run?.trim()).toBe(
+      'npx playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"',
+    );
+    expect(all[judge]?.run?.trim()).toBe(
+      `npx one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" --report ${E2E_JSON}/*/report.json`,
+    );
+    expect(all[list]?.if).toBe(NOT_DOCS_ONLY);
+    expect(all[judge]?.if).toBe(NOT_DOCS_ONLY);
+    // The package and Playwright come from the lockfile, installed first.
+    const install = all.findIndex((step) =>
+      step.run?.trim().startsWith('npm ci'),
+    );
+    expect(install).toBeGreaterThan(-1);
+    expect(install).toBeLessThan(list);
   });
 });
 
