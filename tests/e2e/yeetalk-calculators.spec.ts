@@ -88,7 +88,10 @@ test.describe('glory points calculator', () => {
         page.locator(`#${calculator.id}-input`),
         calculator.enterInput,
       );
-      await page.press(`#${calculator.id}-input`, 'Enter');
+      // The field has focus from the tap `typeInto` made, so the Enter is
+      // the keyboard's own; `page.press` would be Playwright's synthetic key
+      // on a phone (#1369).
+      await page.keyboard.press('Enter');
       await expectVisibleText(
         page.locator(`#${calculator.id}-result`),
         calculator.enterLine,

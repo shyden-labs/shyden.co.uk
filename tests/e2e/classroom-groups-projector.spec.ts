@@ -1,6 +1,5 @@
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapAt, tapOn } from '../real-touch';
-import { onRealDevice } from '../device/device-downloads';
 import { typeInto } from '../real-typing';
 import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
@@ -164,9 +163,8 @@ test.describe('the projector view', () => {
   });
 
   // One showing, walked once: nothing of the page behind it, the bar fading,
-  // waking on pointer, tap and key, still reachable by keyboard when faded,
-  // and holding while a control inside it has focus.
-  test('the board shows no page chrome, and its bar fades, wakes, holds on focus and stays reachable', async ({
+  // waking to a tap, and its Exit still there to tap when faded.
+  test('the board shows no page chrome, and its bar fades, wakes to a tap, and leaves by Exit', async ({
     page,
   }) => {
     await withGroups(page);
@@ -189,50 +187,70 @@ test.describe('the projector view', () => {
     expect.soft(Number(boardZ)).toBeGreaterThan(0);
 
     await expectFaded(page); // condition, not a sleep
-    // Two moves: a move to where the pointer already is dispatches no
-    // event at all, and the pointer starts at (0,0).
-    // A phone has no mouse pointer: the pointer half runs on the desktop
-    // engines, and the phone checks the tap and the key (#996).
-    if (!onRealDevice()) {
+    await tapOn(page.locator('#cg-board'), { position: { x: 50, y: 300 } });
+    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+    await expectFaded(page);
+    // Faded, the bar is still there to tap: it fades with opacity, never
+    // out of reach.
+    await tapOn(bar(page).getByRole('button', { name: 'Exit full screen' }));
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+  });
+
+  // Split from the test above (#1369): the pointer, a key, and the Tab walk
+  // through the faded bar are desktop input.
+  test(
+    'the faded bar wakes to a pointer and a key, stays reachable by Tab, holds while focused, and Enter leaves',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description:
+          'a mouse and a hardware keyboard: the phones have no pointer and no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page);
+      await tapOn(page.getByRole('button', { name: 'Full screen' }));
+      await expect(page.locator('#cg-board')).toBeVisible();
+      await expectFaded(page);
+      // Two moves: a move to where the pointer already is dispatches no
+      // event at all, and the pointer starts at (0,0).
       await page.mouse.move(200, 300);
       await page.mouse.move(220, 320);
       await expect.soft(bar(page)).not.toHaveClass(/faded/);
       await expectFaded(page);
-    }
-    await tapOn(page.locator('#cg-board'), { position: { x: 50, y: 300 } });
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
-    await expectFaded(page);
-    await page.keyboard.press('a');
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      await page.keyboard.press('a');
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    // Even faded, the bar is still REACHABLE -- it fades with opacity, never
-    // out of the tab order. Fading it out of existence would strand a
-    // keyboard user mid-Tab with no visible way out.
-    await expectFaded(page);
-    await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // Even faded, the bar is still REACHABLE -- it fades with opacity, never
+      // out of the tab order. Fading it out of existence would strand a
+      // keyboard user mid-Tab with no visible way out.
+      await expectFaded(page);
+      await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    // It does NOT fade while a control inside it has focus.
-    await tabTo(
-      bar(page).getByRole('button', { name: 'Shuffle again' }),
-      'backwards',
-    );
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
-    // …and it STAYS that way. A keyboard user must not lose the control
-    // they are standing on. Proved by waiting past the same fade delay that
-    // hides it otherwise, rather than by asserting once and moving on.
-    await page.waitForFunction(
-      () =>
-        !document.getElementById('cg-board-bar')!.classList.contains('faded'),
-      null,
-      { timeout: 5000 },
-    );
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // It does NOT fade while a control inside it has focus.
+      await tabTo(
+        bar(page).getByRole('button', { name: 'Shuffle again' }),
+        'backwards',
+      );
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // …and it STAYS that way. A keyboard user must not lose the control
+      // they are standing on. Proved by waiting past the same fade delay that
+      // hides it otherwise, rather than by asserting once and moving on.
+      await page.waitForFunction(
+        () =>
+          !document.getElementById('cg-board-bar')!.classList.contains('faded'),
+        null,
+        { timeout: 5000 },
+      );
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
-    await page.keyboard.press('Enter');
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
-  });
+      await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
+      await page.keyboard.press('Enter');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+    },
+  );
 
   // A stray `fullscreenchange` from a PREVIOUS showing must not close the
   // current one. Entering, leaving at once, and entering again is the
@@ -1604,13 +1622,11 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
     await openBoard(page);
     const toggle = boardSwitch(page);
     const html = page.locator('html');
-    await test.step('the switch is on the board, a real target, reached by Tab', async () => {
+    await test.step('the switch is on the board, a real target', async () => {
       await expect.soft(toggle).toBeVisible();
       const box = await toggle.boundingBox();
       expect.soft(box).not.toBeNull();
       if (box) rectAtLeast44Soft(box, 'the board theme switch');
-      await tabTo(toggle);
-      await expect.soft(toggle).toBeFocused();
     });
     const ground = () =>
       page
@@ -1625,9 +1641,8 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
         .not.toHaveAttribute('data-theme', startTheme ?? '');
       expect.soft(await ground()).not.toBe(startGround);
     });
-    await test.step('a real Space switches it back', async () => {
-      await tabTo(toggle);
-      await page.keyboard.press('Space');
+    await test.step('a second tap switches it back', async () => {
+      await tapOn(toggle);
       expect.soft(await ground()).toBe(startGround);
     });
     await test.step('dark chosen on the board stays after closing it, and after a reload', async () => {
@@ -1641,6 +1656,45 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
       await expect.soft(html).toHaveAttribute('data-theme', 'dark');
     });
   });
+
+  // Split from the test above (#1369): Tab and Space are desktop input.
+  test(
+    "the board's theme switch is reached by Tab, and Space switches it back",
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page, 12);
+      await openBoard(page);
+      const toggle = boardSwitch(page);
+      const html = page.locator('html');
+      const ground = () =>
+        page
+          .locator('#cg-board')
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      await tabTo(toggle);
+      await expect.soft(toggle).toBeFocused();
+      // The page may start with no saved choice (it follows the device), so
+      // the switch is judged by the ground it paints and by the choice the
+      // first press saves, which the second press must flip.
+      const startGround = await ground();
+      await page.keyboard.press('Space');
+      expect.soft(await ground()).not.toBe(startGround);
+      const chosen = await html.getAttribute('data-theme');
+      expect
+        .soft(chosen, 'the first Space saves a choice')
+        .toMatch(/^(light|dark)$/);
+      await page.keyboard.press('Space');
+      await expect
+        .soft(html)
+        .toHaveAttribute('data-theme', chosen === 'dark' ? 'light' : 'dark');
+      expect.soft(await ground()).toBe(startGround);
+    },
+  );
 
   for (const [locale, path] of Object.entries(PATHS)) {
     test(`${locale}: every group's number reads from the back, in light and dark, at every projector size`, async ({
