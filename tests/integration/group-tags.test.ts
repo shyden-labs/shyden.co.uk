@@ -28,15 +28,76 @@ import { listedTargets } from '../suite-listing';
 const GROUP_ONLY_TESTS: readonly { id: string; tag: string; reason: string }[] =
   [
     {
+      // #1369: the header's Tab order is the subject (WCAG 2.1.1).
+      id: 'tests/e2e/chrome.spec.ts › header + footer › the header is keyboard-reachable in order (WCAG 2.1.1)',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: keyboard focus on every header link is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › every header link can take focus, on every engine',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: split from the touch-target test; the phones open and close the menu by tap.
+      id: 'tests/e2e/chrome.spec.ts › the header and its menu, at every width › Enter on the menu closes it again',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
       // #1367: the key is the subject; Cancel is the shared way out.
       id: 'tests/e2e/classroom-groups-print.spec.ts › the print panel › Escape closes the panel without printing',
       reason: 'a hardware keyboard: the phones have no Escape key',
       tag: 'desktop',
     },
     {
+      // #1369: split from the shared bar test, which keeps the fade and the taps.
+      id: 'tests/e2e/classroom-groups-projector.spec.ts › the projector view › the faded bar wakes to a pointer and a key, stays reachable by Tab, holds while focused, and Enter leaves',
+      reason:
+        'a mouse and a hardware keyboard: the phones have no pointer and no Tab key',
+      tag: 'desktop',
+    },
+    {
       // #1367: every other board test leaves by Exit.
       id: "tests/e2e/classroom-groups-projector.spec.ts › the projector view › a keyboard's Escape leaves the board, fresh or settled, and puts the results back",
       reason: 'a hardware keyboard: the phones have no Escape key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: split from the board theme test, which keeps the taps.
+      id: "tests/e2e/classroom-groups-projector.spec.ts › the projected board reads from the back of the room (#1338) › the board's theme switch is reached by Tab, and Space switches it back",
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: focus and Enter on the link are the subject; the approval journey taps it.
+      id: "tests/e2e/evidence-page.spec.ts › a verdict covers the journeys it was given on (#197) › the notice's link takes focus, and Enter goes to the journey it names",
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: the Tab order is the subject (WCAG 2.1.1).
+      id: "tests/e2e/evidence-page.spec.ts › a verdict covers the journeys it was given on (#197) › Shift+Tab from the verdict buttons reaches the notice's link (WCAG 2.1.1)",
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: the ring is drawn for keyboard focus; split from the painted-right test.
+      id: "tests/e2e/homepage.spec.ts › homepage content › light: the pause control's keyboard focus ring is painted right",
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: as above, dark.
+      id: "tests/e2e/homepage.spec.ts › homepage content › dark: the pause control's keyboard focus ring is painted right",
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: split from the pause test, which ticks it by tap.
+      id: 'tests/e2e/homepage.spec.ts › pause motion › the keyboard reaches the pause control, and Space ticks it',
+      reason: 'a hardware keyboard: the phones have no Tab key',
       tag: 'desktop',
     },
     {
@@ -54,6 +115,36 @@ const GROUP_ONLY_TESTS: readonly { id: string; tag: string; reason: string }[] =
     {
       // #1367: the Tab walk is the subject.
       id: 'tests/e2e/report-form.spec.ts › the disclosure opens from the keyboard and walks its fields in order',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: the skip link exists for Tab users.
+      id: 'tests/e2e/skip-link.spec.ts › skip link — WCAG 2.4.1 › it is the FIRST thing a Tab reaches',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: only keyboard focus brings the off-screen link into view.
+      id: 'tests/e2e/skip-link.spec.ts › skip link — WCAG 2.4.1 › it becomes visible when focused, and lands on the content',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: the keyboard focus ring is the picture; split from the header gallery test.
+      id: 'tests/e2e/theme-gallery.spec.ts › light theme › interactive states › the theme switch, focused from the keyboard',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: as above, dark.
+      id: 'tests/e2e/theme-gallery.spec.ts › dark theme › interactive states › the theme switch, focused from the keyboard',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1369: split from the switch test, which toggles it by tap.
+      id: 'tests/e2e/theme.spec.ts › the switch (#142 §5, AC3) › Tab gives the switch its ring, and Enter and Space each toggle it',
       reason: 'a hardware keyboard: the phones have no Tab key',
       tag: 'desktop',
     },

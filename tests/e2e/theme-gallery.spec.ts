@@ -1,3 +1,4 @@
+import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { scrollOver, tapOn } from '../real-touch';
 import { test, expect } from './fixtures';
@@ -29,7 +30,7 @@ for (const theme of THEMES) {
     // read on its walk, checks/theme-gallery.ts (#1086).
 
     test.describe('interactive states', () => {
-      test('the header: the phone menu, the language list and the focused switch', async ({
+      test('the header: the phone menu and the language list', async ({
         page,
       }) => {
         await atViewport(page, { width: 390, height: 844 });
@@ -50,23 +51,38 @@ for (const theme of THEMES) {
           languages,
         );
         await tapOn(languages.locator('summary'));
-        // WebKit keeps keyboard focus on a clicked <summary>: no Tab or
-        // Shift+Tab, with or without Option, moves it (measured in CI on
-        // webkit and mobile-safari, #1034). A tap on the heading, as a
-        // visitor clicks away, starts the walk from the page instead.
-        await tapOn(page.locator('h1').first());
-
-        const toggle = page.locator('header [data-theme-toggle]');
-        // The switch sits just before the language list (#142 §5), so the
-        // walk to it from the page goes back.
-        await tabTo(toggle, 'backwards');
-        await expect(toggle).toBeFocused();
-        await shoot(
-          page,
-          `${theme}: the theme switch, focused`,
-          page.locator('header'),
-        );
       });
+
+      // Split from the test above (#1369): the ring is drawn for keyboard
+      // focus, which a phone's taps never give.
+      test(
+        'the theme switch, focused from the keyboard',
+        {
+          tag: '@desktop',
+          annotation: {
+            type: GROUP_ONLY,
+            description: 'a hardware keyboard: the phones have no Tab key',
+          },
+        },
+        async ({ page }) => {
+          await atViewport(page, { width: 390, height: 844 });
+          await page.goto('/');
+          await expectTheme(page, theme);
+          // A tap on the heading starts the walk from the page: WebKit keeps
+          // keyboard focus on a clicked <summary> (#1034).
+          await tapOn(page.locator('h1').first());
+          const toggle = page.locator('header [data-theme-toggle]');
+          // The switch sits just before the language list (#142 §5), so the
+          // walk to it from the page goes back.
+          await tabTo(toggle, 'backwards');
+          await expect(toggle).toBeFocused();
+          await shoot(
+            page,
+            `${theme}: the theme switch, focused`,
+            page.locator('header'),
+          );
+        },
+      );
 
       test('/classroom-groups: results, the roster, the docked bar, print and the full-screen board', async ({
         page,

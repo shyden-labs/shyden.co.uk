@@ -1,3 +1,4 @@
+import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
@@ -97,81 +98,96 @@ test.describe('header + footer', () => {
   // Option+Tab on WebKit (`tabKey`, #1048) and runs on every engine; the
   // contract that each control can take focus and none is removed from the
   // tab order is asserted separately, on every engine.
-  test('the header is keyboard-reachable in order (WCAG 2.1.1)', async ({
-    page,
-    browserName,
-  }) => {
-    await page.goto('/');
-    // Where the width puts the nav behind the menu, the menu is opened first
-    // (#1046). Its summary comes before the theme switch in the header, so
-    // Tab still runs from the language switcher straight to the links.
-    await revealNav(page);
-    // Anchor on the language switcher's summary — the last focusable thing
-    // in the bar before <nav> — rather than on the wordmark: engines differ on
-    // how many Tab presses that gap costs, and tabTo walks to it by Tab on
-    // all of them. Tab then advances in DOM order, so this
-    // asserts OUR running order.
-    const languages = page.locator('header details.lang-switch > summary');
-    await tabTo(languages);
-    // The theme switch sits immediately before the language switcher
-    // (#142 §5). Reached by Shift+Tab, never focused directly, so a switch
-    // taken out of the Tab order (tabindex="-1") is stepped over and this
-    // fails where a direct focus() would still succeed.
-    await page.keyboard.press(tabKey(browserName, 'backwards'));
-    await expect(page.locator('header [data-theme-toggle]')).toBeFocused();
-    await page.keyboard.press(tabKey(browserName));
-    await expect(languages).toBeFocused();
-
-    for (const label of ['ShyTalk', 'Yawelo Idle', 'Tools', 'Contact']) {
+  test(
+    'the header is keyboard-reachable in order (WCAG 2.1.1)',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page, browserName }) => {
+      await page.goto('/');
+      // Where the width puts the nav behind the menu, the menu is opened first
+      // (#1046). Its summary comes before the theme switch in the header, so
+      // Tab still runs from the language switcher straight to the links.
+      await revealNav(page);
+      // Anchor on the language switcher's summary — the last focusable thing
+      // in the bar before <nav> — rather than on the wordmark: engines differ on
+      // how many Tab presses that gap costs, and tabTo walks to it by Tab on
+      // all of them. Tab then advances in DOM order, so this
+      // asserts OUR running order.
+      const languages = page.locator('header details.lang-switch > summary');
+      await tabTo(languages);
+      // The theme switch sits immediately before the language switcher
+      // (#142 §5). Reached by Shift+Tab, never focused directly, so a switch
+      // taken out of the Tab order (tabindex="-1") is stepped over and this
+      // fails where a direct focus() would still succeed.
+      await page.keyboard.press(tabKey(browserName, 'backwards'));
+      await expect(page.locator('header [data-theme-toggle]')).toBeFocused();
       await page.keyboard.press(tabKey(browserName));
-      await expect(
-        page.locator('header nav a', { hasText: label }),
-      ).toBeFocused();
-    }
-  });
+      await expect(languages).toBeFocused();
 
-  test('every header link can take focus, on every engine', async ({
-    page,
-  }) => {
-    // The contract that holds regardless of the visitor's Tab preference:
-    // reached with Option+Tab on WebKit (tabKey), which includes links whatever
-    // Safari's default. This is the whole header, not just
-    // the language switcher — a control left out here would be unreachable by
-    // keyboard even for a visitor who HAS opted in.
-    await page.goto('/');
-    // Opened by keys, as a keyboard visitor opens it: WebKit keeps focus on a
-    // clicked <summary>, so a walk after a tap never leaves it (measured in
-    // CI on webkit and mobile-safari, #1034).
-    const menu = page.locator('header details.menu > summary');
-    const menuFirst = await menu.isVisible();
-    if (menuFirst) {
-      await tabTo(menu);
-      await page.keyboard.press('Enter');
-      await expect(page.locator('header details.menu')).toHaveJSProperty(
-        'open',
-        true,
-      );
-    }
-    for (const sel of [
-      'header .wordmark',
-      'header [data-theme-toggle]',
-      'header details.lang-switch > summary',
-      'header nav a:nth-of-type(1)',
-      'header nav a:nth-of-type(2)',
-      'header nav a:nth-of-type(3)',
-    ]) {
-      const el = page.locator(sel);
-      await expect(el, sel).toBeVisible();
-      await expect(el, sel).not.toHaveAttribute('tabindex', '-1');
-      // The wordmark sits just before the menu, so from the opened menu the
-      // walk to it goes back.
-      await tabTo(
-        el,
-        menuFirst && sel === 'header .wordmark' ? 'backwards' : 'forwards',
-      );
-      await expect(el, sel).toBeFocused();
-    }
-  });
+      for (const label of ['ShyTalk', 'Yawelo Idle', 'Tools', 'Contact']) {
+        await page.keyboard.press(tabKey(browserName));
+        await expect(
+          page.locator('header nav a', { hasText: label }),
+        ).toBeFocused();
+      }
+    },
+  );
+
+  test(
+    'every header link can take focus, on every engine',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }) => {
+      // The contract that holds regardless of the visitor's Tab preference:
+      // reached with Option+Tab on WebKit (tabKey), which includes links whatever
+      // Safari's default. This is the whole header, not just
+      // the language switcher — a control left out here would be unreachable by
+      // keyboard even for a visitor who HAS opted in.
+      await page.goto('/');
+      // Opened by keys, as a keyboard visitor opens it: WebKit keeps focus on a
+      // clicked <summary>, so a walk after a tap never leaves it (measured in
+      // CI on webkit and mobile-safari, #1034).
+      const menu = page.locator('header details.menu > summary');
+      const menuFirst = await menu.isVisible();
+      if (menuFirst) {
+        await tabTo(menu);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('header details.menu')).toHaveJSProperty(
+          'open',
+          true,
+        );
+      }
+      for (const sel of [
+        'header .wordmark',
+        'header [data-theme-toggle]',
+        'header details.lang-switch > summary',
+        'header nav a:nth-of-type(1)',
+        'header nav a:nth-of-type(2)',
+        'header nav a:nth-of-type(3)',
+      ]) {
+        const el = page.locator(sel);
+        await expect(el, sel).toBeVisible();
+        await expect(el, sel).not.toHaveAttribute('tabindex', '-1');
+        // The wordmark sits just before the menu, so from the opened menu the
+        // walk to it goes back.
+        await tabTo(
+          el,
+          menuFirst && sel === 'header .wordmark' ? 'backwards' : 'forwards',
+        );
+        await expect(el, sel).toBeFocused();
+      }
+    },
+  );
 
   test('no header link overrides the visitor’s own Tab preference', async ({
     page,
@@ -306,16 +322,6 @@ test.describe('the header and its menu, at every width', () => {
           }
 
           if (asked.includes(375)) {
-            if (locale === 'en') {
-              // Keyboard: native <summary> activation toggles the disclosure
-              // on Enter. Then it is opened again, by a tap, for the check
-              // after it.
-              await tabTo(summary);
-              await page.keyboard.press('Enter');
-              await expect.soft(details).toHaveJSProperty('open', false);
-              await expect.soft(links.first()).toBeHidden();
-              await revealNav(page);
-            }
             // #423: the nav takes the layout its width implies, even after
             // the menu was opened narrower. An emulated target is widened
             // WITHOUT a reload; a real phone keeps its own width (#1046).
@@ -336,4 +342,30 @@ test.describe('the header and its menu, at every width', () => {
         },
       );
     });
+
+  // Split from the width test (#1369), which opens the menu by tap on every
+  // target: native <summary> activation closes the disclosure on Enter.
+  test(
+    'Enter on the menu closes it again',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await atViewport(page, { width: 375, height: 800 });
+      await page.goto('/');
+      const details = page.locator('header details.menu');
+      const summary = page.locator('header details.menu > summary');
+      const links = page.locator('header nav a');
+      expect(await revealNav(page)).toBe('menu');
+      await expect(details).toHaveJSProperty('open', true);
+      await tabTo(summary);
+      await page.keyboard.press('Enter');
+      await expect.soft(details).toHaveJSProperty('open', false);
+      await expect.soft(links.first()).toBeHidden();
+    },
+  );
 });

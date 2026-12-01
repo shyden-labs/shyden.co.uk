@@ -1,4 +1,3 @@
-import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
 import type { BrowserContext, Page } from '@playwright/test';
@@ -163,10 +162,11 @@ test.describe('the copy the operator approved on #161', () => {
         name: t.boardShuffle,
         exact: true,
       });
-      // The bar fades to 6% after a pause, and never while it holds focus
-      // (projector.ts, `canFade`) -- so it is read the way a keyboard user
-      // reaches it. A capture taken after the fade would show a ghost.
-      await tabTo(shuffle);
+      // The bar fades to 6% 2.5 s after the last touch (projector.ts,
+      // FADE_AFTER_MS), and a capture taken after the fade would show a
+      // ghost: a tap on the board wakes it, as on a phone (#1369), and the
+      // read and capture follow at once.
+      await tapOn(tool.locator('#cg-board'), { position: { x: 50, y: 300 } });
       await expect.soft(bar).not.toHaveClass(/\bfaded\b/);
       await softVisibleText(shuffle, t.boardShuffle);
       await shoot(
