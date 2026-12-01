@@ -862,10 +862,15 @@ test.describe('out-of-date groups: Export and Print refuse, Full screen deals fr
       .toHaveCount(0);
     await expect.soft(board(page).locator('#cg-waiting')).toBeVisible();
     await expect.soft(board(page).locator('.group .student')).toHaveCount(0);
-    // Student 1 is absent: the waiting list holds the other eleven.
+    // Student 1 is absent: the other eleven wait to be dealt, and 1 is on
+    // the list marked absent, as the class sees every number (#999; Shyden's
+    // ruling on #1376, 2026-12-01).
     await expect
-      .soft(board(page).locator('.waiting-student .number'))
+      .soft(board(page).locator('.waiting-student:not(.absent) .number'))
       .toHaveText(Array.from({ length: 11 }, (_, i) => String(i + 2)));
+    await expect
+      .soft(board(page).locator('.waiting-student.absent .number'))
+      .toHaveText(['1']);
 
     // Leaving without a deal: the page is as it was, still out of date.
     await leaveBoard(page);
