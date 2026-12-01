@@ -780,12 +780,14 @@ test.describe('the reveal', () => {
 });
 
 /**
- * Each entry point refuses on its own, and says its own reason. A shared
+ * Export and Print each refuse on their own, and say their own reason. A shared
  * helper asserting "one of them refused" would pass while two of them quietly
  * succeeded, and each of those two puts a wrong answer in front of a class.
  * The two journeys below check every entry point's own refusal, in order.
  */
-test.describe('all three refuse while the groups are out of date', () => {
+test.describe('out-of-date groups: Export and Print refuse, Full screen deals fresh', () => {
+  const board = (page: import('@playwright/test').Page) =>
+    page.locator('#cg-board #cg-results');
   const goStale = async (page: import('@playwright/test').Page) => {
     await rosterOf(page, 12);
     await tapOn(page.locator('#cg-go'));
@@ -841,43 +843,55 @@ test.describe('all three refuse while the groups are out of date', () => {
       .toHaveCount(0);
   });
 
-  // …and each one WORKS again once the groups are fresh, so the refusal is
-  // a gate rather than a wall. Without this a permanently-broken control
-  // would satisfy the refusals above.
-  test('Full screen refuses and says why, then a reshuffle clears it and all three work again', async ({
+  // #1376 (Shyden, 2026-11-30: "don't block opening full screen"): Full
+  // screen is not refused. Out-of-date groups never reach the class: the
+  // board opens on the waiting cards, as before a first deal (#743), and its
+  // Shuffle deals fresh ones. Leaving without a deal puts the page back.
+  // Print, refused above, works again once the deal has made them fresh.
+  test('Full screen opens on out-of-date groups with empty cards, its Shuffle deals fresh ones, and Print works again', async ({
     page,
   }) => {
     await goStale(page);
+    await chooseSpeed(page, 'skip');
+    const before = await namesByGroup(page.locator('#cg-results'));
+
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
-    await expect
-      .soft(
-        page.getByText(
-          'These groups are out of date. Shuffle again before showing them.',
-        ),
-      )
-      .toBeVisible();
-    await expect
-      .soft(page.getByText(/Shuffle again before showing them/))
-      .toBeVisible();
-    await expect.soft(page.locator('#cg-go')).toBeEnabled();
-    // `#cg-go`, by id. After a successful shuffle its LABEL becomes
-    // "Shuffle again" (classroom-groups.ts sets `goButton.textContent =
-    // t.again`), so asking for it by the name it had at load finds nothing.
-    await tapOn(page.locator('#cg-go'));
+    await expect.soft(page.locator('#cg-board')).toBeVisible();
     await expect
       .soft(page.getByText(/Shuffle again before showing them/))
       .toHaveCount(0);
+    await expect.soft(board(page).locator('#cg-waiting')).toBeVisible();
+    await expect.soft(board(page).locator('.group .student')).toHaveCount(0);
+    // Student 1 is absent: the waiting list holds the other eleven.
+    await expect
+      .soft(board(page).locator('.waiting-student .number'))
+      .toHaveText(Array.from({ length: 11 }, (_, i) => String(i + 2)));
+
+    // Leaving without a deal: the page is as it was, still out of date.
+    await leaveBoard(page);
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+    await expect.soft(page.locator('#cg-results')).toBeVisible();
+    expect
+      .soft(await namesByGroup(page.locator('#cg-results')))
+      .toEqual(before);
+    await expect
+      .soft(page.getByText(/These groups are out of date/))
+      .toBeVisible();
+
+    // Back on the board, its Shuffle deals fresh groups without student 1.
+    await openBoard(page);
+    await expect.soft(board(page).locator('#cg-waiting')).toBeVisible();
+    await tapOn(bar(page).getByRole('button', { name: 'Make Groups' }));
+    await expect
+      .soft(board(page).locator('.group .student.dealt'))
+      .toHaveCount(11);
+    await expect.soft(board(page).locator('#cg-waiting')).toBeHidden();
+    await leaveBoard(page);
     await expect
       .soft(page.getByText(/These groups are out of date/))
       .toHaveCount(0);
 
-    await openBoard(page);
-    await expect.soft(page.locator('#cg-board')).toBeVisible();
-    await leaveBoard(page);
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-print-open');
-
     await tapOn(page.getByRole('button', { name: 'Print' }));
     await expect.soft(page.locator('#cg-print-panel')).toBeVisible();
     await tapOn(

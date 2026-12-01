@@ -482,11 +482,6 @@
         "writers": ["DeepL"],
         "verdict": "agrees"
       },
-      "这些分组已经过时了。显示前请重新洗牌。": {
-        "english": "These groups are outdated. Please reshuffle before displaying.",
-        "writers": ["DeepL"],
-        "verdict": "agrees"
-      },
       "添加一些学生，或者确保其中至少有一人未被标记为缺席。": {
         "english": "Add some students, or make sure that at least one of them is not marked as absent.",
         "writers": ["DeepL"],
@@ -2530,12 +2525,6 @@
         "verdict": "agrees",
         "note": "Corrected #754 with the button (สับใหม่ to สุ่มใหม่, operator ruling 2026-10-16); DeepL reads: refresh the list before printing"
       },
-      "กลุ่มเหล่านี้ล้าสมัยแล้ว โปรดสุ่มใหม่ก่อนที่จะแสดงออกมา": {
-        "english": "These groups are outdated. Please randomize again before displaying them.",
-        "writers": ["edited after DeepL"],
-        "verdict": "agrees",
-        "note": "Corrected #754 with the button (สับใหม่ to สุ่มใหม่, operator ruling 2026-10-16); DeepL reads: refresh the list before displaying it"
-      },
       "คำนวณจำนวนเหรียญ จำนวน bean และมูลค่าของขวัญที่อยู่เบื้องหลังเป้าหมาย glory points ของ YeeTalk หรือสิ่งที่ได้จากของขวัญชิ้นหนึ่งเมื่อได้รับแล้ว": {
         "english": "Calculate the number of coins, beans, and gift value behind a YeeTalk glory points goal, or what you get from a gift once received.",
         "writers": ["edited after DeepL"],
@@ -3508,12 +3497,6 @@
       },
       "Kelompok ini sudah tidak berlaku lagi. Acak lagi sebelum mencetaknya.": {
         "english": "This group is no longer valid. Please reshuffle before printing.",
-        "writers": ["edited after DeepL"],
-        "verdict": "ambiguous",
-        "note": "Indonesian has no plural; kelompok ini is these groups"
-      },
-      "Kelompok ini sudah tidak berlaku lagi. Acak lagi sebelum menampilkannya.": {
-        "english": "This group is no longer valid. Please shuffle before displaying it.",
         "writers": ["edited after DeepL"],
         "verdict": "ambiguous",
         "note": "Indonesian has no plural; kelompok ini is these groups"
@@ -4946,12 +4929,6 @@
       },
       "Các nhóm này đã lỗi thời. Hãy trộn lại trước khi in chúng.": {
         "english": "These groups are outdated. Please remix them before printing.",
-        "writers": ["DeepL"],
-        "verdict": "ambiguous",
-        "note": "Trộn lại (shuffle again) read as 'remix'"
-      },
-      "Các nhóm này đã lỗi thời. Hãy trộn lại trước khi hiển thị chúng.": {
-        "english": "These groups are outdated. Please remix them before displaying them.",
         "writers": ["DeepL"],
         "verdict": "ambiguous",
         "note": "Trộn lại (shuffle again) read as 'remix'"

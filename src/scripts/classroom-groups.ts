@@ -1435,6 +1435,12 @@ if (form) {
   // output, and would silently export a stale arrangement while the notice
   // above the sheet says the groups are out of date.
   let lastGroups: Student[][] | null = null;
+  /**
+   * Set while the board waits over out-of-date groups (#1376): what puts
+   * them back if it closes without a deal. A deal, landed or refused,
+   * clears it, since the page then shows that deal's outcome instead.
+   */
+  let restoreOnLeave: (() => void) | null = null;
 
   // Stage 5, Task 1. The print panel shares `remember` with the how-to
   // toggle above rather than reaching for `localStorage` itself, so every
@@ -1531,22 +1537,29 @@ if (form) {
     // be dealt, never for a deal in progress. A second press mid-deal is
     // superseded by `dealToken`, whichever button made it.
     cannotDeal: () => goButton.disabled,
-    refuseReason: () => refuse(t.staleRefuseBoard),
     // Design spec section 8: the reveal is animation, and the two ways a
     // teacher can already turn animation off both apply here: Skip, and a
     // device asking for reduced motion (which no longer forces Skip, since
     // it hears the full deal, #1339).
     animates: () => speedSelect.value !== 'skip' && !reduceMotion,
     // #743: opened before the first deal, the board waits with empty cards;
-    // closed without one, the page is left as it was (AC4).
+    // closed without one, the page is left as it was (AC4). #1376: opened
+    // on out-of-date groups, it waits the same way, so the class never sees
+    // them, and closed without a deal it puts them back as they were.
     onEnter: () => {
       if (lastGroups === null) showWaiting();
+      else if (groupsAreStale()) restoreOnLeave = waitOverStaleGroups();
     },
     onLeave: () => {
       finishDealNow(); // #744: a deal still travelling lands at once
       // #1339: closing the board ends the ending and the celebration.
       stopCelebration();
       sfx.stop();
+      if (restoreOnLeave !== null) {
+        restoreOnLeave();
+        restoreOnLeave = null;
+        return;
+      }
       if (lastGroups !== null) return;
       hideWaiting();
       tables.textContent = '';
@@ -1851,6 +1864,32 @@ if (form) {
     projector?.setShuffleLabel(t.makeGroups);
   };
 
+  /**
+   * The board opened on out-of-date groups (#1376): it waits with empty
+   * cards, as before a first deal, and the groups the page showed are kept
+   * aside, not lost. Returns what puts the page back as it was if the board
+   * closes without a deal: the same cards, heading and absent row, the
+   * board's Shuffle label, and the out-of-date notice.
+   */
+  const waitOverStaleGroups = (): (() => void) => {
+    const heading = resultsHeadingEl.textContent;
+    const cards = [...tables.childNodes];
+    const absentChips = [...absentList.childNodes];
+    const absentHidden = absentRow.hidden;
+    // The empty cards are the coming deal's, not the old groups: not dimmed.
+    results.classList.remove('stale');
+    showWaiting();
+    return () => {
+      hideWaiting();
+      resultsHeadingEl.textContent = heading;
+      tables.replaceChildren(...cards);
+      absentList.replaceChildren(...absentChips);
+      absentRow.hidden = absentHidden;
+      projector?.setShuffleLabel(t.boardShuffle);
+      updateStaleness();
+    };
+  };
+
   /** The waiting board is gone: by a deal, or by leaving without one. */
   const hideWaiting = () => {
     waiting.hidden = true;
@@ -1995,6 +2034,7 @@ if (form) {
       // it stays offering the arrangement from before the refusal, which is
       // not on screen any more.
       lastGroups = null;
+      restoreOnLeave = null;
       io?.refresh();
       refreshPrintAvailability();
       refreshBoardAvailability();
@@ -2029,6 +2069,7 @@ if (form) {
     // What the sheet is showing, for "Export groups" -- see `lastGroups`'s
     // own comment where it is declared.
     lastGroups = groups;
+    restoreOnLeave = null;
     io?.refresh();
     refreshPrintAvailability();
     refreshBoardAvailability();
