@@ -695,9 +695,8 @@ test.describe('homepage content', () => {
     dark: 'rgba(0, 0, 0, 0)',
   } as const;
   for (const theme of THEMES)
-    test(`${theme}: wordmark tones, status badges, pause icon and focus ring are painted right`, async ({
+    test(`${theme}: wordmark tones, status badges and pause icon are painted right`, async ({
       page,
-      browserName,
     }) => {
       await page.goto('/');
       const badges = page.locator('.status-badge');
@@ -738,110 +737,127 @@ test.describe('homepage content', () => {
           `${theme}: the disc (${grounds.disc}) against the strip (${grounds.strip})`,
         )
         .toBeGreaterThanOrEqual(3);
-
-      const control = pauseControl(page, 'en');
-      await tabTo(page.locator('.hero a').first());
-      await page.keyboard.press(
-        browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab',
-      );
-      await expect.soft(control).toBeFocused();
-      const ring = await control.evaluate((element) => {
-        const input = element as HTMLInputElement;
-        const style = getComputedStyle(input);
-        const ringDisc = input
-          .closest('.band-pause')!
-          .querySelector<HTMLElement>('.band-pause-disc')!;
-        // --accent as the browser resolves it, to hold the ring's colour to.
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--accent)';
-        document.body.append(probe);
-        const accent = getComputedStyle(probe).color;
-        probe.remove();
-        // The ring's own box, and every ancestor that clips its overflow and
-        // does not hold that box whole.
-        const reach =
-          parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-        const r = input.getBoundingClientRect();
-        const walked: string[] = [];
-        const clipping: string[] = [];
-        for (
-          let at = input.parentElement;
-          at && at !== document.body;
-          at = at.parentElement
-        ) {
-          const ancestor = `${at.tagName.toLowerCase()}.${at.className}`;
-          walked.push(ancestor);
-          const cs = getComputedStyle(at);
-          if (cs.overflowX === 'visible' && cs.overflowY === 'visible')
-            continue;
-          const a = at.getBoundingClientRect();
-          if (
-            r.left - reach < a.left ||
-            r.right + reach > a.right ||
-            r.top - reach < a.top ||
-            r.bottom + reach > a.bottom
-          )
-            clipping.push(ancestor);
-        }
-        return {
-          focusVisible: input.matches(':focus-visible'),
-          style: style.outlineStyle,
-          width: parseFloat(style.outlineWidth),
-          ratio: window.devicePixelRatio,
-          offset: parseFloat(style.outlineOffset),
-          colour: style.outlineColor,
-          accent,
-          outer:
-            input.offsetWidth / 2 +
-            parseFloat(style.outlineOffset) +
-            parseFloat(style.outlineWidth),
-          discRadius: ringDisc.offsetWidth / 2,
-          discGround: getComputedStyle(ringDisc).backgroundColor,
-          walked,
-          clipping,
-        };
-      });
-      expect
-        .soft(ring.focusVisible, 'the control matches :focus-visible')
-        .toBe(true);
-      expect.soft(ring.style, 'the ring is drawn').toBe('solid');
-      // Declared, or snapped at this screen's ratio (#805): 2.857px on the
-      // 3.5x phone, 3 on emulated Chrome at 2.75.
-      expect
-        .soft(
-          readsAsLineWidth(ring.width, 3, ring.ratio),
-          `the site's 3px ring: read ${ring.width} at a ratio of ${ring.ratio}`,
-        )
-        .toBe(true);
-      expect.soft(ring.offset, "the site's 2px offset").toBe(2);
-      expect.soft(ring.colour, "the site's --accent ring").toBe(ring.accent);
-      // Drawn ON the disc, with disc still showing outside it: an --accent
-      // ring outside the disc would sit on the --accent strip and vanish.
-      expect
-        .soft(
-          ring.outer,
-          `the ring reaches ${ring.outer}px from the middle; the disc is ${ring.discRadius}px`,
-        )
-        .toBeLessThan(ring.discRadius);
-      const colour = parseColour(ring.colour);
-      const ground = parseColour(ring.discGround);
-      expect
-        .soft(
-          contrast(colour!.rgb, ground!.rgb),
-          `${theme}: the ring (${ring.colour}) on the disc (${ring.discGround})`,
-        )
-        .toBeGreaterThanOrEqual(3);
-      expect
-        .soft(
-          searched(ring.clipping, {
-            of: ring.walked,
-            what: "the pause control's ancestors",
-          }),
-          'ancestors that clip the ring',
-        )
-        .toEqual([]);
-      await shoot(page, `${theme}: keyboard focus rings the pause disc`);
     });
+
+  // Split from the test above (#1369): the ring is drawn for keyboard focus,
+  // which a phone's taps never give.
+  for (const theme of THEMES)
+    test(
+      `${theme}: the pause control's keyboard focus ring is painted right`,
+      {
+        tag: '@desktop',
+        annotation: {
+          type: GROUP_ONLY,
+          description: 'a hardware keyboard: the phones have no Tab key',
+        },
+      },
+      async ({ page, browserName }) => {
+        await page.goto('/');
+        await emulateTheme(page, theme);
+        const control = pauseControl(page, 'en');
+        await tabTo(page.locator('.hero a').first());
+        await page.keyboard.press(
+          browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab',
+        );
+        await expect.soft(control).toBeFocused();
+        const ring = await control.evaluate((element) => {
+          const input = element as HTMLInputElement;
+          const style = getComputedStyle(input);
+          const ringDisc = input
+            .closest('.band-pause')!
+            .querySelector<HTMLElement>('.band-pause-disc')!;
+          // --accent as the browser resolves it, to hold the ring's colour to.
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--accent)';
+          document.body.append(probe);
+          const accent = getComputedStyle(probe).color;
+          probe.remove();
+          // The ring's own box, and every ancestor that clips its overflow and
+          // does not hold that box whole.
+          const reach =
+            parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+          const r = input.getBoundingClientRect();
+          const walked: string[] = [];
+          const clipping: string[] = [];
+          for (
+            let at = input.parentElement;
+            at && at !== document.body;
+            at = at.parentElement
+          ) {
+            const ancestor = `${at.tagName.toLowerCase()}.${at.className}`;
+            walked.push(ancestor);
+            const cs = getComputedStyle(at);
+            if (cs.overflowX === 'visible' && cs.overflowY === 'visible')
+              continue;
+            const a = at.getBoundingClientRect();
+            if (
+              r.left - reach < a.left ||
+              r.right + reach > a.right ||
+              r.top - reach < a.top ||
+              r.bottom + reach > a.bottom
+            )
+              clipping.push(ancestor);
+          }
+          return {
+            focusVisible: input.matches(':focus-visible'),
+            style: style.outlineStyle,
+            width: parseFloat(style.outlineWidth),
+            ratio: window.devicePixelRatio,
+            offset: parseFloat(style.outlineOffset),
+            colour: style.outlineColor,
+            accent,
+            outer:
+              input.offsetWidth / 2 +
+              parseFloat(style.outlineOffset) +
+              parseFloat(style.outlineWidth),
+            discRadius: ringDisc.offsetWidth / 2,
+            discGround: getComputedStyle(ringDisc).backgroundColor,
+            walked,
+            clipping,
+          };
+        });
+        expect
+          .soft(ring.focusVisible, 'the control matches :focus-visible')
+          .toBe(true);
+        expect.soft(ring.style, 'the ring is drawn').toBe('solid');
+        // Declared, or snapped at this screen's ratio (#805): 2.857px on the
+        // 3.5x phone, 3 on emulated Chrome at 2.75.
+        expect
+          .soft(
+            readsAsLineWidth(ring.width, 3, ring.ratio),
+            `the site's 3px ring: read ${ring.width} at a ratio of ${ring.ratio}`,
+          )
+          .toBe(true);
+        expect.soft(ring.offset, "the site's 2px offset").toBe(2);
+        expect.soft(ring.colour, "the site's --accent ring").toBe(ring.accent);
+        // Drawn ON the disc, with disc still showing outside it: an --accent
+        // ring outside the disc would sit on the --accent strip and vanish.
+        expect
+          .soft(
+            ring.outer,
+            `the ring reaches ${ring.outer}px from the middle; the disc is ${ring.discRadius}px`,
+          )
+          .toBeLessThan(ring.discRadius);
+        const colour = parseColour(ring.colour);
+        const ground = parseColour(ring.discGround);
+        expect
+          .soft(
+            contrast(colour!.rgb, ground!.rgb),
+            `${theme}: the ring (${ring.colour}) on the disc (${ring.discGround})`,
+          )
+          .toBeGreaterThanOrEqual(3);
+        expect
+          .soft(
+            searched(ring.clipping, {
+              of: ring.walked,
+              what: "the pause control's ancestors",
+            }),
+            'ancestors that clip the ring',
+          )
+          .toEqual([]);
+        await shoot(page, `${theme}: keyboard focus rings the pause disc`);
+      },
+    );
 
   // The third route to dark: a saved choice over a light device reaches a
   // different block of tokens.css than the device's own setting.
@@ -1289,9 +1305,8 @@ test.describe('reduced motion', () => {
 });
 
 test.describe('pause motion', () => {
-  test('keyboard reaches the pause control and ticks it; its icon swaps pause for play and back', async ({
+  test('a tap ticks the pause control; its icon swaps pause for play and back', async ({
     page,
-    browserName,
   }) => {
     await page.goto('/');
     const control = pauseControl(page, 'en');
@@ -1303,17 +1318,7 @@ test.describe('pause motion', () => {
     await expect.soft(pause).toBeVisible();
     await expect.soft(play).toBeHidden();
 
-    // The band now sits before the hero in the DOM (#599), so the control is
-    // the first hero link's predecessor in tab order.
-    await tabTo(page.locator('.hero a').first());
-    // Safari's Tab skips form controls unless Full Keyboard Access is on;
-    // its documented way to reach one is Option+Tab, which is what WebKit
-    // here is given. Every other engine takes a plain Tab.
-    await page.keyboard.press(
-      browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab',
-    );
-    await expect.soft(control).toBeFocused();
-    await page.keyboard.press('Space');
+    await setCheckedOn(control, true);
     await expect.soft(control).toBeChecked();
 
     // Paused: a play symbol.
@@ -1324,6 +1329,36 @@ test.describe('pause motion', () => {
     await expect.soft(pause).toBeVisible();
     await expect.soft(play).toBeHidden();
   });
+
+  // Split from the test above (#1369): Tab and Space are desktop input.
+  test(
+    'the keyboard reaches the pause control, and Space ticks it',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page, browserName }) => {
+      await page.goto('/');
+      const control = pauseControl(page, 'en');
+      // The band now sits before the hero in the DOM (#599), so the control
+      // is the first hero link's predecessor in tab order.
+      await tabTo(page.locator('.hero a').first());
+      // Safari's Tab skips form controls unless Full Keyboard Access is on;
+      // its documented way to reach one is Option+Tab, which is what WebKit
+      // here is given. Every other engine takes a plain Tab.
+      await page.keyboard.press(
+        browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab',
+      );
+      await expect.soft(control).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect.soft(control).toBeChecked();
+      await page.keyboard.press('Space');
+      await expect.soft(control).not.toBeChecked();
+    },
+  );
 
   test('ticked pauses the band and unticked resumes it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
