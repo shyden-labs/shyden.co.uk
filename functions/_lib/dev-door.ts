@@ -44,6 +44,27 @@ export function passKeys(setting: string | undefined): PublicKeys {
  */
 const CHECKED_HEADER = 'X-Dev-Door-Checked';
 
+/**
+ * The embeds this site's pages run, by the host their API answers on (#1263
+ * AC3): /support on dev runs ShyDesk's form against ShyDesk's dev service.
+ */
+export const EMBED_AUDIENCES: readonly string[] = [
+  'shydesk.shydesk-non-prod.workers.dev',
+];
+
+/**
+ * Asks the sign-in Worker for an embed pass, and only for an audience this
+ * site embeds: any other `for` is refused here with 403, before the sign-in
+ * is asked (#1263 AC3). The sign-in's /embed is reachable without Access
+ * (its Bypass application, #1263 AC5).
+ */
+async function askSignin(request: Request): Promise<Response> {
+  const form = new URLSearchParams(await request.clone().text());
+  if (!EMBED_AUDIENCES.includes(form.get('for') ?? ''))
+    return new Response(null, { status: 403 });
+  return fetch(request);
+}
+
 export function devGate(
   request: Request,
   keys: PublicKeys,
@@ -57,6 +78,7 @@ export function devGate(
       secretHeader: CHECKED_HEADER,
       secret: '1',
       now: Math.floor(Date.now() / 1000),
+      signin: askSignin,
     },
     next,
   );
