@@ -111,7 +111,7 @@ async function embedPass(
   if (answer.status >= 300 && answer.status < 400) return reply(502);
   if (answer.status !== 200) return reply(answer.status);
   const body = await answer.text();
-  if (!isJson(body)) return reply(502);
+  if (!holdsPass(body)) return reply(502);
   return new Response(body, {
     status: 200,
     headers: {
@@ -121,14 +121,22 @@ async function embedPass(
   });
 }
 
-/** Whether the sign-in's answer parses as JSON, as an issued pass does. */
-function isJson(text: string): boolean {
+/**
+ * Whether the sign-in's answer is an issued pass: JSON holding a string
+ * `pass` (#1373 AC1). Any other answer, JSON or not, is no pass.
+ */
+function holdsPass(text: string): boolean {
+  let parsed: unknown;
   try {
-    JSON.parse(text);
-    return true;
+    parsed = JSON.parse(text);
   } catch {
     return false;
   }
+  return (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    typeof (parsed as { pass?: unknown }).pass === 'string'
+  );
 }
 
 const cors = (origin: string) => ({
