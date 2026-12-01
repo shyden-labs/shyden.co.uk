@@ -15,7 +15,7 @@
 # The models are in the image (#666): a boot downloads nothing, so it needs
 # no network (`docker run --network none` reads every locale back) and
 # cannot come up with only some of them.
-FROM libretranslate/libretranslate:v1.9.6@sha256:1de2d7056bb8ad607a412f4563d9abe324ff632b43b5be9428bcc8e213aebb32
+FROM libretranslate/libretranslate:v1.10.0@sha256:6cf78d417741c979a12ba4f9731284b1e66066dc090c8c810174a442e0926ba2
 
 # Only the languages the site ships: every other model is a download nobody
 # reads. The engine names Simplified Chinese `zh` here and `zh-Hans` in its
