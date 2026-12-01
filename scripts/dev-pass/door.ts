@@ -100,18 +100,35 @@ async function embedPass(
   const answer = await signin(
     new Request(`${SIGNIN_ORIGIN}/embed`, {
       method: 'POST',
+      // Never followed (shyden-labs/repo-template#238, #1373): the sign-in's
+      // Access once redirected this call to its login page, and the door
+      // handed that page on to the page code as if it were the pass.
+      redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ pass, for: audience }).toString(),
     }),
   );
+  if (answer.status >= 300 && answer.status < 400) return reply(502);
   if (answer.status !== 200) return reply(answer.status);
-  return new Response(await answer.text(), {
+  const body = await answer.text();
+  if (!isJson(body)) return reply(502);
+  return new Response(body, {
     status: 200,
     headers: {
       'cache-control': 'no-store',
       'content-type': 'application/json',
     },
   });
+}
+
+/** Whether the sign-in's answer parses as JSON, as an issued pass does. */
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const cors = (origin: string) => ({
