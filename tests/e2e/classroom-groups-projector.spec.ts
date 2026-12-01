@@ -890,6 +890,20 @@ test.describe('out-of-date groups: Export and Print refuse, Full screen deals fr
     await expect
       .soft(board(page).locator('.group .student.dealt'))
       .toHaveCount(11);
+    // The absent student is in no group (Shyden, 2026-12-01): the cards hold
+    // exactly the eleven present students, 2-12.
+    expect
+      .soft(
+        (
+          await board(page)
+            .locator('.group .student')
+            .evaluateAll((els) =>
+              els.map((el) => Number((el as HTMLElement).dataset.number)),
+            )
+        ).sort((a, b) => a - b),
+        'the numbers dealt into the groups',
+      )
+      .toEqual(Array.from({ length: 11 }, (_, i) => i + 2));
     await expect.soft(board(page).locator('#cg-waiting')).toBeHidden();
     await leaveBoard(page);
     await expect
