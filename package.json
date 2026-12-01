@@ -47,7 +47,7 @@
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "1.65.1",
     "@shyden-labs/playwright-devices": ">=0.3.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.1",
     "ast-v8-to-istanbul": "1.0.8",
     "prettier": "3.10.1",
