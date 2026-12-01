@@ -1678,15 +1678,20 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           .evaluate((el) => getComputedStyle(el).backgroundColor);
       await tabTo(toggle);
       await expect.soft(toggle).toBeFocused();
-      const startTheme = await html.getAttribute('data-theme');
+      // The page may start with no saved choice (it follows the device), so
+      // the switch is judged by the ground it paints and by the choice the
+      // first press saves, which the second press must flip.
       const startGround = await ground();
+      await page.keyboard.press('Space');
+      expect.soft(await ground()).not.toBe(startGround);
+      const chosen = await html.getAttribute('data-theme');
+      expect
+        .soft(chosen, 'the first Space saves a choice')
+        .toMatch(/^(light|dark)$/);
       await page.keyboard.press('Space');
       await expect
         .soft(html)
-        .not.toHaveAttribute('data-theme', startTheme ?? '');
-      expect.soft(await ground()).not.toBe(startGround);
-      await page.keyboard.press('Space');
-      await expect.soft(html).toHaveAttribute('data-theme', startTheme ?? '');
+        .toHaveAttribute('data-theme', chosen === 'dark' ? 'light' : 'dark');
       expect.soft(await ground()).toBe(startGround);
     },
   );
