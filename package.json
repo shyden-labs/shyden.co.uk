@@ -36,16 +36,16 @@
     "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.6",
+    "@astrojs/sitemap": "^3.7.7",
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource/space-mono": "^5.3.0",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "swagger-ui-dist": "5.36.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@shyden-labs/playwright-devices": ">=0.3.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.2",
@@ -55,7 +55,7 @@
     "typescript": "^6.0.3",
     "vite": "8.4.0",
     "vitest": "5.1.2",
-    "wrangler": "4.169.1",
+    "wrangler": "4.170.0",
     "yaml": "^2.9.1"
   },
   "overrides": {
@@ -69,7 +69,7 @@
     "@scarf/scarf@1.4.0": false,
     "esbuild@0.28.2": false,
     "fsevents@2.3.3": true,
-    "workerd@1.20261127.1": false
+    "workerd@1.20261129.1": false
   },
   "scarfSettings": {
     "enabled": false

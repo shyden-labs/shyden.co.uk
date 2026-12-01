@@ -211,8 +211,15 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
  * Re-read on 7.4.12 (2026-11-16, #1176): the same five files and the three
  * config schemas are 7.4.11's byte for byte, on the same internal-helpers
  * 0.13.2; build/remote.js is still the only importer.
+ * Re-read on 7.4.14 (2026-12-02, #1395): the same five files and the three
+ * config schemas are 7.4.13's byte for byte; build/remote.js is still the
+ * only importer. internal-helpers moved to 0.13.3, and only its remote.js
+ * changed: isRemoteAllowed still passes only for image.domains or
+ * image.remotePatterns, and is stricter than before (a `domains` entry now
+ * also needs an http or https URL, and a port check reads a missing port as
+ * its protocol's default).
  */
-const ASTRO_READ = '7.4.13';
+const ASTRO_READ = '7.4.14';
 
 describe('the path into http-cache-semantics is the one #457 read', () => {
   it('only astro depends on http-cache-semantics', () => {
