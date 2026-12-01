@@ -570,6 +570,55 @@ describe('getting an embed pass for page code', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
+  // shyden-labs/repo-template#238 (#1373): the sign-in's Access sent the call
+  // to its login page, the door followed the redirect, and handed the page that
+  // HTML as if it were the pass.
+  it('asks the sign-in without following a redirect', async () => {
+    await ask();
+    expect(signinCall().redirect).toBe('manual');
+  });
+
+  it('answers 502 with no body to a redirect from the sign-in, and passes on no location', async () => {
+    signin.mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: `${SIGNIN_ORIGIN}/cdn-cgi/access/login` },
+      }),
+    );
+    const response = await ask();
+    expect(response.status).toBe(502);
+    expect(response.headers.get('location')).toBeNull();
+    expect(await response.text()).toBe('');
+  });
+
+  it('answers 502 with no body when the sign-in answers 200 with something that is not JSON', async () => {
+    signin.mockResolvedValue(
+      new Response('<!doctype html><title>Sign in</title>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+    const response = await ask();
+    expect(response.status).toBe(502);
+    expect(await response.text()).toBe('');
+  });
+
+  // #1373 AC1: a 200 is the pass only when it is JSON holding a string
+  // `pass`; any other JSON is no pass either.
+  for (const body of ['{"error":"denied"}', '{"pass":42}', '[]', 'null']) {
+    it(`answers 502 with no body when the sign-in answers 200 with JSON that holds no string pass: ${body}`, async () => {
+      signin.mockResolvedValue(
+        new Response(body, {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      const response = await ask();
+      expect(response.status).toBe(502);
+      expect(await response.text()).toBe('');
+    });
+  }
+
   it('is not found on a door with no sign-in to ask, and is never forwarded', async () => {
     const response = await door(
       new Request(url(`/__devpass/embed?for=${API_HOST}`), {

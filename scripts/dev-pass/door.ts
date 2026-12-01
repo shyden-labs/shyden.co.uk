@@ -100,18 +100,43 @@ async function embedPass(
   const answer = await signin(
     new Request(`${SIGNIN_ORIGIN}/embed`, {
       method: 'POST',
+      // Never followed (shyden-labs/repo-template#238, #1373): the sign-in's
+      // Access once redirected this call to its login page, and the door
+      // handed that page on to the page code as if it were the pass.
+      redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ pass, for: audience }).toString(),
     }),
   );
+  if (answer.status >= 300 && answer.status < 400) return reply(502);
   if (answer.status !== 200) return reply(answer.status);
-  return new Response(await answer.text(), {
+  const body = await answer.text();
+  if (!holdsPass(body)) return reply(502);
+  return new Response(body, {
     status: 200,
     headers: {
       'cache-control': 'no-store',
       'content-type': 'application/json',
     },
   });
+}
+
+/**
+ * Whether the sign-in's answer is an issued pass: JSON holding a string
+ * `pass` (#1373 AC1). Any other answer, JSON or not, is no pass.
+ */
+function holdsPass(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    typeof (parsed as { pass?: unknown }).pass === 'string'
+  );
 }
 
 const cors = (origin: string) => ({
