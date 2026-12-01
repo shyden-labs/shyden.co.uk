@@ -207,7 +207,6 @@ export const zh: Catalogue = {
   boardAbsentNote: '学号 {absent} 缺席。',
   staleRefuseExport: '这些分组已经过时了。保存前请重新洗牌。',
   staleRefusePrint: '这些分组已经过时了。打印前请重新洗牌。',
-  staleRefuseBoard: '这些分组已经过时了。显示前请重新洗牌。',
   errors: {
     NO_STUDENTS: '添加一些学生，或者确保其中至少有一人未被标记为缺席。',
     TOO_MANY_STUDENTS: '该工具最多只能处理 {max} 名学生。',

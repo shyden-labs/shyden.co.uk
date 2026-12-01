@@ -61,6 +61,7 @@ import { sexWhy, sexWhyReturning } from '../lib/sexOptions';
 import { renderIo } from './io-ui';
 import { renderPrintPanel } from './print-ui';
 import { renderProjector } from './projector';
+import { createStaleBoard } from './stale-board';
 import { travel } from './board-travel';
 import { travelOrder, travelSchedule } from '../lib/travel';
 import { todayISO } from '../lib/csv';
@@ -1531,22 +1532,25 @@ if (form) {
     // be dealt, never for a deal in progress. A second press mid-deal is
     // superseded by `dealToken`, whichever button made it.
     cannotDeal: () => goButton.disabled,
-    refuseReason: () => refuse(t.staleRefuseBoard),
     // Design spec section 8: the reveal is animation, and the two ways a
     // teacher can already turn animation off both apply here: Skip, and a
     // device asking for reduced motion (which no longer forces Skip, since
     // it hears the full deal, #1339).
     animates: () => speedSelect.value !== 'skip' && !reduceMotion,
     // #743: opened before the first deal, the board waits with empty cards;
-    // closed without one, the page is left as it was (AC4).
+    // closed without one, the page is left as it was (AC4). #1376: opened
+    // on out-of-date groups, it waits the same way, so the class never sees
+    // them, and closed without a deal it puts them back as they were.
     onEnter: () => {
       if (lastGroups === null) showWaiting();
+      else staleBoard.enter();
     },
     onLeave: () => {
       finishDealNow(); // #744: a deal still travelling lands at once
       // #1339: closing the board ends the ending and the celebration.
       stopCelebration();
       sfx.stop();
+      if (staleBoard.leave()) return;
       if (lastGroups !== null) return;
       hideWaiting();
       tables.textContent = '';
@@ -1860,6 +1864,26 @@ if (form) {
     waitingError.hidden = true;
     waitingError.textContent = '';
   };
+
+  // #1376: the board opened on out-of-date groups waits over them and puts
+  // them back if it closes without a deal (stale-board.ts).
+  const staleBoard = createStaleBoard(
+    {
+      heading: resultsHeadingEl,
+      cards: tables,
+      absentChips: absentList,
+      absentRow,
+      results,
+    },
+    {
+      isStale: groupsAreStale,
+      groups: () => lastGroups,
+      showWaiting,
+      hideWaiting,
+      restoreShuffleLabel: () => projector?.setShuffleLabel(t.boardShuffle),
+      refreshStaleness: updateStaleness,
+    },
+  );
 
   let dealToken = 0;
   let dealSkip = false;

@@ -214,20 +214,11 @@
         "writers": ["edited after DeepL"],
         "by": { "Azure Translator": "New Random" }
       },
-      "แทนที่": {
-        "writers": ["DeepL"],
-        "by": { "Azure Translator": "Replace" }
-      },
+      "แทนที่": { "writers": ["DeepL"], "by": { "Azure Translator": "Replace" } },
       "กลุ่มเหล่านี้ล้าสมัยแล้ว โปรดสุ่มใหม่ก่อนพิมพ์": {
         "writers": ["edited after DeepL"],
         "by": {
           "Azure Translator": "These groups are outdated, please re-randomise them before printing."
-        }
-      },
-      "กลุ่มเหล่านี้ล้าสมัยแล้ว โปรดสุ่มใหม่ก่อนที่จะแสดงออกมา": {
-        "writers": ["edited after DeepL"],
-        "by": {
-          "Azure Translator": "These groups are outdated, please re-randomise them before they are displayed."
         }
       },
       "{names} ถูกทำเครื่องหมายให้อยู่ด้วยกัน แต่ไม่ใช่เพศเดียวกัน จึงไม่สามารถจัดเป็นกลุ่มที่มีเพศเดียวได้ โปรดลบตัวอักษร \"ด้วยกัน\" ออกจากนักเรียนคนใดคนหนึ่ง หรือปิดโหมดนี้": {
@@ -462,12 +453,6 @@
           "Azure Translator": "This group is no longer valid. Shuffle again before printing it."
         }
       },
-      "Kelompok ini sudah tidak berlaku lagi. Acak lagi sebelum menampilkannya.": {
-        "writers": ["edited after DeepL"],
-        "by": {
-          "Azure Translator": "This group is no longer valid. Shuffle again before displaying it."
-        }
-      },
       "Huruf yang harus disatukan di sini terlalu banyak untuk dihitung. Coba gunakan lebih sedikit huruf, atau perbesar kelompoknya.": {
         "writers": ["edited after DeepL"],
         "by": {
@@ -618,12 +603,6 @@
       "Máy tính Glory Points": {
         "writers": ["DeepL"],
         "by": { "LibreTranslate": "Glory Points Computer" }
-      },
-      "Các nhóm này đã lỗi thời. Hãy trộn lại trước khi hiển thị chúng.": {
-        "writers": ["DeepL"],
-        "by": {
-          "LibreTranslate": "These groups are obsolete. Mix them up before you show them."
-        }
       },
       "Các nhóm này đã lỗi thời. Hãy trộn lại trước khi lưu chúng.": {
         "writers": ["DeepL"],
