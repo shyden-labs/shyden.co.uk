@@ -38,7 +38,7 @@ describe('a failed settings walk stops the device run (#1272)', () => {
         '}',
       ].join('\n'),
     );
-    const report = join(dir, 'report.json');
+    const report = join(dir, 'walk-report.json');
     writeFileSync(
       join(dir, 'playwright.config.mjs'),
       `export default ${JSON.stringify({
