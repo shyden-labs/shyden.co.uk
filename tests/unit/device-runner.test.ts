@@ -27,6 +27,7 @@ import {
   stopStarted,
   stopGroupRuns,
   desktopPlaywrightArgs,
+  readStopReason,
 } from '../../scripts/test-devices.mjs';
 
 /**
@@ -257,6 +258,65 @@ describe('playwrightVerdict: what a Playwright group proved', () => {
     expect(() => judge(0, {})).toThrow(
       "expected desktop's Playwright report to carry a count at stats.expected -- got undefined",
     );
+  });
+});
+
+// #1272 AC3: a failed settings walk interrupts the Android run and leaves its
+// reason in a stop file; the group's verdict names that reason first.
+describe('playwrightVerdict: a run stopped by a failed settings walk (#1272)', () => {
+  const STOPPED =
+    "Chrome's settings walk failed, so the run stopped: looked for Settings and never found it";
+  const judgeStopped = (code: number | null, report: unknown) =>
+    playwrightVerdict({
+      name: 'android',
+      code,
+      report,
+      reportFile: '/repo/test-results/android-report.json',
+      stoppedBecause: STOPPED,
+    });
+
+  it('fails the group naming the walk, with the counts the report kept', () => {
+    expect(judgeStopped(130, stats({ expected: 3, unexpected: 1 }))).toEqual({
+      name: 'android',
+      status: 'failed',
+      passed: 3,
+      failed: 1,
+      skippedByDesign: 5,
+      reason: `${STOPPED} (process exit code 130)`,
+    });
+  });
+
+  it('names the walk even when the interrupted run wrote no report', () => {
+    expect(judgeStopped(130, null)).toMatchObject({
+      status: 'failed',
+      passed: null,
+      failed: null,
+      reason: `${STOPPED} (process exit code 130)`,
+    });
+  });
+});
+
+describe('readStopReason: the reason a failed walk left (#1272)', () => {
+  it('is undefined when no walk failed', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'stop-'));
+    try {
+      expect(readStopReason(path.join(dir, 'android-stop.txt'))).toBe(
+        undefined,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is the text the walk wrote, trimmed', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'stop-'));
+    try {
+      const file = path.join(dir, 'android-stop.txt');
+      writeFileSync(file, 'the walk failed\n');
+      expect(readStopReason(file)).toBe('the walk failed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
