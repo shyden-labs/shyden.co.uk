@@ -974,7 +974,7 @@ function neverWritten(name, code, reportFile) {
  * (`null` when none was written). `reportFile` only names the report.
  *
  * @param {{ name: string, code: number | null, report: unknown,
- *   reportFile: string }} group
+ *   reportFile: string, stoppedBecause?: string }} group
  */
 export function playwrightVerdict({ name, code, report, reportFile }) {
   if (report === null) return neverWritten(name, code, reportFile);
@@ -1000,6 +1000,13 @@ export function playwrightVerdict({ name, code, report, reportFile }) {
     retriedNote: crashNote,
   });
 }
+
+// Stub for #1272's tests to compile against; the code comes after they run red on CI.
+/**
+ * @param {string} _file
+ * @returns {string | undefined}
+ */
+export const readStopReason = (_file) => undefined;
 
 /**
  * The exact text macOS WebKit aborts with when its own Screen Time observer
