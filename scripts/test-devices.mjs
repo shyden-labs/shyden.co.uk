@@ -66,6 +66,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  rmSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -100,6 +101,9 @@ export const REPORT_FILES = {
   android: path.join(TEST_RESULTS_DIR, 'android-report.json'),
   ios: path.join(TEST_RESULTS_DIR, 'ios-report.json'),
 };
+
+/** Where a failed Android settings walk leaves the reason it stopped the run (#1272). */
+const ANDROID_STOP_FILE = path.join(TEST_RESULTS_DIR, 'android-stop.txt');
 
 /**
  * Where the iOS group's Vitest report is copied for the evidence page, or
@@ -973,10 +977,44 @@ function neverWritten(name, code, reportFile) {
  * What a Playwright group proved, from its exit code and its JSON report
  * (`null` when none was written). `reportFile` only names the report.
  *
+ * `stoppedBecause` is the reason a failed settings walk left when it stopped
+ * the run (#1272); it fails the group and is named first, whatever the counts.
+ *
+ * @param {{ name: string, code: number | null, report: unknown,
+ *   reportFile: string, stoppedBecause?: string }} group
+ */
+export function playwrightVerdict({
+  name,
+  code,
+  report,
+  reportFile,
+  stoppedBecause,
+}) {
+  const verdict = countedVerdict({ name, code, report, reportFile });
+  if (stoppedBecause === undefined) return verdict;
+  return {
+    ...verdict,
+    status: 'failed',
+    reason: `${stoppedBecause} (process exit code ${code})`,
+  };
+}
+
+/**
+ * The reason a failed settings walk wrote to `file` (#1272), or undefined
+ * when no walk failed.
+ *
+ * @param {string} file
+ * @returns {string | undefined}
+ */
+export function readStopReason(file) {
+  return existsSync(file) ? readFileSync(file, 'utf8').trim() : undefined;
+}
+
+/**
  * @param {{ name: string, code: number | null, report: unknown,
  *   reportFile: string }} group
  */
-export function playwrightVerdict({ name, code, report, reportFile }) {
+function countedVerdict({ name, code, report, reportFile }) {
   if (report === null) return neverWritten(name, code, reportFile);
   const description = `${name}'s Playwright report`;
   /** @param {string} key */
@@ -1268,10 +1306,13 @@ async function runAndroidGroup() {
   }
 
   const reportFile = REPORT_FILES.android;
+  // A failed settings walk writes its reason here and stops the run (#1272).
+  rmSync(ANDROID_STOP_FILE, { force: true });
   const android = androidGroupCommand();
   const { code } = await runTagged(name, android.command, android.args, {
     env: {
       ...process.env,
+      DEVICE_RUN_STOP_FILE: ANDROID_STOP_FILE,
       PW_REUSE_SERVER: '1',
       PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
       DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
@@ -1286,6 +1327,7 @@ async function runAndroidGroup() {
       code,
       report: reportAt(reportFile, `${name}'s Playwright JSON report`),
       reportFile: path.relative(ROOT, reportFile),
+      stoppedBecause: readStopReason(ANDROID_STOP_FILE),
     }),
     durationMs: Date.now() - startedAt,
   };

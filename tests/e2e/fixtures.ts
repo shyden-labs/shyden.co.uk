@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { refuseMouseOnPhone } from '../device/no-mouse-on-phone';
 import {
   test as base,
@@ -34,6 +34,7 @@ import {
 import { refuseUndeclaredClock } from '../device/clock-declaration';
 import { servingYaweloMedia } from './yawelo-media';
 import { setChromeJavaScript } from '../device/chrome-javascript-setting';
+import { STOP_FILE_ENV, stopRunOnWalkFailure } from '../device/walk-stop';
 import { closeAllBut, keepATab } from '../device/keep-a-tab';
 
 /** A test carrying this tag needs JavaScript switched off (#1047). */
@@ -262,9 +263,20 @@ const realDeviceTest = base.extend<
       // (#1047): every worker puts it back before the first test.
       // A walk that fails keeps the screen it met in the project's results (#1272).
       mkdirSync(workerInfo.project.outputDir, { recursive: true });
-      await setChromeJavaScript(true, {
-        evidenceDir: workerInfo.project.outputDir,
-      });
+      try {
+        await setChromeJavaScript(true, {
+          evidenceDir: workerInfo.project.outputDir,
+        });
+      } catch (error) {
+        // Every later worker would walk again on the same stuck screen and fail
+        // in milliseconds, so the walk stops the run and names why (#1272).
+        stopRunOnWalkFailure(error, {
+          stopFile: process.env[STOP_FILE_ENV],
+          writeFile: (file, text) => writeFileSync(file, text),
+          kill: (pid, signal) => process.kill(pid, signal),
+          runnerPid: process.ppid,
+        });
+      }
       await use(browser);
       // The clock worker's tests installed a clock on the phone's one context, so a new page
       // must show it: that proves the probe, and so every other worker's "no clock" (#854).
