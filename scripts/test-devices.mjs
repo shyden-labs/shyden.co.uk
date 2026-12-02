@@ -971,12 +971,28 @@ function neverWritten(name, code, reportFile) {
 
 /**
  * What a Playwright group proved, from its exit code and its JSON report
- * (`null` when none was written). `reportFile` only names the report.
+ * (`null` when none was written). `reportFile` only names the report. When a
+ * failed settings walk stopped the run (#1272), `stoppedBecause` is its
+ * reason: the group fails, and that reason is the one it gives.
  *
  * @param {{ name: string, code: number | null, report: unknown,
  *   reportFile: string, stoppedBecause?: string }} group
  */
-export function playwrightVerdict({ name, code, report, reportFile }) {
+export function playwrightVerdict(group) {
+  const verdict = verdictFromReport(group);
+  if (group.stoppedBecause === undefined) return verdict;
+  return {
+    ...verdict,
+    status: 'failed',
+    reason: `${group.stoppedBecause} (process exit code ${group.code})`,
+  };
+}
+
+/**
+ * @param {{ name: string, code: number | null, report: unknown,
+ *   reportFile: string }} group
+ */
+function verdictFromReport({ name, code, report, reportFile }) {
   if (report === null) return neverWritten(name, code, reportFile);
   const description = `${name}'s Playwright report`;
   /** @param {string} key */
@@ -1001,12 +1017,17 @@ export function playwrightVerdict({ name, code, report, reportFile }) {
   });
 }
 
-// Stub for #1272's tests to compile against; the code comes after they run red on CI.
 /**
- * @param {string} _file
+ * The reason a failed settings walk left in `file` when it stopped the run
+ * (#1272), or undefined when no walk stopped it.
+ *
+ * @param {string} file
  * @returns {string | undefined}
  */
-export const readStopReason = (_file) => undefined;
+export function readStopReason(file) {
+  if (!existsSync(file)) return undefined;
+  return readFileSync(file, 'utf8').trim();
+}
 
 /**
  * The exact text macOS WebKit aborts with when its own Screen Time observer
@@ -1275,10 +1296,15 @@ async function runAndroidGroup() {
   }
 
   const reportFile = REPORT_FILES.android;
+  // A stuck settings walk leaves its reason here as it stops the run (#1272);
+  // one left by an earlier run must not be read as this run's.
+  const stopFile = path.join(TEST_RESULTS_DIR, 'android-stop.txt');
+  if (existsSync(stopFile)) unlinkSync(stopFile);
   const android = androidGroupCommand();
   const { code } = await runTagged(name, android.command, android.args, {
     env: {
       ...process.env,
+      DEVICE_RUN_STOP_FILE: stopFile,
       PW_REUSE_SERVER: '1',
       PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
       DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
@@ -1293,6 +1319,7 @@ async function runAndroidGroup() {
       code,
       report: reportAt(reportFile, `${name}'s Playwright JSON report`),
       reportFile: path.relative(ROOT, reportFile),
+      stoppedBecause: readStopReason(stopFile),
     }),
     durationMs: Date.now() - startedAt,
   };

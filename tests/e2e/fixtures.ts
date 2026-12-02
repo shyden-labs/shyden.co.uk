@@ -34,6 +34,7 @@ import {
 import { refuseUndeclaredClock } from '../device/clock-declaration';
 import { servingYaweloMedia } from './yawelo-media';
 import { setChromeJavaScript } from '../device/chrome-javascript-setting';
+import { processWalkStopDeps, stopRunOnWalkFailure } from '../device/walk-stop';
 import { closeAllBut, keepATab } from '../device/keep-a-tab';
 
 /** A test carrying this tag needs JavaScript switched off (#1047). */
@@ -262,9 +263,13 @@ const realDeviceTest = base.extend<
       // (#1047): every worker puts it back before the first test.
       // A walk that fails keeps the screen it met in the project's results (#1272).
       mkdirSync(workerInfo.project.outputDir, { recursive: true });
+      // A stuck walk stops the whole run rather than failing every later
+      // test as each new worker walks into the same screen (#1272).
       await setChromeJavaScript(true, {
         evidenceDir: workerInfo.project.outputDir,
-      });
+      }).catch((error: unknown) =>
+        stopRunOnWalkFailure(error, processWalkStopDeps()),
+      );
       await use(browser);
       // The clock worker's tests installed a clock on the phone's one context, so a new page
       // must show it: that proves the probe, and so every other worker's "no clock" (#854).
