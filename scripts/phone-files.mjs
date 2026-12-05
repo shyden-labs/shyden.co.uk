@@ -10,4 +10,9 @@ export const ANDROID_RUN_FILES = Object.freeze({
   walkScreenshot: '/sdcard/chrome-settings-walk.png',
   /** The one folder the suite's downloads land in (#308). */
   downloads: '/sdcard/Download/shyden-gauntlet',
+  /**
+   * The cache `uiautomator` makes on its first run: absent before a run and
+   * back after it, measured on 2026-12-05 (#1326).
+   */
+  uiautomatorCache: '/data/local/tmp/dalvik-cache',
 });
