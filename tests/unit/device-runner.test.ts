@@ -772,6 +772,7 @@ describe('adbCleanupCalls: only a run with the Android group touches adb (#1163)
         ANDROID_RUN_FILES.walkScreenshot,
       ],
       ['shell', 'rm', '-rf', ANDROID_RUN_FILES.downloads],
+      ['shell', 'rm', '-rf', ANDROID_RUN_FILES.uiautomatorCache],
     ]);
   });
 });
@@ -893,11 +894,12 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
 });
 
 describe('the files a run writes on the Android phone are the ones its cleanup removes (#1326)', () => {
-  it('names the three paths the harness writes', () => {
+  it('names the four paths the harness writes', () => {
     expect(ANDROID_RUN_FILES).toEqual({
       uiDump: '/sdcard/ui.xml',
       walkScreenshot: '/sdcard/chrome-settings-walk.png',
       downloads: '/sdcard/Download/shyden-gauntlet',
+      uiautomatorCache: '/data/local/tmp/dalvik-cache',
     });
   });
 
