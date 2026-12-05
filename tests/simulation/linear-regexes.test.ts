@@ -8,9 +8,9 @@ import { parseRoster, serialiseRoster } from '../../src/lib/csv';
 import { getStrings } from '../../src/lib/i18n';
 import { cell, engineConfig } from '../../src/lib/i18n/back-translate';
 import { previewImageFor } from '../../src/lib/preview-image';
-import { pageIdFromPath } from '../../src/lib/report';
+import { matchingKeys, pageIdFromPath } from '../../src/lib/report';
 import { tokenList } from '../access-expiry-shared';
-import { student } from './factories';
+import { student } from '../unit/factories';
 
 /**
  * Every regular expression SonarCloud found backtracking super-linearly
@@ -21,6 +21,14 @@ import { student } from './factories';
  * measured on #1278) and take well under a millisecond once linear. The bound
  * is generous so that only a quadratic pattern can reach it; what each
  * function answers is its own test file's business, so a refusal counts too.
+ *
+ * A verdict in milliseconds can be moved by whatever else the machine runs
+ * (two of these failed at a load average of 63, #1384), so this file lives
+ * in the simulation suite CI runs, not the unit suite. V8's linear engine
+ * (`--enable-experimental-regexp-engine`, flag `l`) was measured as a
+ * load-proof replacement and refused: it accepts `^(a+)+$`, because it runs
+ * any pattern without backreferences or lookarounds linearly on its own
+ * automaton, so it says nothing about the default backtracking engine.
  */
 const N = 50_000;
 const LINEAR_MS = 100;
@@ -153,5 +161,20 @@ describe('a regular expression SonarCloud found slow stays linear (S8786, #1278)
     expect(elapsedMs(() => pageIdFromPath(`/x${'/'.repeat(N)}y`))).toBeLessThan(
       LINEAR_MS,
     );
+  });
+});
+
+describe('a report quote is matched in linear time', () => {
+  // Moved from the unit suite (#1384): a wall-clock verdict belongs in a
+  // suite with its own measured limit, not one the laptop's load can move.
+  // A tripwire, not the Workers CPU budget: rule 3 is a linear scan
+  // (clarification 5). A backtracking pattern such as ^a.+b.+c$ is
+  // polynomial on a long quote of this shape; this bound is not a
+  // measurement of one, only a line it must stay under.
+  it('answers a 1000-unit quote against every classroom-groups form promptly', () => {
+    const quote = 'a'.repeat(999) + 'b';
+    const started = performance.now();
+    matchingKeys(quote, 'classroom-groups', 'vi');
+    expect(performance.now() - started).toBeLessThan(250);
   });
 });
