@@ -1839,18 +1839,55 @@ const cleanup = once(async () => {
  * printed this script's own "Received SIGTERM, cleaning up before exit"
  * and two `adb` failures.
  *
+ * The listener, the writer and the exit are stood in by tests (#1326 AC3).
+ *
+ * @param {() => Promise<void>} clean
+ * @param {{
+ *   once?: (signal: 'SIGINT' | 'SIGTERM', handler: () => Promise<void>) => unknown,
+ *   write?: (line: string) => unknown,
+ *   exit?: (code: number) => unknown,
+ * }} [deps]
  * @returns {void}
  */
-function cleanUpOnSignal() {
+export function cleanUpOnSignal(
+  clean,
+  {
+    once = (signal, handler) => process.once(signal, handler),
+    write = (line) => process.stdout.write(line),
+    exit = (code) => process.exit(code),
+  } = {},
+) {
   for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
-    process.once(signal, async () => {
-      process.stdout.write(
-        `\n==> Received ${signal}, cleaning up before exit...\n`,
-      );
-      await cleanup();
-      process.exit(exitCodeFor(signal));
+    once(signal, async () => {
+      write(`\n==> Received ${signal}, cleaning up before exit...\n`);
+      await clean();
+      exit(exitCodeFor(signal));
     });
   }
+}
+
+/**
+ * Runs every group at once, then the run's cleanup, whether the groups pass,
+ * fail or throw (#1326 AC3). A group that throws has its error handed on
+ * after the cleanup; `cleanup` is `once`, so `main()`'s own catch calling it
+ * again does nothing twice.
+ *
+ * @template T
+ * @param {readonly string[]} groupNames
+ * @param {(name: string) => Promise<T>} runGroup
+ * @param {() => Promise<void>} clean
+ * @returns {Promise<T[]>}
+ */
+export async function launchAndClean(groupNames, runGroup, clean) {
+  let groups;
+  try {
+    groups = await Promise.all(groupNames.map((name) => runGroup(name)));
+  } catch (error) {
+    await clean();
+    throw error;
+  }
+  await clean();
+  return groups;
 }
 
 /**
@@ -1873,7 +1910,7 @@ async function main() {
   if (typeof groupNames === 'string') die(groupNames);
   runGroupNames = groupNames;
 
-  cleanUpOnSignal();
+  cleanUpOnSignal(cleanup);
   if (groupNames.includes('android')) await readTabsBeforeRun();
 
   mkdirSync(TEST_RESULTS_DIR, { recursive: true });
@@ -1980,11 +2017,11 @@ async function main() {
     process.stdout.write(
       `==> Launching ${groupNames.join(', ')} concurrently...\n\n`,
     );
-    const groups = await Promise.all(
-      groupNames.map((name) => contained(name, runners[name])),
+    const groups = await launchAndClean(
+      groupNames,
+      (name) => contained(name, runners[name]),
+      cleanup,
     );
-
-    await cleanup();
 
     // The SAME `groups` array the summary table below prints and the exit
     // code below is computed from -- not a re-derivation. This is what
