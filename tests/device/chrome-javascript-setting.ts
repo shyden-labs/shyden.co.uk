@@ -144,8 +144,20 @@ async function scrollToAndTap(query: NodeQuery, why: string): Promise<void> {
 export const MENU_BUTTON = { resourceId: 'com.android.chrome:id/menu_button' };
 
 /**
+ * Chrome's own notification-permission dialog ("Chrome notifications make things easier"),
+ * found by its view id. It covers the page and hides the menu button: the 2026-12-05 run met
+ * it and failed the walk (#1272).
+ */
+export const NOTIFICATION_DIALOG = {
+  resourceId: 'com.android.chrome:id/notification_permission_rationale_title',
+};
+
+/**
  * Taps the browser's menu button. With no tab open Chrome shows its tab switcher instead, which
- * has no menu button: a real tap on its New tab button opens one, as a visitor would.
+ * has no menu button: a real tap on its New tab button opens one, as a visitor would. Chrome's
+ * notification dialog is closed with a real Back key press, which answers neither "No, thanks"
+ * nor "Continue", so the phone's owner keeps that choice (measured on the phone: the dialog
+ * closed and the notification permission was unchanged).
  */
 async function openBrowserMenu(): Promise<void> {
   for (let i = 0; i < WAIT_DUMPS; i++) {
@@ -155,6 +167,11 @@ async function openBrowserMenu(): Promise<void> {
       tap(menu);
       await sleep(SETTLE_MS);
       return;
+    }
+    if (shown(nodes, NOTIFICATION_DIALOG)) {
+      adb(['shell', 'input', 'keyevent', 'KEYCODE_BACK']);
+      await sleep(SETTLE_MS);
+      continue;
     }
     const newTab = shown(nodes, { description: 'New tab' });
     if (newTab && shown(nodes, { description: 'Manage open tabs' }))
