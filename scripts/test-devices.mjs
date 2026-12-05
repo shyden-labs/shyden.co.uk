@@ -1455,6 +1455,7 @@ export function adbCleanupCalls(groupNames) {
       ANDROID_RUN_FILES.walkScreenshot,
     ],
     ['shell', 'rm', '-rf', ANDROID_RUN_FILES.downloads],
+    ['shell', 'rm', '-rf', ANDROID_RUN_FILES.uiautomatorCache],
   ];
 }
 
