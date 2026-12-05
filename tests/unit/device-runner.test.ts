@@ -983,12 +983,29 @@ describe('stopGroupRuns: an interrupted run stops every group test run it starte
   it('names the pid, then sends SIGKILL, when a group outlives the ceiling', async () => {
     const stuck = child(22740, false);
     const written: string[] = [];
-    const started = Date.now();
-    await stopGroupRuns(new Set([stuck]), {
-      ceilingMs: 100,
-      write: (l) => written.push(l),
-    });
-    expect(Date.now() - started).toBeLessThan(900);
+    // Fake timers, so the verdict is the ceiling's own arithmetic and no
+    // load on the machine can move it (#1384): nothing is killed one
+    // millisecond before the ceiling, and SIGKILL follows it at once.
+    vi.useFakeTimers();
+    try {
+      let stopped = false;
+      const stopping = stopGroupRuns(new Set([stuck]), {
+        ceilingMs: 100,
+        write: (l) => written.push(l),
+      }).then(() => {
+        stopped = true;
+      });
+      await vi.advanceTimersByTimeAsync(99);
+      expect({ stopped, signals: [...stuck.signals] }).toEqual({
+        stopped: false,
+        signals: ['SIGINT'],
+      });
+      await vi.advanceTimersByTimeAsync(1);
+      await stopping;
+      expect(stopped).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(stuck.signals).toEqual(['SIGINT', 'SIGKILL']);
     expect(written).toEqual([
       'cleanup: group test run pid 22740 did not exit within 100 ms of SIGINT; sent SIGKILL\n',

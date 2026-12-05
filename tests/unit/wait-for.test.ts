@@ -18,26 +18,36 @@ describe('waitFor', () => {
       'the server exited before answering GET /status (code=1, signal=null)',
     );
     let polls = 0;
-    const started = performance.now();
+    // Fake timers, so "at once" means no time passes at all, whatever the
+    // machine's load (#1384): a wait that polled again would sit on its
+    // interval timer and stay unsettled here.
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      let outcome: unknown;
+      void waitFor(
+        async () => {
+          polls += 1;
+          throw exited;
+        },
+        {
+          timeout: 15_000,
+          describe: 'a server that has already exited',
+          retryable: (error) => error !== exited,
+        },
+      )
+        .catch((error: unknown) => error)
+        .then((value) => {
+          outcome = value;
+          settled = true;
+        });
 
-    const outcome = await waitFor(
-      async () => {
-        polls += 1;
-        throw exited;
-      },
-      {
-        timeout: 15_000,
-        describe: 'a server that has already exited',
-        retryable: (error) => error !== exited,
-      },
-    ).catch((error: unknown) => error);
-
-    const elapsed = Math.round(performance.now() - started);
-    expect(
-      { polls, withinOneSecond: elapsed < 1_000 },
-      `the wait took ${elapsed} ms over ${polls} polls`,
-    ).toEqual({ polls: 1, withinOneSecond: true });
-    expect(outcome).toBe(exited);
+      await vi.advanceTimersByTimeAsync(0);
+      expect({ polls, settled }).toEqual({ polls: 1, settled: true });
+      expect(outcome).toBe(exited);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('polls again on an error the caller says is worth retrying, until the condition holds', async () => {
