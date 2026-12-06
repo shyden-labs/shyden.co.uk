@@ -1644,3 +1644,22 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     expect(jobNamed('deploy-dev.yml', 'deploy-dev').needs).toContain('gate');
   });
 });
+
+describe('a pass for another door is proved refused by a job Shyden starts by hand (#1262)', () => {
+  const FILE = 'wrong-door.yml';
+
+  it('is started by hand alone, in the dev environment, with the sign-in service token', () => {
+    expect(workflowFileNames()).toContain(FILE);
+    const on = (
+      parseCleanYaml(workflow(FILE), FILE) as { on: Record<string, unknown> }
+    ).on;
+    expect(Object.keys(on)).toEqual(['workflow_dispatch']);
+    const job = jobNamed(FILE, 'wrong-door');
+    expect(job.environment).toBe('dev');
+    expect([...job.secrets].sort()).toEqual([
+      'DEV_SIGNIN_CLIENT_ID',
+      'DEV_SIGNIN_CLIENT_SECRET',
+    ]);
+    expect(job.runs.join('\n').trim()).toBe('node scripts/wrong-door.mjs');
+  });
+});
