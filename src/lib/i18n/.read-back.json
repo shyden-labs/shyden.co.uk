@@ -1224,12 +1224,6 @@
         "verdict": "agrees",
         "note": "a label: \"video content\" names the same thing"
       },
-      "一段10秒的预告片，配有音乐但无旁白。“通过游戏学习”的宣传语在夜空中漂浮的岛屿背景下，引出了 Yawelo Idle。随后呈现三点核心信息：学习印尼语和英语、无广告且无付费墙、按自己的节奏学习——因为你掌握的单词将驱动游戏进程。预告片以“Yawelo Idle，即将推出”以及网址 yawelo-idle.shyden.co.uk 收尾。": {
-        "english": "A 10-second trailer, accompanied by music but without narration, introduces the Yawelo Idle against a backdrop of floating islands in the night sky, with the tagline \"Learn through games.\" It then presents three key messages: learn Indonesian and English, no ads or paywalls, and learn at your own pace—because the words you master will drive your gameplay. The trailer concludes with \"Yawelo Idle, coming soon\" and the website yawelo-idle.shyden.co.uk.",
-        "writers": ["edited after DeepL"],
-        "verdict": "agrees",
-        "note": "every point carried; the tagline reads \"Learn through games\", the site's own zh kicker"
-      },
       "两款工具，即开即用。免费、无需注册，现在就能用。": {
         "english": "Both tools are ready to use right out of the box. They're free, require no registration, and are available immediately.",
         "writers": ["DeepL"],
@@ -1317,6 +1311,12 @@
         "writers": ["edited after DeepL"],
         "verdict": "ambiguous",
         "note": "The absent clause now reads as student numbers (#999). The first clause is unchanged and read 'Among the {typed} people, {grouped} people have been grouped' before; here Google took 人已分组 as 'are in groups', another sense of the same words."
+      },
+      "一段10秒的预告片。“通过游戏学习”和“即将推出”在发光的青绿色电路图案上引出 Yawelo Idle。随后画面一分为二：一侧是伦敦，有大本钟和红色巴士；另一侧是热带海岸，有火山和棕榈树，画面上写着“选择你的语言：印尼语或英语”。接着，三句印尼语短语与其英语并列出现：selamat pagi（早上好）、terima kasih（谢谢）、selamat datang（欢迎）。随后是四项承诺：无广告、无能量计时器、无付费解锁，以及错过一天也毫无损失。预告片以“Yawelo Idle，即将推出”、网址 yaweloidle.com 以及“由 Shyden 出品，shyden.co.uk”收尾。": {
+        "english": "A 10-second trailer. \"Learn through play\" and \"Coming soon\" introduce the Yawelo Idle on a glowing turquoise circuit pattern. The screen then splits in two: one side shows London with Big Ben and red buses; the other a tropical coast with volcanoes and palm trees, with the words \"Choose your language: Indonesian or English\" displayed. Next, three Indonesian phrases appear alongside their English counterparts: selamat pagi (Good morning), terima kasih (Thank you), and selamat datang (Welcome). This is followed by four promises: no ads, no power timer, no pay-to-unlock, and no penalty for missing a day. The trailer concludes with \"Yawelo Idle, coming soon,\" the website yaweloidle.com, and \"Produced by Shyden, shyen.co.uk.\"",
+        "writers": ["edited after DeepL"],
+        "verdict": "agrees",
+        "note": "Every part read back. 'Choose your language' for the screen's 'Choose your side' is deliberate (same in all four). 'power timer' is Google's reading of 能量计时器, the site's approved feature term; 'shyen.co.uk' is Google's typo, the text has shyden.co.uk."
       }
     },
     "th": {
@@ -2579,12 +2579,6 @@
         "verdict": "agrees",
         "note": "a label: \"content in the video\" names the same thing"
       },
-      "คลิปตัวอย่าง 10 วินาที พร้อมเพลงและไม่มีเสียงพูด 'เรียนรู้ผ่านการเล่น' แนะนำเกม Yawelo Idle บนท้องฟ้ายามค่ำคืนที่มีเกาะลอยอยู่ ตามมาด้วยสามจุดสำคัญ: เรียนภาษาอินโดนีเซียและภาษาอังกฤษ ไม่มีโฆษณาหรือระบบจ่ายเพื่อเข้าถึงเนื้อหา และเรียนตามจังหวะของคุณเอง เพราะคำที่คุณเรียนรู้จะขับเคลื่อนเกมไปข้างหน้า วิดีโอจบด้วยข้อความ 'Yawelo Idle, เร็วๆ นี้' และที่อยู่เว็บไซต์ yawelo-idle.shyden.co.uk": {
-        "english": "This 10-second teaser clip, with music and no narration, introduces the Yawelo Idle game in a night sky with floating islands. It follows three key points: learning Indonesian and English, no ads or pay-to-play content, and learning at your own pace, as the words you learn drive the game forward. The video ends with the message 'Yawelo Idle, Coming Soon' and the website address yawelo-idle.shyden.co.uk.",
-        "writers": ["edited after DeepL"],
-        "verdict": "agrees",
-        "note": "every point carried; Google's reading leaves out the quoted tagline the line holds (the site's th kicker); \"pay-to-play\" for paywalls"
-      },
       "หมายเลข {absent} ขาดเรียน": {
         "english": "Student ID {absent} is absent from class.",
         "writers": ["edited after DeepL"],
@@ -2666,6 +2660,12 @@
         "english": "This page is available in English only.",
         "writers": ["DeepL"],
         "verdict": "agrees"
+      },
+      "คลิปตัวอย่าง 10 วินาที 'เรียนรู้ผ่านการเล่น' และ 'เร็วๆ นี้' แนะนำเกม Yawelo Idle บนพื้นหลังลายวงจรสีเขียวอมฟ้าที่เรืองแสง ตามมาด้วยฉากที่แบ่งเป็นสองฝั่ง: ฝั่งหนึ่งเป็นกรุงลอนดอน มีบิ๊กเบนและรถบัสสีแดง อีกฝั่งเป็นชายฝั่งเขตร้อนที่มีภูเขาไฟและต้นปาล์ม พร้อมข้อความ 'เลือกภาษาของคุณ: ภาษาอินโดนีเซียหรือภาษาอังกฤษ' จากนั้นวลีภาษาอินโดนีเซียสามวลีปรากฏขึ้นข้างคำภาษาอังกฤษ: selamat pagi (อรุณสวัสดิ์), terima kasih (ขอบคุณ), selamat datang (ยินดีต้อนรับ) ตามมาด้วยคำสัญญาสี่ข้อ: ไม่มีโฆษณา ไม่มีตัวจับเวลาพลังงาน ไม่มีความคืบหน้าที่ต้องจ่ายเงิน และพลาดไปหนึ่งวันก็ไม่เสียอะไรเลย วิดีโอจบด้วยข้อความ 'Yawelo Idle, เร็วๆ นี้' ที่อยู่เว็บไซต์ yaweloidle.com และ 'โดย Shyden, shyden.co.uk'": {
+        "english": "A 10-second teaser clip, 'Learn Through Play' and 'Coming Soon', introduces the Yawelo Idle game against a glowing turquoise circuit background. This is followed by a scene divided into two sides: one depicting London with Big Ben and a red bus, the other a tropical coastline with volcanoes and palm trees, accompanied by the message 'Choose your language: Indonesian or English'. Three Indonesian phrases then appear alongside the English words: selamat pagi (Good morning), terima kasih (Thank you), selamat datang (Welcome), followed by four promises: no ads, no energy timers, no paid progress, and missing a day is free. The video concludes with the text 'Yawelo Idle, Coming Soon', the website address yaweloidle.com, and 'By Shyden, shyden.co.uk'.",
+        "writers": ["edited after DeepL"],
+        "verdict": "agrees",
+        "note": "Every part read back. 'Choose your language' for 'Choose your side' is deliberate (same in all four). 'missing a day is free' carries 'miss a day, lose nothing'."
       }
     },
     "id": {
@@ -4001,12 +4001,6 @@
         "verdict": "agrees",
         "note": "a label: \"video content\" names the same thing"
       },
-      "Cuplikan 10 detik dengan musik, tanpa narasi. 'Belajar dengan bermain' memperkenalkan Yawelo Idle dengan latar langit malam dan pulau-pulau yang melayang. Lalu muncul tiga poin: belajar bahasa Indonesia dan Inggris, tanpa iklan atau dinding berbayar, dan belajar sesuai kecepatan Anda sendiri, karena kata-kata yang Anda pelajari menggerakkan permainan. Cuplikan ditutup dengan 'Yawelo Idle, segera hadir' dan alamat yawelo-idle.shyden.co.uk.": {
-        "english": "A 10-second clip with music, no narration. 'Learn by playing' introduces Yawelo Idle against a backdrop of a night sky and floating islands. Three key points are then made: learn Indonesian and English, without ads or paywalls, and learn at your own pace, as the words you learn drive the game. The clip closes with 'Yawelo Idle, coming soon' and the address yawelo-idle.shyden.co.uk.",
-        "writers": ["no DeepL draft"],
-        "verdict": "agrees",
-        "note": "every point carried"
-      },
       "Nomor {absent} tidak hadir.": {
         "english": "Number {absent} is not present.",
         "writers": ["no DeepL draft"],
@@ -4093,6 +4087,12 @@
         "english": "This page is available in English only.",
         "writers": ["no DeepL draft"],
         "verdict": "agrees"
+      },
+      "Cuplikan 10 detik. 'Belajar dengan bermain' dan 'Segera hadir' memperkenalkan Yawelo Idle dengan latar pola sirkuit hijau toska yang bercahaya. Lalu layar terbagi dua: di satu sisi London, dengan Big Ben dan bus merah, dan di sisi lain pantai tropis dengan gunung berapi dan pohon palem, di bawah tulisan 'Pilih bahasa Anda: bahasa Indonesia atau bahasa Inggris'. Kemudian tiga ungkapan bahasa Indonesia muncul di samping padanan bahasa Inggrisnya: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Lalu empat janji: tanpa iklan, tanpa batas energi, tanpa kemajuan berbayar, dan lewatkan sehari tanpa kehilangan apa pun. Cuplikan ditutup dengan 'Yawelo Idle, segera hadir', alamat yaweloidle.com, dan 'oleh Shyden, shyden.co.uk'.": {
+        "english": "A 10-second clip, 'Learn by playing' and 'Coming soon', introduces Yawelo Idle against a backdrop of glowing turquoise circuitry. The screen then splits: on one side, London, with Big Ben and red buses, and on the other, a tropical beach with volcanoes and palm trees, beneath the caption 'Choose your language: Indonesian or English'. Three Indonesian phrases appear next to their English equivalents: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Then, four promises follow: no ads, no energy limits, no paid progress, and skip a day without missing anything. The clip closes with 'Yawelo Idle, coming soon', the address yaweloidle.com, and 'by Shyden, shyden.co.uk'.",
+        "writers": ["no DeepL draft"],
+        "verdict": "agrees",
+        "note": "Every part read back. 'Choose your language' for 'Choose your side' is deliberate (same in all four). 'energy limits' is the site's own id feature term (batas energi)."
       }
     },
     "vi": {
@@ -5401,12 +5401,6 @@
         "verdict": "agrees",
         "note": "a label: \"video content\" names the same thing"
       },
-      "Một đoạn giới thiệu dài 10 giây có nhạc nền và không có lời thoại. Slogan “Học qua trò chơi” giới thiệu Yawelo Idle trên nền bầu trời đêm với những hòn đảo lơ lửng. Ba điểm chính được nêu ra: học tiếng Indonesia và tiếng Anh, không có quảng cáo hay rào cản thanh toán, và học theo tốc độ của riêng bạn, bởi vì những từ vựng bạn học được sẽ là động lực cho trò chơi. Đoạn video kết thúc với dòng chữ “Yawelo Idle, sắp ra mắt” và địa chỉ yawelo-idle.shyden.co.uk.": {
-        "english": "A 10-second trailer with background music and no dialogue. The slogan “Learn through games” introduces Yawelo Idle against a backdrop of a night sky with floating islands. Three main points are highlighted: learn Indonesian and English, no ads or payment barriers, and learn at your own pace, because the vocabulary you learn will motivate the game. The video ends with the text “Yawelo Idle, coming soon” and the address yawelo-idle.shyden.co.uk.",
-        "writers": ["DeepL"],
-        "verdict": "agrees",
-        "note": "every point carried; \"will motivate the game\" reads the phrase the approved vi yaweloIdleBody uses for \"power the game\""
-      },
       "Số {absent} vắng mặt.": {
         "english": "The number {absent} is absent.",
         "writers": ["edited after DeepL"],
@@ -5488,6 +5482,12 @@
         "writers": ["DeepL"],
         "verdict": "agrees",
         "note": "word order only: the same sentence"
+      },
+      "Một đoạn giới thiệu dài 10 giây. “Học qua trò chơi” và “Sắp ra mắt” giới thiệu Yawelo Idle trên nền họa tiết mạch điện màu xanh mòng két phát sáng. Tiếp theo là cảnh chia đôi: một bên là London với tháp Big Ben và chiếc xe buýt màu đỏ, bên kia là bờ biển nhiệt đới với núi lửa và hàng cọ, kèm dòng chữ “Chọn ngôn ngữ của bạn: tiếng Indonesia hoặc tiếng Anh”. Sau đó, ba cụm từ tiếng Indonesia xuất hiện bên cạnh nghĩa tiếng Anh: selamat pagi (chào buổi sáng), terima kasih (cảm ơn), selamat datang (chào mừng). Tiếp theo là bốn cam kết: không có quảng cáo, không có bộ hẹn giờ năng lượng, không có tiến trình phải trả phí, và bỏ lỡ một ngày cũng chẳng mất gì. Đoạn video kết thúc với dòng chữ “Yawelo Idle, sắp ra mắt”, địa chỉ yaweloidle.com và “bởi Shyden, shyden.co.uk”.": {
+        "english": "A 10-second trailer, \"Learn Through Games\" and \"Coming Soon,\" introduces Yawelo Idle against a backdrop of glowing teal circuitry. This is followed by a split-screen view: one side showing London with Big Ben and a red bus, the other a tropical coast with volcanoes and palm trees, accompanied by the text \"Choose your language: Indonesian or English.\" Then, three Indonesian phrases appear alongside their English meanings: selamat pagi (good morning), terima kasih (thank you), selamat datang (welcome). Next are four promises: no ads, no energy timers, no paid progress, and missing a day costs nothing. The video concludes with the text \"Yawelo Idle, coming soon,\" the address yaweloidle.com, and \"by Shyden, shyden.co.uk.\"",
+        "writers": ["edited after DeepL"],
+        "verdict": "agrees",
+        "note": "Every part read back. 'Choose your language' for 'Choose your side' is deliberate (same in all four)."
       }
     }
   },
