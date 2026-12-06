@@ -1644,3 +1644,81 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     expect(jobNamed('deploy-dev.yml', 'deploy-dev').needs).toContain('gate');
   });
 });
+
+describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#1375)', () => {
+  const FILE = 'deploy-test.yml';
+  type Step = {
+    name?: string;
+    if?: string;
+    run?: string;
+    env?: Record<string, string>;
+  };
+  const parsed = () =>
+    parseCleanYaml(workflow(FILE), FILE) as {
+      on: { push?: { tags?: string[] }; workflow_dispatch?: unknown };
+      jobs: Record<string, { steps: Step[] }>;
+    };
+  const runsOf = (job: string) => jobNamed(FILE, job).runs.join('\n');
+
+  it('a vX.Y.Z tag push deploys TEST, and so does a dispatch on any branch', () => {
+    expect(workflowFileNames()).toContain(FILE);
+    const on = parsed().on;
+    expect(on.push).toEqual({ tags: ['v*.*.*'] });
+    expect(on).toHaveProperty('workflow_dispatch');
+  });
+
+  it('a tag on neither develop nor main is refused before anything is built', () => {
+    const steps = parsed().jobs['deploy-test']!.steps;
+    const refuse = steps.findIndex(
+      (s) => s.name === 'Refuse a tag on neither develop nor main',
+    );
+    const build = steps.findIndex((s) => s.run?.trim() === 'npm run build');
+    expect(refuse, 'no refusal step').toBeGreaterThanOrEqual(0);
+    expect(build, 'no build step').toBeGreaterThan(refuse);
+    const run = steps[refuse]!.run ?? '';
+    expect(run).toContain(
+      'git merge-base --is-ancestor "$TAG^{commit}" origin/develop',
+    );
+    expect(run).toContain(
+      'git merge-base --is-ancestor "$TAG^{commit}" origin/main',
+    );
+    expect(steps[refuse]!.if).toBe("${{ github.ref_type == 'tag' }}");
+  });
+
+  it('TEST is built as production is, and deployed to its own Pages project and database', () => {
+    const job = jobNamed(FILE, 'deploy-test');
+    expect(job.environment).toBe('dev');
+    const runs = runsOf('deploy-test');
+    expect(runs).toContain('npm run build');
+    expect(runs).toContain('node scripts/placeholders.mjs dist');
+    expect(runs).toContain('node scripts/pages-runtime.mjs shyden-site-test');
+    expect(runs).toContain(
+      'node_modules/.bin/wrangler pages deploy dist --project-name shyden-site-test --branch main',
+    );
+  });
+
+  it('TEST is smoke-checked in a real browser after the deploy, at test.shyden.co.uk', () => {
+    const job = jobNamed(FILE, 'smoke-test');
+    expect(job.needs).toContain('deploy-test');
+    const step = parsed().jobs['smoke-test']!.steps.find((s) =>
+      s.run?.includes('--config=playwright.prod.config.ts'),
+    );
+    expect(step, 'no smoke step').toBeDefined();
+    expect(step!.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
+  });
+
+  it('a tag, once TEST passes its smoke, becomes a pre-release with both change logs', () => {
+    const job = jobNamed(FILE, 'pre-release');
+    expect(job.needs).toEqual(
+      expect.arrayContaining(['deploy-test', 'smoke-test']),
+    );
+    expect(job.condition).toBe("github.ref_type == 'tag'");
+    const runs = runsOf('pre-release');
+    expect(runs).toContain(
+      'node scripts/changelog.mjs pre "$TAG" release-notes.md',
+    );
+    expect(runs).toContain(
+      'gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-file release-notes.md',
+    );
+  });
+});
