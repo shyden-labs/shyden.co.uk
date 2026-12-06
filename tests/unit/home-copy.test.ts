@@ -27,13 +27,38 @@ const APPROVED_HOME = {
   yaweloIdleFeature3: 'No ads, no energy timers, no paid progress',
   yaweloIdleFeature4: 'Miss a day and lose nothing. Nobody is forced to study.',
   visitYaweloIdle: 'Visit the Yawelo Idle site',
-  // The promo video's name, disclosure and description (#835, approved
-  // 2026-10-20).
+  // The promo video's name and disclosure (#835, approved 2026-10-20), and
+  // what the re-cut video shows (#1359, approved by Shyden 2026-12-06, the
+  // sound left undescribed at his choice).
   yaweloIdleVideoName: 'A 10-second preview of Yawelo Idle',
   yaweloIdleVideoShows: 'What the video shows',
   yaweloIdleVideoDescription:
-    "A 10-second preview with music and no speech. 'Learn by playing' introduces Yawelo Idle over a night sky of floating islands. Three points follow: learn Indonesian and English, no ads or paywalls, and learn at your own pace, because the words you pick up power the game. It ends on 'Yawelo Idle, coming soon' and the address yawelo-idle.shyden.co.uk.",
+    "A 10-second preview. 'Learn by playing' and 'Coming soon' introduce Yawelo Idle over a glowing teal circuit pattern. A split scene follows: London, with Big Ben and a red bus, on one side, and a tropical coast with a volcano and palm trees on the other, under 'Choose your side: Indonesian or English'. Three Indonesian phrases then appear beside their English: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Four promises follow: no ads, no energy timers, no paid progress, and miss a day, lose nothing. It ends on 'Yawelo Idle, coming soon', the address yaweloidle.com, and 'by Shyden, shyden.co.uk'.",
 } as const;
+
+/**
+ * What the re-cut promo video shows, read from its own frames (#1359): the
+ * address on its closing card and the three Indonesian phrases, which every
+ * language keeps in Indonesian. The old cut's address shows nowhere in it.
+ */
+const REMADE_VIDEO_FACTS = [
+  'yaweloidle.com',
+  'selamat pagi',
+  'terima kasih',
+  'selamat datang',
+] as const;
+const OLD_VIDEO_ADDRESS = 'yawelo-idle.shyden.co.uk';
+
+describe('every language describes the re-cut video (#1359)', () => {
+  for (const locale of LOCALES)
+    it(`${locale}: names what the re-cut shows, and not the old cut's address`, () => {
+      const said = getSiteStrings(locale).home.yaweloIdleVideoDescription;
+      expect({
+        missing: REMADE_VIDEO_FACTS.filter((fact) => !said.includes(fact)),
+        old: said.includes(OLD_VIDEO_ADDRESS),
+      }).toEqual({ missing: [], old: false });
+    });
+});
 
 describe('the homepage says what the operator approved (#403)', () => {
   for (const [key, english] of Object.entries(APPROVED_HOME))
