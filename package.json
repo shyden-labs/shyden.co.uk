@@ -55,7 +55,7 @@
     "typescript": "^6.0.3",
     "vite": "8.4.0",
     "vitest": "5.1.2",
-    "wrangler": "4.170.0",
+    "wrangler": "4.171.0",
     "yaml": "^2.9.1"
   },
   "overrides": {
@@ -69,7 +69,7 @@
     "@scarf/scarf@1.4.0": false,
     "esbuild@0.28.2": false,
     "fsevents@2.3.3": true,
-    "workerd@1.20261129.1": false
+    "workerd@1.20261201.1": false
   },
   "scarfSettings": {
     "enabled": false
