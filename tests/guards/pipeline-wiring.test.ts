@@ -1585,3 +1585,62 @@ describe('a workflow installs with no install scripts (SonarCloud S6505, #987)',
     ).toEqual([]);
   });
 });
+
+/**
+ * Every branch takes main in, and develop keeps main's history (#1375;
+ * Shyden 2026-12-06, shyden-labs/repo-template#236). A pull request whose
+ * branch lacks main fails `scope`, which build-and-test (required) stands for;
+ * a push to develop that brings a merge commit not bringing in main fails the
+ * dev deploy's gate before anything deploys.
+ */
+describe('main inside every branch, and inside develop (#1375)', () => {
+  type Step = {
+    name?: string;
+    if?: string;
+    run?: string;
+    env?: Record<string, string>;
+  };
+  const stepsOf = (file: string, job: string): Step[] =>
+    (
+      parseCleanYaml(workflow(file), file) as {
+        jobs: Record<string, { steps: Step[] }>;
+      }
+    ).jobs[job]!.steps;
+
+  it('a pull request whose branch lacks main fails `scope`, which build-and-test stands for', () => {
+    const step = stepsOf('ci.yml', 'scope').find(
+      (s) => s.name === 'The branch contains main',
+    );
+    expect(
+      step,
+      "ci.yml's scope has no step 'The branch contains main'",
+    ).toBeDefined();
+    expect(step!.if).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(step!.env?.HEAD_SHA).toBe(
+      '${{ github.event.pull_request.head.sha }}',
+    );
+    expect(step!.run).toContain('compare/main...$HEAD_SHA');
+    expect(step!.run).toContain('behind_by');
+    expect(jobNamed('ci.yml', 'build-and-test').needs).toContain('scope');
+  });
+
+  it('a push to develop with a merge commit that does not bring in main stops the dev deploy at its gate', () => {
+    const steps = stepsOf('deploy-dev.yml', 'gate');
+    const at = steps.findIndex(
+      (s) => s.name === 'Refuse a merge commit that does not bring in main',
+    );
+    expect(
+      at,
+      "deploy-dev.yml's gate has no step 'Refuse a merge commit that does not bring in main'",
+    ).toBeGreaterThanOrEqual(0);
+    const step = steps[at]!;
+    expect(step.env).toEqual({
+      BEFORE: '${{ github.event.before }}',
+      AFTER: '${{ github.sha }}',
+    });
+    expect(step.run?.trim()).toBe(
+      'git fetch --quiet origin main\nnode scripts/develop-history.mjs "$BEFORE" "$AFTER"',
+    );
+    expect(jobNamed('deploy-dev.yml', 'deploy-dev').needs).toContain('gate');
+  });
+});
