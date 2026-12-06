@@ -24,6 +24,11 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     status: 1,
     says: 'set ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET',
   },
+  'changelog.mjs': {
+    args: [],
+    status: 1,
+    says: 'node scripts/changelog.mjs <pre|live> <vX.Y.Z tag> <notes file>',
+  },
   'closing-keywords.mjs': {
     args: [],
     status: 1,
