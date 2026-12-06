@@ -134,6 +134,15 @@ const PROMO_SOURCES = [
   [`${PROMO}.mp4`, 'video/mp4; codecs="avc1.64001F, mp4a.40.2"'],
   [`${PROMO}.webm`, 'video/webm; codecs="vp9, opus"'],
 ];
+// What the re-cut video shows, read from its own frames on 2026-12-05 (#1359),
+// and the address only the old cut showed. Literals, never the catalogue.
+const REMADE_VIDEO_FACTS = [
+  'yaweloidle.com',
+  'selamat pagi',
+  'terima kasih',
+  'selamat datang',
+];
+const OLD_VIDEO_ADDRESS = 'yawelo-idle.shyden.co.uk';
 // The widths at which the preview's card is read, all of them among BAND_WIDTHS.
 const PROMO_WIDTHS: readonly number[] = [320, 375, 768, 1280];
 
@@ -679,6 +688,26 @@ test.describe('homepage content', () => {
       await expect
         .soft(video)
         .toHaveAccessibleDescription(t.yaweloIdleVideoDescription);
+      // #1359: the description tells of the video as it was re-cut, in every
+      // theme the device can ask for. Read against the video's own facts, not
+      // the catalogue, so a catalogue still describing the old cut fails here:
+      // the re-cut's closing card shows yaweloidle.com, its middle the three
+      // Indonesian phrases (kept in Indonesian in every language), and the old
+      // cut's address appears nowhere.
+      for (const theme of THEMES) {
+        await emulateTheme(page, theme);
+        await expect.soft(description, `${theme}: shown`).toBeVisible();
+        await expect
+          .soft(description, `${theme}: the catalogue's words`)
+          .toHaveText(t.yaweloIdleVideoDescription);
+        for (const fact of REMADE_VIDEO_FACTS)
+          await expect
+            .soft(description, `${theme}: names ${fact}`)
+            .toContainText(fact);
+        await expect
+          .soft(description, `${theme}: not the old cut's address`)
+          .not.toContainText(OLD_VIDEO_ADDRESS);
+      }
       await shoot(page, `${locale}: what the Yawelo Idle preview shows`, shows);
     });
   }

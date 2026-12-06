@@ -8,9 +8,8 @@ import { filesUnder, searched } from '../source-files';
  * of everything that ships or configures a build. Yawelo Idle's dev host moved
  * to dev.yaweloidle.com once it answered (#1191).
  *
- * No exception is left: the promo video's description named the old address
- * while the video showed it, and the re-cut video ends on yaweloidle.com
- * (#1359).
+ * There is no exception. The promo video's description named the old address
+ * while the old cut showed it; the re-cut ends on yaweloidle.com (#1359).
  */
 const RETIRED = /shytalk\.shyden\.co\.uk|yawelo-idle\.shyden\.co\.uk/;
 
