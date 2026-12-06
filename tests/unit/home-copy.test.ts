@@ -27,13 +27,12 @@ const APPROVED_HOME = {
   yaweloIdleFeature3: 'No ads, no energy timers, no paid progress',
   yaweloIdleFeature4: 'Miss a day and lose nothing. Nobody is forced to study.',
   visitYaweloIdle: 'Visit the Yawelo Idle site',
-  // The promo video's name and disclosure (#835, approved 2026-10-20), and
-  // its description of the remade video (#1359, approved 2026-12-06, with the
-  // sound left undescribed by Shyden's choice).
+  // The promo video's name, disclosure and description (#835, approved
+  // 2026-10-20).
   yaweloIdleVideoName: 'A 10-second preview of Yawelo Idle',
   yaweloIdleVideoShows: 'What the video shows',
   yaweloIdleVideoDescription:
-    "A 10-second preview. 'Learn by playing' and 'Coming soon' introduce Yawelo Idle over a glowing teal circuit pattern. A split scene follows: London, with Big Ben and a red bus, on one side, and a tropical coast with a volcano and palm trees on the other, under 'Choose your side: Indonesian or English'. Three Indonesian phrases then appear beside their English: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Four promises follow: no ads, no energy timers, no paid progress, and miss a day, lose nothing. It ends on 'Yawelo Idle, coming soon', the address yaweloidle.com, and 'by Shyden, shyden.co.uk'.",
+    "A 10-second preview with music and no speech. 'Learn by playing' introduces Yawelo Idle over a night sky of floating islands. Three points follow: learn Indonesian and English, no ads or paywalls, and learn at your own pace, because the words you pick up power the game. It ends on 'Yawelo Idle, coming soon' and the address yawelo-idle.shyden.co.uk.",
 } as const;
 
 describe('the homepage says what the operator approved (#403)', () => {

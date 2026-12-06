@@ -54,7 +54,7 @@ export const siteEn = {
     yaweloIdleVideoName: 'A 10-second preview of Yawelo Idle',
     yaweloIdleVideoShows: 'What the video shows',
     yaweloIdleVideoDescription:
-      "A 10-second preview. 'Learn by playing' and 'Coming soon' introduce Yawelo Idle over a glowing teal circuit pattern. A split scene follows: London, with Big Ben and a red bus, on one side, and a tropical coast with a volcano and palm trees on the other, under 'Choose your side: Indonesian or English'. Three Indonesian phrases then appear beside their English: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Four promises follow: no ads, no energy timers, no paid progress, and miss a day, lose nothing. It ends on 'Yawelo Idle, coming soon', the address yaweloidle.com, and 'by Shyden, shyden.co.uk'.",
+      "A 10-second preview with music and no speech. 'Learn by playing' introduces Yawelo Idle over a night sky of floating islands. Three points follow: learn Indonesian and English, no ads or paywalls, and learn at your own pace, because the words you pick up power the game. It ends on 'Yawelo Idle, coming soon' and the address yawelo-idle.shyden.co.uk.",
     toolsHeading: "While you're waiting, try these.",
     toolsLead:
       'Two tools, ready to use. Free, no sign-up, and working right now.',
@@ -239,7 +239,7 @@ export const siteId: SiteStrings = {
     yaweloIdleVideoName: 'Cuplikan 10 detik Yawelo Idle',
     yaweloIdleVideoShows: 'Isi video',
     yaweloIdleVideoDescription:
-      "Cuplikan 10 detik. 'Belajar dengan bermain' dan 'Segera hadir' memperkenalkan Yawelo Idle dengan latar pola sirkuit hijau toska yang bercahaya. Lalu layar terbagi dua: di satu sisi London, dengan Big Ben dan bus merah, dan di sisi lain pantai tropis dengan gunung berapi dan pohon palem, di bawah tulisan 'Pilih bahasa Anda: bahasa Indonesia atau bahasa Inggris'. Kemudian tiga ungkapan bahasa Indonesia muncul di samping padanan bahasa Inggrisnya: selamat pagi, good morning; terima kasih, thank you; selamat datang, welcome. Lalu empat janji: tanpa iklan, tanpa batas energi, tanpa kemajuan berbayar, dan lewatkan sehari tanpa kehilangan apa pun. Cuplikan ditutup dengan 'Yawelo Idle, segera hadir', alamat yaweloidle.com, dan 'oleh Shyden, shyden.co.uk'.",
+      "Cuplikan 10 detik dengan musik, tanpa narasi. 'Belajar dengan bermain' memperkenalkan Yawelo Idle dengan latar langit malam dan pulau-pulau yang melayang. Lalu muncul tiga poin: belajar bahasa Indonesia dan Inggris, tanpa iklan atau dinding berbayar, dan belajar sesuai kecepatan Anda sendiri, karena kata-kata yang Anda pelajari menggerakkan permainan. Cuplikan ditutup dengan 'Yawelo Idle, segera hadir' dan alamat yawelo-idle.shyden.co.uk.",
     toolsHeading: 'Sambil menunggu, coba ini.',
     toolsLead:
       'Dua alat, siap dipakai. Gratis, tanpa pendaftaran, dan berfungsi sekarang juga.',
@@ -403,7 +403,7 @@ export const siteZh: SiteStrings = {
     yaweloIdleVideoName: 'Yawelo Idle 的 10 秒预告片',
     yaweloIdleVideoShows: '视频内容',
     yaweloIdleVideoDescription:
-      '一段10秒的预告片。“通过游戏学习”和“即将推出”在发光的青绿色电路图案上引出 Yawelo Idle。随后画面一分为二：一侧是伦敦，有大本钟和红色巴士；另一侧是热带海岸，有火山和棕榈树，画面上写着“选择你的语言：印尼语或英语”。接着，三句印尼语短语与其英语并列出现：selamat pagi（早上好）、terima kasih（谢谢）、selamat datang（欢迎）。随后是四项承诺：无广告、无能量计时器、无付费解锁，以及错过一天也毫无损失。预告片以“Yawelo Idle，即将推出”、网址 yaweloidle.com 以及“由 Shyden 出品，shyden.co.uk”收尾。',
+      '一段10秒的预告片，配有音乐但无旁白。“通过游戏学习”的宣传语在夜空中漂浮的岛屿背景下，引出了 Yawelo Idle。随后呈现三点核心信息：学习印尼语和英语、无广告且无付费墙、按自己的节奏学习——因为你掌握的单词将驱动游戏进程。预告片以“Yawelo Idle，即将推出”以及网址 yawelo-idle.shyden.co.uk 收尾。',
     toolsHeading: '等待期间，先试试这些。',
     toolsLead: '两款工具，即开即用。免费、无需注册，现在就能用。',
     toolBadge: '已上线',
@@ -562,7 +562,7 @@ export const siteVi: SiteStrings = {
     yaweloIdleVideoName: 'Đoạn giới thiệu 10 giây về Yawelo Idle',
     yaweloIdleVideoShows: 'Nội dung của video',
     yaweloIdleVideoDescription:
-      'Một đoạn giới thiệu dài 10 giây. “Học qua trò chơi” và “Sắp ra mắt” giới thiệu Yawelo Idle trên nền họa tiết mạch điện màu xanh mòng két phát sáng. Tiếp theo là cảnh chia đôi: một bên là London với tháp Big Ben và chiếc xe buýt màu đỏ, bên kia là bờ biển nhiệt đới với núi lửa và hàng cọ, kèm dòng chữ “Chọn ngôn ngữ của bạn: tiếng Indonesia hoặc tiếng Anh”. Sau đó, ba cụm từ tiếng Indonesia xuất hiện bên cạnh nghĩa tiếng Anh: selamat pagi (chào buổi sáng), terima kasih (cảm ơn), selamat datang (chào mừng). Tiếp theo là bốn cam kết: không có quảng cáo, không có bộ hẹn giờ năng lượng, không có tiến trình phải trả phí, và bỏ lỡ một ngày cũng chẳng mất gì. Đoạn video kết thúc với dòng chữ “Yawelo Idle, sắp ra mắt”, địa chỉ yaweloidle.com và “bởi Shyden, shyden.co.uk”.',
+      'Một đoạn giới thiệu dài 10 giây có nhạc nền và không có lời thoại. Slogan “Học qua trò chơi” giới thiệu Yawelo Idle trên nền bầu trời đêm với những hòn đảo lơ lửng. Ba điểm chính được nêu ra: học tiếng Indonesia và tiếng Anh, không có quảng cáo hay rào cản thanh toán, và học theo tốc độ của riêng bạn, bởi vì những từ vựng bạn học được sẽ là động lực cho trò chơi. Đoạn video kết thúc với dòng chữ “Yawelo Idle, sắp ra mắt” và địa chỉ yawelo-idle.shyden.co.uk.',
     toolsHeading: 'Trong lúc chờ, hãy thử những công cụ này.',
     toolsLead:
       'Hai công cụ, sẵn sàng sử dụng. Miễn phí, không cần đăng ký và đang hoạt động ngay bây giờ.',
@@ -724,7 +724,7 @@ export const siteTh: SiteStrings = {
     yaweloIdleVideoName: 'คลิปตัวอย่าง 10 วินาทีของ Yawelo Idle',
     yaweloIdleVideoShows: 'เนื้อหาในวิดีโอ',
     yaweloIdleVideoDescription:
-      "คลิปตัวอย่าง 10 วินาที 'เรียนรู้ผ่านการเล่น' และ 'เร็วๆ นี้' แนะนำเกม Yawelo Idle บนพื้นหลังลายวงจรสีเขียวอมฟ้าที่เรืองแสง ตามมาด้วยฉากที่แบ่งเป็นสองฝั่ง: ฝั่งหนึ่งเป็นกรุงลอนดอน มีบิ๊กเบนและรถบัสสีแดง อีกฝั่งเป็นชายฝั่งเขตร้อนที่มีภูเขาไฟและต้นปาล์ม พร้อมข้อความ 'เลือกภาษาของคุณ: ภาษาอินโดนีเซียหรือภาษาอังกฤษ' จากนั้นวลีภาษาอินโดนีเซียสามวลีปรากฏขึ้นข้างคำภาษาอังกฤษ: selamat pagi (อรุณสวัสดิ์), terima kasih (ขอบคุณ), selamat datang (ยินดีต้อนรับ) ตามมาด้วยคำสัญญาสี่ข้อ: ไม่มีโฆษณา ไม่มีตัวจับเวลาพลังงาน ไม่มีความคืบหน้าที่ต้องจ่ายเงิน และพลาดไปหนึ่งวันก็ไม่เสียอะไรเลย วิดีโอจบด้วยข้อความ 'Yawelo Idle, เร็วๆ นี้' ที่อยู่เว็บไซต์ yaweloidle.com และ 'โดย Shyden, shyden.co.uk'",
+      "คลิปตัวอย่าง 10 วินาที พร้อมเพลงและไม่มีเสียงพูด 'เรียนรู้ผ่านการเล่น' แนะนำเกม Yawelo Idle บนท้องฟ้ายามค่ำคืนที่มีเกาะลอยอยู่ ตามมาด้วยสามจุดสำคัญ: เรียนภาษาอินโดนีเซียและภาษาอังกฤษ ไม่มีโฆษณาหรือระบบจ่ายเพื่อเข้าถึงเนื้อหา และเรียนตามจังหวะของคุณเอง เพราะคำที่คุณเรียนรู้จะขับเคลื่อนเกมไปข้างหน้า วิดีโอจบด้วยข้อความ 'Yawelo Idle, เร็วๆ นี้' และที่อยู่เว็บไซต์ yawelo-idle.shyden.co.uk",
     toolsHeading: 'ระหว่างที่รอ ลองสิ่งเหล่านี้ดู',
     toolsLead: 'เครื่องมือสองตัว พร้อมใช้งาน ใช้ฟรี ไม่ต้องสมัคร และใช้งานได้ทันที',
     toolBadge: 'พร้อมใช้งาน',

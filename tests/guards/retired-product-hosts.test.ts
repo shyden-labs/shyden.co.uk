@@ -8,9 +8,9 @@ import { filesUnder, searched } from '../source-files';
  * of everything that ships or configures a build. Yawelo Idle's dev host moved
  * to dev.yaweloidle.com once it answered (#1191).
  *
- * No exception is left: the promo video's description named the old address
- * while the video showed it, and the re-cut video ends on yaweloidle.com
- * (#1359).
+ * The one exception, ruled by Shyden: the promo video's closing frame still
+ * shows Yawelo Idle's old address, and its written description says what the
+ * video shows. Goes when Yawelo Idle re-cuts the video.
  */
 const RETIRED = /shytalk\.shyden\.co\.uk|yawelo-idle\.shyden\.co\.uk/;
 
@@ -30,11 +30,17 @@ const FILES = [
   'README.md',
 ];
 
+const describesTheVideo = (file: string, previous: string | undefined) =>
+  file === 'src/lib/i18n/site.ts' &&
+  previous?.trim() === 'yaweloIdleVideoDescription:';
+
 const retiredHostsIn = (file: string): string[] =>
   readFileSync(file, 'utf8')
     .split('\n')
-    .flatMap((line, index) =>
-      RETIRED.test(line) ? [`${file}:${index + 1}`] : [],
+    .flatMap((line, index, lines) =>
+      RETIRED.test(line) && !describesTheVideo(file, lines[index - 1])
+        ? [`${file}:${index + 1}`]
+        : [],
     );
 
 describe('retired product hosts', () => {
