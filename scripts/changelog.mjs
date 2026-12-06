@@ -174,13 +174,8 @@ const USAGE = 'node scripts/changelog.mjs <pre|live> <vX.Y.Z tag> <notes file>';
  * @returns {Promise<number>}
  */
 export async function main(args, deps = realDeps()) {
-  const [mode, tag, file] = args;
-  if (
-    args.length !== 3 ||
-    (mode !== 'pre' && mode !== 'live') ||
-    tag === undefined ||
-    file === undefined
-  ) {
+  const [mode, tag = '', file = ''] = args;
+  if (args.length !== 3 || (mode !== 'pre' && mode !== 'live')) {
     deps.log(`::error title=Usage::${USAGE}`);
     return 1;
   }

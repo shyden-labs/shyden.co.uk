@@ -18,6 +18,11 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   // That refusal is also the only cheap proof its entry point ran at all: a
   // skipped `main()` exits 0 in silence, which reads exactly like a clean
   // message (#278).
+  'changelog.mjs': {
+    args: [],
+    status: 1,
+    says: 'node scripts/changelog.mjs <pre|live> <vX.Y.Z tag> <notes file>',
+  },
   'closing-keywords.mjs': {
     args: [],
     status: 1,

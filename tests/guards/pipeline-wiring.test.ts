@@ -374,6 +374,16 @@ describe('the deploy pipeline runs what it claims to', () => {
           scripts,
         ),
     },
+    // TEST shares the dev environment's Cloudflare token (#981, 2026-12-06).
+    {
+      does: 'deploys shyden-site-test',
+      environment: 'dev',
+      in: (scripts: string) =>
+        /--project-name[= ]+shyden-site-test(?![\w.-])/.test(scripts) ||
+        /node scripts\/pages-runtime\.mjs shyden-site-test(?![\w.-])/.test(
+          scripts,
+        ),
+    },
     { does: 'deploys shyden-site', environment: 'prod', in: deploysProd },
     {
       does: 'rolls shyden-site back',
