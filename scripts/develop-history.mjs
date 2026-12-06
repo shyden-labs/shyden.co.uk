@@ -59,11 +59,11 @@ export function judge(commits, bringsFromMain) {
  * @returns {number}
  */
 export function main(args, deps = realDeps()) {
-  const [before, after] = args;
-  if (args.length !== 2 || before === undefined || after === undefined) {
+  if (args.length !== 2) {
     deps.log(USAGE);
     return 2;
   }
+  const [before, after] = /** @type {[string, string]} */ (args);
   const range = NO_COMMIT.test(before)
     ? ['-1', after]
     : [`${before}..${after}`];
