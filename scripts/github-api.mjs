@@ -63,7 +63,7 @@ export async function githubGet(path, options = {}) {
   };
 
   /** @type {string | null} */
-  let url = `${api}${path}?per_page=100`;
+  let url = `${api}${path}${path.includes('?') ? '&' : '?'}per_page=100`;
   /** @type {any[]} */
   const items = [];
   while (url) {

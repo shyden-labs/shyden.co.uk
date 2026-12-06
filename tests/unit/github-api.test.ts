@@ -56,6 +56,23 @@ describe("GitHub's API, called directly with the App's token (#1295)", () => {
     ]);
   });
 
+  it('keeps a query the path carries, adding the page size after it (#1375)', async () => {
+    const { fetch, calls } = fetchAnswering({
+      'https://api.github.com/repos/o/r/issues?state=all&per_page=100': {
+        body: [],
+      },
+    });
+
+    await githubGet('/repos/o/r/issues?state=all', {
+      env: { GITHUB_TOKEN: 'tok' },
+      fetch,
+    });
+
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://api.github.com/repos/o/r/issues?state=all&per_page=100',
+    ]);
+  });
+
   it('follows every next page, so a long list is never cut short', async () => {
     const { fetch, calls } = fetchAnswering({
       'https://ghe.test/api/repos/o/r/labels?per_page=100': {
