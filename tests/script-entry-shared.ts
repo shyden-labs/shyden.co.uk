@@ -18,6 +18,12 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   // That refusal is also the only cheap proof its entry point ran at all: a
   // skipped `main()` exits 0 in silence, which reads exactly like a clean
   // message (#278).
+  'wrong-door.mjs': {
+    args: [],
+    env: { ACCESS_CLIENT_ID: undefined, ACCESS_CLIENT_SECRET: undefined },
+    status: 1,
+    says: 'set ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET',
+  },
   'closing-keywords.mjs': {
     args: [],
     status: 1,
