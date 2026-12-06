@@ -1,11 +1,5 @@
 import { tabTo } from '../tab-to';
-import {
-  scrollOver,
-  scrollToOn,
-  setCheckedOn,
-  tapAt,
-  tapOn,
-} from '../real-touch';
+import { scrollOver, scrollToOn, setCheckedOn, tapAt } from '../real-touch';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { onRealDevice } from '../device/device-downloads';
@@ -134,15 +128,6 @@ const PROMO_SOURCES = [
   [`${PROMO}.mp4`, 'video/mp4; codecs="avc1.64001F, mp4a.40.2"'],
   [`${PROMO}.webm`, 'video/webm; codecs="vp9, opus"'],
 ];
-// What the re-cut video shows, read from its own frames on 2026-12-05 (#1359),
-// and the address only the old cut showed. Literals, never the catalogue.
-const REMADE_VIDEO_FACTS = [
-  'yaweloidle.com',
-  'selamat pagi',
-  'terima kasih',
-  'selamat datang',
-];
-const OLD_VIDEO_ADDRESS = 'yawelo-idle.shyden.co.uk';
 // The widths at which the preview's card is read, all of them among BAND_WIDTHS.
 const PROMO_WIDTHS: readonly number[] = [320, 375, 768, 1280];
 
@@ -530,7 +515,7 @@ test.describe('homepage content', () => {
 
     // The band, the pause control and the preview video, in this locale. The
     // preview's details are opened last: that is the only press.
-    test(`${locale}: band, pause control and Yawelo Idle video, then the video's description opens`, async ({
+    test(`${locale}: band, pause control and Yawelo Idle video, with no separate description`, async ({
       page,
     }) => {
       const t = getSiteStrings(locale).home;
@@ -670,45 +655,33 @@ test.describe('homepage content', () => {
       // judges the load.
       await reported.expectNone(`the ${locale} homepage loads without errors`);
 
-      // What the video shows is one tap away, and describes the video.
-      const shows = page.locator('#yawelo-idle details');
-      const summary = shows.locator('summary');
-      const description = shows.locator('p');
-      await expect.soft(summary).toBeVisible();
-      await expect.soft(summary).toHaveText(t.yaweloIdleVideoShows);
-      await expect.soft(description).toHaveCount(1);
-      await expect.soft(description).toBeHidden();
-      const box = await summary.boundingBox();
-      expect.soft(box).not.toBeNull();
-      if (box) expect.soft(Math.round(box.height)).toBeGreaterThanOrEqual(44);
-      await tapOn(summary);
-      await expect.soft(description).toBeVisible();
-      await expect.soft(description).toHaveText(t.yaweloIdleVideoDescription);
-      // The description is the video's own, closed or open.
-      await expect
-        .soft(video)
-        .toHaveAccessibleDescription(t.yaweloIdleVideoDescription);
-      // #1359: the description tells of the video as it was re-cut, in every
-      // theme the device can ask for. Read against the video's own facts, not
-      // the catalogue, so a catalogue still describing the old cut fails here:
-      // the re-cut's closing card shows yaweloidle.com, its middle the three
-      // Indonesian phrases (kept in Indonesian in every language), and the old
-      // cut's address appears nowhere.
+      // #1359 (Shyden, 2026-12-06): the preview carries no separate written
+      // description. Its card says in text what the game offers, and the
+      // video keeps its accessible name. Read in each theme the device can ask
+      // for; the disclosure, its text and the reference to it are all gone.
       for (const theme of THEMES) {
         await emulateTheme(page, theme);
-        await expect.soft(description, `${theme}: shown`).toBeVisible();
         await expect
-          .soft(description, `${theme}: the catalogue's words`)
-          .toHaveText(t.yaweloIdleVideoDescription);
-        for (const fact of REMADE_VIDEO_FACTS)
-          await expect
-            .soft(description, `${theme}: names ${fact}`)
-            .toContainText(fact);
+          .soft(page.locator('#yawelo-idle details'), `${theme}: no disclosure`)
+          .toHaveCount(0);
         await expect
-          .soft(description, `${theme}: not the old cut's address`)
-          .not.toContainText(OLD_VIDEO_ADDRESS);
+          .soft(
+            page.locator('#yawelo-idle-video-shows'),
+            `${theme}: no description`,
+          )
+          .toHaveCount(0);
+        await expect
+          .soft(video, `${theme}: points at no description`)
+          .not.toHaveAttribute('aria-describedby');
+        await expect
+          .soft(video, `${theme}: keeps its name`)
+          .toHaveAccessibleName(t.yaweloIdleVideoName);
       }
-      await shoot(page, `${locale}: what the Yawelo Idle preview shows`, shows);
+      await shoot(
+        page,
+        `${locale}: the Yawelo Idle preview`,
+        page.locator('#yawelo-idle figure'),
+      );
     });
   }
 
@@ -1222,9 +1195,7 @@ test.describe('the language band sits under the header (#599)', () => {
         // On a real phone this one walk stands for every width (#1086).
         if (!asked.some((w) => PROMO_WIDTHS.includes(w))) return;
 
-        // The preview and its description stay inside the card.
-        await tapOn(page.locator('#yawelo-idle summary'));
-        await expect.soft(page.locator('#yawelo-idle details p')).toBeVisible();
+        // The preview stays inside its card (#1359: it has no description).
         const boxes = await page.evaluate(() => {
           const rect = (selector: string) => {
             const el = document.querySelector(selector);
@@ -1240,7 +1211,6 @@ test.describe('the language band sits under the header (#599)', () => {
           return {
             card: rect('#yawelo-idle'),
             player: rect('#yawelo-idle video'),
-            shows: rect('#yawelo-idle details'),
           };
         });
         expect
@@ -1248,12 +1218,6 @@ test.describe('the language band sits under the header (#599)', () => {
           .toBeGreaterThanOrEqual(boxes.card.left - 0.5);
         expect
           .soft(boxes.player.right, "the player's right edge")
-          .toBeLessThanOrEqual(boxes.card.right + 0.5);
-        expect
-          .soft(boxes.shows.left, "shows's left edge")
-          .toBeGreaterThanOrEqual(boxes.card.left - 0.5);
-        expect
-          .soft(boxes.shows.right, "shows's right edge")
           .toBeLessThanOrEqual(boxes.card.right + 0.5);
         // The player is the tap target that plays it.
         const playerBox = await page
