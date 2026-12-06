@@ -52,4 +52,18 @@ describe('placeholderFindings', () => {
       ]),
     ).toEqual([]);
   });
+
+  // #1415: the site's own Classroom Groups bundle minified to `[[e,r]]` and
+  // stopped the first TEST deploy (run 47625264879). A placeholder names one
+  // slot; a list carries a comma.
+  it("passes the site's own minified nested arrays, which carry a comma", () => {
+    expect(
+      placeholderFindings([
+        {
+          path: 'dist/_astro/ClassroomGroupsPage.astro_astro_type_script_index_0_lang.CheAX9vo.js',
+          text: 'a=[[e,r]];b=[[o, i]]',
+        },
+      ]),
+    ).toEqual([]);
+  });
 });
