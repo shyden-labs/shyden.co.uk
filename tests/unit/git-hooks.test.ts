@@ -123,8 +123,18 @@ describe('the pre-push hook', () => {
     // #717 added the exit-127 branch in fail() and the dependency check
     // before the first check.
     // #1362 added the queue: the lock path, then the hand-over to zsh.
+    // #1375 (repo-template#236) put main's merge first, before the queue.
     expect(commands).toEqual([
       'set',
+      'git',
+      'if',
+      'if',
+      'echo',
+      'exit',
+      'fi',
+      'echo',
+      'exit',
+      'fi',
       'lock="$HOME/.claude/scripts/test-lock.zsh"',
       'if',
       'exec',
@@ -149,6 +159,32 @@ describe('the pre-push hook', () => {
       'npm run format',
       'npm run typecheck',
     ]);
+  });
+
+  it('takes main in by a merge before the queue and before any check (#1375)', () => {
+    // Every branch takes main in (Shyden 2026-12-06, shyden-labs/repo-template#236):
+    // a branch that lacks origin/main gets it merged, never rebased, and the
+    // push stops so every check runs on the merged code.
+    const lines = withoutCommentLines(hookSource(), '#')
+      .split('\n')
+      .map((line) => line.trim());
+    const at = (text: string) => lines.indexOf(text);
+    const fetch = at('git fetch --quiet origin main');
+    const lacks = at(
+      'if ! git merge-base --is-ancestor origin/main HEAD; then',
+    );
+    const merge = at('if ! git merge --no-edit origin/main; then');
+    const queue = lines.findIndex((line) => line.startsWith('lock='));
+    const firstCheck = lines.findIndex((line) => /^npm run /.test(line));
+    expect({ fetch, lacks, merge }).toEqual({
+      fetch: expect.any(Number),
+      lacks: fetch + 1,
+      merge: fetch + 2,
+    });
+    expect(fetch).toBeGreaterThanOrEqual(0);
+    expect(merge).toBeLessThan(queue);
+    expect(queue).toBeLessThan(firstCheck);
+    expect(withoutCommentLines(hookSource(), '#')).not.toMatch(/\brebase\b/);
   });
 
   it('refuses a checkout with no installed dependencies before any check (#717)', () => {

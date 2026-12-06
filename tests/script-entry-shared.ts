@@ -39,6 +39,12 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   },
   // It takes no arguments, and refuses one before it reads the run or asks
   // GitHub anything (#725, #1258).
+  // Without a before and an after commit it prints its usage and refuses (#1375).
+  'develop-history.mjs': {
+    args: [],
+    status: 2,
+    says: 'usage: node scripts/develop-history.mjs',
+  },
   'deploy-failure.mjs': {
     args: ['--no-such-flag'],
     status: 2,

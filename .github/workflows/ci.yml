@@ -119,6 +119,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - uses: ./.github/actions/setup-node
+      # Every branch takes main in (#1375; shyden-labs/repo-template#236, Shyden
+      # 2026-12-06). Read from GitHub, so the shallow checkout above is enough:
+      # behind_by counts main's commits the branch's head does not hold.
+      - name: The branch contains main
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD_SHA" --jq '.behind_by')
+          if [ "$behind" != "0" ]; then
+            echo "::error title=The branch lacks main::It is $behind commit(s) behind main. Run git merge origin/main on this branch and push again; every branch takes main in (#1375)."
+            exit 1
+          fi
       - id: verdict
         run: node scripts/docs-only.mjs
 

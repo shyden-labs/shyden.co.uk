@@ -70,6 +70,16 @@ jobs:
           # refuse for want of objects rather than for want of evidence.
           fetch-depth: 0
       - uses: ./.github/actions/setup-node
+      # develop takes squashed tickets, and one kind of merge commit alone: main
+      # merged back in (#1375; shyden-labs/repo-template#236). A wrong merge
+      # fails here by name, before anything deploys.
+      - name: Refuse a merge commit that does not bring in main
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          git fetch --quiet origin main
+          node scripts/develop-history.mjs "$BEFORE" "$AFTER"
       - name: Refuse unless the deployed tree is the tree that passed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
