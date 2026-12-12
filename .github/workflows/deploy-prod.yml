@@ -1,21 +1,18 @@
-name: Deploy to prod (on merge to main, approval-gated)
-# PROD DEPLOYS FROM MAIN, AFTER THE MERGE. Fires on every push to `main` and
-# waits at the `prod` Environment approval gate, so nothing reaches
-# shyden.co.uk without a deliberate approval — and whatever is live is always a
-# commit that is on `main`.
+name: Deploy to prod (by hand, from a release tag, approval-gated)
+# PRODUCTION DEPLOYS ONLY BY HAND, FROM A RELEASE TAG (#1420; Shyden,
+# 2026-12-08: "updating main does NOT trigger a deploy to production. Deploys
+# to production are manual and are based on release versions/tags"). A merge
+# to `main` starts nothing here. Run it with
+# `gh workflow run deploy-prod.yml --ref vX.Y.Z`; `release-tag-only` refuses,
+# by name, any other ref, before any job can reach the `prod` environment,
+# and the deploy still waits there for Shyden's approval.
 #
-# This replaced a deploy-BEFORE-merge pipeline. That one made production the
-# gate: a mistake first became real in front of teachers, and for the length of
-# a release `main` did not describe what was live. The merge gate is now
-# `dev-verified` (deploy-dev.yml).
-#
-# `workflow_dispatch` is kept for the case main is already correct and prod
-# needs re-deploying — a rollback that is forward rather than backward, and the
-# only way to re-run this without an empty commit.
+# This replaced a deploy-BEFORE-merge pipeline, and then a deploy on every
+# push to `main`. The first made production the gate: a mistake first became
+# real in front of teachers. The second let a merge start a production
+# deploy, held back only by the approval.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # One lock around everything that changes what prod serves, shared with
@@ -30,6 +27,21 @@ permissions:
   contents: read
 
 jobs:
+  # The first job, and every production job waits for it: a dispatch names any
+  # ref, so anything but a `vX.Y.Z` tag stops here, named, holding no secret.
+  release-tag-only:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: Refuse any ref that is not a release tag
+        run: |
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Deploying release tag $GITHUB_REF"
+          else
+            echo "::error::Production deploys only from a vX.Y.Z release tag; this run was started on $GITHUB_REF"
+            exit 1
+          fi
+
   # The Playwright image the smoke job runs in (#444), picked as ci.yml's
   # browser jobs pick it, so nothing downloads browsers on the way to
   # `prod-verified`. It holds no secret and needs no approval.
@@ -48,6 +60,7 @@ jobs:
 
   deploy-prod:
     name: Deploy to Prod (needs approval)
+    needs: [release-tag-only]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
