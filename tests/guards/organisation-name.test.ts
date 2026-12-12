@@ -18,8 +18,13 @@ describe('the organisation is named Shyden Labs (#413)', () => {
     ]);
   });
 
+  // The introduction is the first paragraph under the title; badge lines
+  // (an image link, such as the coding-progress card, #1423) come before it.
   it('README introduces the site as Shyden Labs', () => {
-    expect(README.split('\n')[2]).toBe(
+    const intro = README.split('\n')
+      .slice(1)
+      .find((line) => line.trim() !== '' && !line.startsWith('[!['));
+    expect(intro).toBe(
       'The **Shyden Labs** website, plus two free tools it hosts.',
     );
   });
