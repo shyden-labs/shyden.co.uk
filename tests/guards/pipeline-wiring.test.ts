@@ -72,8 +72,12 @@ const allWorkflows = () =>
     text: runnableText(workflow(f)),
   }));
 
-/** The environments that hold a production credential (#241, #1420). */
-const PROD_ENVIRONMENTS: readonly string[] = ['prod', 'prod-rollback'];
+/**
+ * The one environment that holds a production credential (#1420): a live web
+ * app has `dev`, `test` and `prod` only (repo-template's CI and environments
+ * design, Shyden 2026-12-07), and a rollback is a production deploy, in `prod`.
+ */
+const PROD_ENVIRONMENTS: readonly string[] = ['prod'];
 
 /** The events that start a workflow, read parsed: `on:` as a string, a list or a map. */
 const workflowTriggers = (file: string): string[] => {
@@ -300,27 +304,57 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(releaseRefPattern().test(ref)).toBe(false);
   });
 
-  // Every job in a production environment waits for the ref check, directly
-  // or through a job that does, so a refused ref reaches no credential.
-  it('every production job in deploy-prod needs the release-tag check', () => {
-    const jobs = workflowJobs(workflow('deploy-prod.yml'), 'deploy-prod.yml');
-    const byId = new Map(jobs.map((job) => [job.id, job]));
-    const reaches = (id: string, seen = new Set<string>()): boolean => {
-      if (id === RELEASE_REF_JOB) return true;
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return (byId.get(id)?.needs ?? []).some((need) => reaches(need, seen));
-    };
-    const prodJobs = jobs.filter((job) =>
-      PROD_ENVIRONMENTS.includes(job.environment ?? ''),
+  // Every job in a production environment, in every workflow, waits for that
+  // workflow's own release-tag check, directly or through a job that does, so
+  // a refused ref reaches no credential. A rollback is a production deploy
+  // too, dispatched from the earlier release's tag (#1420).
+  it("every production job waits for its workflow's release-tag check", () => {
+    const unguarded = workflowGraphs().flatMap(({ name, jobs }) => {
+      const byId = new Map(jobs.map((job) => [job.id, job]));
+      const reaches = (id: string, seen = new Set<string>()): boolean => {
+        if (id === RELEASE_REF_JOB) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return (byId.get(id)?.needs ?? []).some((need) => reaches(need, seen));
+      };
+      return jobs
+        .filter((job) => PROD_ENVIRONMENTS.includes(job.environment ?? ''))
+        .filter((job) => !reaches(job.id))
+        .map((job) => `${name} ${job.id}`);
+    });
+    expect(unguarded).toEqual([]);
+  });
+
+  // The check is the same in every workflow that reaches production.
+  it("every release-tag check refuses what deploy-prod's refuses", () => {
+    const checks = workflowGraphs()
+      .filter(({ jobs }) =>
+        jobs.some((job) => PROD_ENVIRONMENTS.includes(job.environment ?? '')),
+      )
+      .map(({ name }) => [
+        name,
+        workflowJobs(workflow(name), name)
+          .find((job) => job.id === RELEASE_REF_JOB)
+          ?.runs.join('\n'),
+      ]);
+    expect(checks.length).toBeGreaterThan(1);
+    const deployProd = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join(
+      '\n',
     );
-    expect(
-      prodJobs.length,
-      'deploy-prod has no production job',
-    ).toBeGreaterThan(0);
-    expect(
-      prodJobs.filter((job) => !reaches(job.id)).map((job) => job.id),
-    ).toEqual([]);
+    for (const [name, script] of checks)
+      expect(
+        script,
+        `${name} has no ${RELEASE_REF_JOB} job like deploy-prod's`,
+      ).toBe(deployProd);
+  });
+
+  it('no job names the retired prod-rollback environment', () => {
+    const named = workflowGraphs().flatMap(({ name, jobs }) =>
+      jobs
+        .filter((job) => job.environment === 'prod-rollback')
+        .map((job) => `${name} ${job.id}`),
+    );
+    expect(named).toEqual([]);
   });
 
   // Every job that deploys the prod project, with the environment it names,
@@ -468,7 +502,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     { does: 'deploys shyden-site', environment: 'prod', in: deploysProd },
     {
       does: 'rolls shyden-site back',
-      environment: 'prod-rollback',
+      environment: 'prod',
       in: rollsProdBack,
     },
     {
@@ -601,8 +635,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     const prodJobs = everyJob().filter(
       ({ file, job }) =>
         changesProd(parsedWorkflow(file)) ||
-        job.environment === 'prod' ||
-        job.environment === 'prod-rollback',
+        PROD_ENVIRONMENTS.includes(job.environment ?? ''),
     );
     const leaks = prodJobs.flatMap(({ where, job }) =>
       job.secrets
