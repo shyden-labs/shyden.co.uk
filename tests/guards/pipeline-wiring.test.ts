@@ -72,6 +72,21 @@ const allWorkflows = () =>
     text: runnableText(workflow(f)),
   }));
 
+/** The environments that hold a production credential (#241, #1420). */
+const PROD_ENVIRONMENTS: readonly string[] = ['prod', 'prod-rollback'];
+
+/** The events that start a workflow, read parsed: `on:` as a string, a list or a map. */
+const workflowTriggers = (file: string): string[] => {
+  const parsed = parseCleanYaml(workflow(file), file) as Record<
+    string,
+    unknown
+  >;
+  const on = parsed.on ?? parsed['true'];
+  if (typeof on === 'string') return [on];
+  if (Array.isArray(on)) return on.map(String);
+  return Object.keys((on ?? {}) as object);
+};
+
 /** One job of a workflow, parsed, naming itself in the failure when missing. */
 const jobNamed = (file: string, id: string): WorkflowJob => {
   const job = workflowJobs(workflow(file), file).find((each) => each.id === id);
@@ -242,12 +257,70 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(prod).toContain('statuses: write');
   });
 
-  // Prod must deploy from `main`, never from a branch. Deploying before the
-  // merge means production runs a commit that is on no permanent ref, and
-  // `main` stops describing what is live.
-  it('prod deploys from main, not from a dispatched branch alone', () => {
-    const prod = workflowSteps('deploy-prod.yml');
-    expect(prod).toMatch(/on:[\s\S]*?push:[\s\S]*?branches:\s*\[main\]/);
+  // A merge to main never deploys production (#1420, Shyden 2026-12-08):
+  // production starts only by hand, from a release tag. Read PARSED, so a
+  // trigger in a comment counts for nothing.
+  it('deploy-prod starts only by hand', () => {
+    const on = workflowTriggers('deploy-prod.yml');
+    expect(on).toEqual(['workflow_dispatch']);
+  });
+
+  // A dispatch names any ref, so the workflow itself refuses every ref that is
+  // not a `vX.Y.Z` tag, by name, before any production job can start.
+  const RELEASE_REF_JOB = 'release-tag-only';
+  const releaseRefPattern = (): RegExp => {
+    const script = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join('\n');
+    const found = /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script);
+    expect(
+      found,
+      `${RELEASE_REF_JOB} tests no ref against a pattern`,
+    ).not.toBeNull();
+    expect(script, `${RELEASE_REF_JOB} fails without naming the ref`).toMatch(
+      /::error::[^\n]*\$GITHUB_REF[\s\S]*exit 1/,
+    );
+    return new RegExp(found![1]);
+  };
+
+  it.each(['refs/tags/v0.1.0', 'refs/tags/v1.20.300'])(
+    'deploy-prod accepts the release tag %s',
+    (ref) => {
+      expect(releaseRefPattern().test(ref)).toBe(true);
+    },
+  );
+
+  it.each([
+    'refs/heads/main',
+    'refs/heads/develop',
+    'refs/tags/v1.2',
+    'refs/tags/v1.2.3-rc.1',
+    'refs/tags/1.2.3',
+    'refs/tags/vx.2.3',
+    'refs/heads/refs/tags/v1.2.3',
+  ])('deploy-prod refuses the ref %s', (ref) => {
+    expect(releaseRefPattern().test(ref)).toBe(false);
+  });
+
+  // Every job in a production environment waits for the ref check, directly
+  // or through a job that does, so a refused ref reaches no credential.
+  it('every production job in deploy-prod needs the release-tag check', () => {
+    const jobs = workflowJobs(workflow('deploy-prod.yml'), 'deploy-prod.yml');
+    const byId = new Map(jobs.map((job) => [job.id, job]));
+    const reaches = (id: string, seen = new Set<string>()): boolean => {
+      if (id === RELEASE_REF_JOB) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return (byId.get(id)?.needs ?? []).some((need) => reaches(need, seen));
+    };
+    const prodJobs = jobs.filter((job) =>
+      PROD_ENVIRONMENTS.includes(job.environment ?? ''),
+    );
+    expect(
+      prodJobs.length,
+      'deploy-prod has no production job',
+    ).toBeGreaterThan(0);
+    expect(
+      prodJobs.filter((job) => !reaches(job.id)).map((job) => job.id),
+    ).toEqual([]);
   });
 
   // Every job that deploys the prod project, with the environment it names,
@@ -278,15 +351,23 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(workflowFileNames()).not.toContain('release.yml');
   });
 
-  // …and exactly one workflow deploys prod on a PUSH, so a merge can never
-  // start two prod deployments.
-  it('only one workflow deploys prod on a push', () => {
-    const pushers = allWorkflows().filter(
-      (w) =>
-        /on:[\s\S]*?push:/.test(w.text) &&
-        w.text.includes('shyden-site --branch'),
-    );
-    expect(pushers.map((w) => w.name)).toEqual(['deploy-prod.yml']);
+  // …and no workflow that changes production, or holds a production
+  // credential, starts on a push or after another run (#1420, AC1): a merge
+  // to main never deploys production.
+  it('no production workflow runs on a push or after another run', () => {
+    const automatic = workflowGraphs()
+      .filter(
+        ({ name, jobs }) =>
+          changesProd(parsedWorkflow(name)) ||
+          jobs.some((job) => PROD_ENVIRONMENTS.includes(job.environment ?? '')),
+      )
+      .filter(({ name }) =>
+        workflowTriggers(name).some((on) =>
+          ['push', 'workflow_run'].includes(on),
+        ),
+      )
+      .map(({ name }) => name);
+    expect(automatic).toEqual([]);
   });
   type ParsedWorkflow = {
     concurrency?: string | { group?: unknown; 'cancel-in-progress'?: unknown };
