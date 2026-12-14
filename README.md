@@ -1,5 +1,7 @@
 # shyden.co.uk
 
+[![Shyden's coding progress](https://shyden-labs.github.io/hands-on/card.svg)](https://progress.shyden.co.uk)
+
 The **Shyden Labs** website, plus two free tools it hosts.
 
 Live at [shyden.co.uk](https://shyden.co.uk). Staged at `dev.shyden.co.uk`, which
