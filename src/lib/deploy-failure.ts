@@ -116,7 +116,7 @@ const fallBackLine = (
       : `deployment \`${fallBack.to}\``;
   if (fallBack.state === 'waiting')
     return [
-      `- Fall-back: waiting for approval in \`prod-rollback\`. Approving it makes ${site.toLowerCase()} serve ${deployment} again, the one live before this ${change}: ${runUrl}`,
+      `- Fall-back: waiting for approval in \`prod\`. Approving it makes ${site.toLowerCase()} serve ${deployment} again, the one live before this ${change}: ${runUrl}`,
     ];
   if (fallBack.state === 'restored')
     return [

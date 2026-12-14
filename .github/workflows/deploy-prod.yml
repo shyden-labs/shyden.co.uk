@@ -202,7 +202,7 @@ jobs:
   # ---- A release that fails its live check falls back (#748) --------------
   # Only when the release deployed AND its live check failed: a bare
   # `failure()` is also true when `deploy-prod` was refused at its approval and
-  # deployed nothing. It runs in `prod-rollback`, behind Shyden's approval
+  # deployed nothing. It runs in `prod`, behind Shyden's approval
   # (his ruling, 2026-10-14), and serves again the deployment recorded before
   # the release, confirming it is live. The notice below goes out without
   # waiting for this approval; `report-fall-back` adds the outcome.
@@ -215,7 +215,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
-      name: prod-rollback
+      name: prod
       url: https://shyden.co.uk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
