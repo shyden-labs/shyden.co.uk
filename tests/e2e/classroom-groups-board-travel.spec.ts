@@ -18,6 +18,7 @@ import {
   travelSchedule,
 } from '../../src/lib/travel';
 import { atViewport } from '../viewport-at';
+import { BOARD_SETTLE_CEILING_MS, openBoard } from '../board-settled';
 
 /**
  * The board deals by moving each student from the waiting list into their
@@ -517,10 +518,18 @@ test.describe('the board deals by moving students into their cards', () => {
     // Left, not merely tapped: the rows below are found on the page or the
     // board alike, so only this says the board closed (#1367's mutant).
     await expect.soft(page.locator('#cg-board')).toBeHidden();
-    // Exact: while the board closes, its own "Exit full screen" matches too.
-    await tapOn(page.getByRole('button', { name: 'Full screen', exact: true }));
+    // Opened as every test opens the board (#1007): the page fits on opening
+    // and again on the resize the fullscreen grant brings, so a read taken
+    // between the two saw the floor (24px for ~10 ms, Firefox on CI, #1429).
+    await openBoard(page);
     await expect.soft(board(page).locator('.student.dealt')).toHaveCount(COUNT);
-    expect.soft(await font()).toBe(afterFold);
+    // Waited for, with the settle ceiling: a board that never refits fails.
+    await expect.soft
+      .poll(font, {
+        message: "the reopened board's fit, against the fit after the fold",
+        timeout: BOARD_SETTLE_CEILING_MS,
+      })
+      .toBe(afterFold);
     expect.soft(afterFold).toBeGreaterThanOrEqual(FLOOR_PX);
   });
 
