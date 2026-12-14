@@ -448,7 +448,7 @@ describe('openNoticeOf', () => {
  * A production release that fails opens the same kind of notice (#748), at
  * once, and says what the fall-back will do or did: production serves the
  * deployment live before the release only after Shyden approves it in
- * `prod-rollback` (his ruling, 2026-10-14). Dev falls back without waiting.
+ * `prod` (his ruling, 2026-10-14; one environment since #1420). Dev falls back without waiting.
  */
 describe('a failed release says what its fall-back does (#748)', () => {
   const RUN =
@@ -589,7 +589,7 @@ describe('a failed release says what its fall-back does (#748)', () => {
         `- Commit: \`${SHA}\``,
         '- Failed: Post-prod smoke + prod-verified › Smoke and verify the live prod site',
         '- Last error line: `Error: 1 failed`',
-        `- Fall-back: waiting for approval in \`prod-rollback\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: ${RUN}`,
+        `- Fall-back: waiting for approval in \`prod\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: ${RUN}`,
         '',
         'A check can fail for a reason that is not the release: read the error first. Then fix forward and release again, or revert the release on `main`. This issue is retired by hand once production serves a release that passed its live check.',
       ].join('\n'),
