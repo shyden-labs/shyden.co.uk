@@ -420,7 +420,7 @@ describe('the deploy pipeline runs what it claims to', () => {
   //
   // A repository secret reaches a workflow on any branch that can be pushed.
   // An environment secret reaches only a job that names its environment, and
-  // `prod` and `prod-rollback` accept `main` alone. So the secrets are only as
+  // `prod` admits a release tag (`v*.*.*`) alone. So the secrets are only as
   // well placed as the jobs that read them: once the repository copies are
   // deleted, a job naming no environment reads nothing, and a job naming the
   // wrong one reads another project's token. Read PARSED, per job
