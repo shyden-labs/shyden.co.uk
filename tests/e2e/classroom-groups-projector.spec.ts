@@ -138,7 +138,7 @@ test.describe('the projector view', () => {
   }) => {
     await refuseFullscreen(page);
     await withGroups(page);
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(page.locator('#cg-board')).toBeVisible();
     // The viewport is read from the PAGE, not from `page.viewportSize()`.
     // On a real device over CDP there is no emulated viewport and that
@@ -168,7 +168,7 @@ test.describe('the projector view', () => {
     page,
   }) => {
     await withGroups(page);
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     // The board covers the page rather than hiding its parts one at a time,
     // so this asserts what a teacher can SEE and reach: nothing behind the
     // overlay is visible at the board's own coordinates, and the page
@@ -210,7 +210,7 @@ test.describe('the projector view', () => {
     },
     async ({ page }) => {
       await withGroups(page);
-      await tapOn(page.getByRole('button', { name: 'Full screen' }));
+      await openBoard(page);
       await expect(page.locator('#cg-board')).toBeVisible();
       await expectFaded(page);
       // Two moves: a move to where the pointer already is dispatches no
@@ -262,12 +262,14 @@ test.describe('the projector view', () => {
     page,
   }) => {
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     // Out immediately, while the grant is still in flight.
     await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect(page.locator('#cg-board')).toBeVisible();
     // …and it STAYS open. The stray event arrives after the fact, so a
@@ -302,6 +304,7 @@ test.describe('the projector view', () => {
     await expectElementFullscreen(page);
     await holdFirstGrantUntilTheNext(page);
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
@@ -317,6 +320,7 @@ test.describe('the projector view', () => {
       );
     const { exitsAsked: exitsBefore } = await race();
 
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     // Both answers delivered, and the page's handler for each has run.
     await page.waitForFunction(
@@ -352,6 +356,7 @@ test.describe('the projector view', () => {
     await expectElementFullscreen(page);
     await holdTheTidyUpExit(page);
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     const open = page.getByRole('button', { name: 'Full screen' });
     await tapOn(open);
     await leaveBoard(page);
@@ -554,7 +559,7 @@ test.describe('the projector view', () => {
     await rosterForSpillover(page); // six boys, two girls, separate, groups of 4
     await giveEveryoneASex(page);
     await tapOn(page.getByRole('button', { name: 'Make Groups' }));
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(page.locator('#cg-go')).toBeEnabled();
     await tapOn(bar(page).getByRole('button', { name: 'Shuffle again' }));
     await expect(page.locator('#cg-board')).toContainText(
@@ -599,7 +604,7 @@ test.describe('the board before a shuffle (#743)', () => {
       ['F', 'Fay'],
     ]);
     await typeInto(page.locator('#cg-size'), '3');
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(board(page)).toBeVisible();
     await expect(board(page).locator('#cg-results-h')).toHaveText(
       'Your groups',
@@ -703,7 +708,7 @@ test.describe('the board before a shuffle (#743)', () => {
     await typeInto(page.locator('#cg-count'), '0');
     await typeInto(page.locator('#cg-size'), '4');
     await chooseSpeed(page, 'skip');
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await tapOn(bar(page).getByRole('button', { name: 'Make Groups' }));
     const said = board(page).locator('#cg-waiting-error');
     await expect(said).toBeVisible();
@@ -773,6 +778,7 @@ test.describe('the reveal', () => {
     // A <select>, not a checkbox — the plan's snippet used `.check()` on a
     // label that is an <option>. The real control is `#cg-speed`.
     await chooseSpeed(page, 'skip');
+    // A bare tap, not `openBoard` (#1429): the reveal's suppression is read in the first frames of the opening, which a wait would skip.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect
       .soft(page.locator('#cg-board .group').first())
@@ -789,6 +795,7 @@ test.describe('the reveal', () => {
   test('prefers-reduced-motion suppresses it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): the reveal's suppression is read in the first frames of the opening, which a wait would skip.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect(page.locator('#cg-board .group').first()).not.toHaveClass(
       /revealing/,
@@ -873,7 +880,7 @@ test.describe('out-of-date groups: Export and Print refuse, Full screen deals fr
     await chooseSpeed(page, 'skip');
     const before = await namesByGroup(page.locator('#cg-results'));
 
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeVisible();
     await expect
       .soft(page.getByText(/Shuffle again before showing them/))

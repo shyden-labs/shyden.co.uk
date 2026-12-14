@@ -1,6 +1,7 @@
 import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { scrollOver, tapOn } from '../real-touch';
+import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
 import { recorded, shoot } from './evidence';
 import { refuseFullscreen, withGroups } from './helpers';
@@ -125,7 +126,7 @@ for (const theme of THEMES) {
         await shoot(page, `${theme}: the print preview`);
         await page.emulateMedia({ media: 'screen' });
 
-        await tapOn(page.getByRole('button', { name: 'Full screen' }));
+        await openBoard(page);
         await expect(page.locator('#cg-board')).toBeVisible();
         await shoot(page, `${theme}: the full-screen board`);
       });
