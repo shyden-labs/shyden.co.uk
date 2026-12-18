@@ -9,6 +9,7 @@
  */
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
+import { LOCAL_SETTINGS_ENV } from '../../cloudflare.config.ts';
 import {
   DEV_PASS_SECRET_YAWELO,
   MODE,
@@ -39,9 +40,13 @@ function testPassKeys() {
 /**
  * @param {string} command
  * @param {string[]} args
+ * @param {Record<string, string>} [env] added to this process's own
  */
-const step = (command, args) => {
-  const run = spawnSync(command, args, { stdio: 'inherit' });
+const step = (command, args, env = {}) => {
+  const run = spawnSync(command, args, {
+    stdio: 'inherit',
+    env: { ...process.env, ...env },
+  });
   if (run.status !== 0) {
     console.error(`${command} ${args.join(' ')} exited ${run.status}`);
     process.exit(run.status ?? 1);
@@ -62,23 +67,27 @@ if (existsSync(DEV_VARS)) {
   process.exit(1);
 }
 const removeDevVars = () => rmSync(DEV_VARS, { force: true });
+/** The settings only this suite gives the Worker; the build declares them. */
+const LOCAL_SETTINGS = {
+  DEV_PASS_KEYS: testPassKeys(),
+  // #872: the limits on, at their defaults, so every report below runs
+  // the counting batch on real D1.
+  REPORT_LIMITS: 'on',
+  // #1192: Yawelo Idle's dev-pass secret only; ShyTalk's stays unset.
+  DEV_PASS_SECRET_YAWELO,
+};
 writeFileSync(
   DEV_VARS,
-  [
-    `DEV_PASS_KEYS=${testPassKeys()}`,
-    // #872: the limits on, at their defaults, so every report below runs
-    // the counting batch on real D1.
-    'REPORT_LIMITS=on',
-    `REPORT_COUNTER_SECRET=${SECRET}`,
-    // #1192: Yawelo Idle's dev-pass secret only; ShyTalk's stays unset.
-    `DEV_PASS_SECRET_YAWELO=${DEV_PASS_SECRET_YAWELO}`,
-    '',
-  ].join('\n'),
+  Object.entries({ ...LOCAL_SETTINGS, REPORT_COUNTER_SECRET: SECRET })
+    .map(([name, value]) => `${name}=${value}\n`)
+    .join(''),
 );
 process.on('exit', removeDevVars);
 
 rmSync(PERSIST, { recursive: true, force: true });
-step('npx', ['astro', 'build', '--mode', MODE]);
+step('npx', ['astro', 'build', '--mode', MODE], {
+  [LOCAL_SETTINGS_ENV]: Object.keys(LOCAL_SETTINGS).join(','),
+});
 migrate();
 
 const server = spawn(

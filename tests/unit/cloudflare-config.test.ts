@@ -92,6 +92,39 @@ describe('the Worker config of each environment', () => {
     },
   );
 
+  // A Worker is handed only the settings its config declares (miniflare's
+  // `resolveLocalBindings`), and `cf deploy` refuses to deploy without a
+  // declared secret. Undeclared, the report counter's secret would be missing
+  // with nothing said until the first report was refused (#1419).
+  it.each(Object.keys(EXPECTED))(
+    'declares the report counter secret, its value kept out of the config (%s)',
+    (mode) => {
+      expect(cloudflareConfig(mode).env?.REPORT_COUNTER_SECRET).toEqual({
+        type: 'secret',
+      });
+    },
+  );
+
+  it('declares a local suite setting only when the suite names it', () => {
+    expect(Object.keys(cloudflareConfig('dev').env ?? {})).toEqual([
+      'ENVIRONMENT',
+      'REPORTS',
+      'REPORT_COUNTER_SECRET',
+    ]);
+    const env = cloudflareConfig('dev', 'DEV_PASS_KEYS,REPORT_LIMITS').env;
+    expect(env?.DEV_PASS_KEYS).toEqual({ type: 'secret' });
+    expect(env?.REPORT_LIMITS).toEqual({ type: 'secret' });
+  });
+
+  it('refuses a local suite setting outside dev, so no deploy can be loosened', () => {
+    expect(() => cloudflareConfig('production', 'DEV_PASS_KEYS')).toThrow(
+      /production.*DEV_PASS_KEYS/,
+    );
+    expect(() => cloudflareConfig('test', 'DEV_PASS_KEYS')).toThrow(
+      /test.*DEV_PASS_KEYS/,
+    );
+  });
+
   it('refuses a mode it does not know, naming it', () => {
     expect(() => cloudflareConfig('staging')).toThrow(/staging/);
   });

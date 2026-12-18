@@ -18,6 +18,9 @@ import { bindings, defineConfig, type WorkerConfig } from 'cf/config';
  *   its middleware on every request: dev's sign-in, the www redirect and
  *   production's private API docs check (`/api/docs/private` is a static
  *   page) must stand in front of every file, in every spelling of its path.
+ * - A Worker receives only the settings declared here. `REPORT_COUNTER_SECRET`
+ *   is a secret the report form needs in every mode, so a deploy to a Worker
+ *   without it is refused rather than left to fail on the first report.
  */
 const ENVIRONMENTS = {
   dev: {
@@ -42,7 +45,30 @@ type Mode = keyof typeof ENVIRONMENTS;
 const isMode = (mode: string | undefined): mode is Mode =>
   mode !== undefined && Object.hasOwn(ENVIRONMENTS, mode);
 
-export function cloudflareConfig(mode: string | undefined): WorkerConfig {
+/**
+ * The environment variable in which the local suites name, comma separated,
+ * the settings only they give the Worker (`tests/functions/serve.mjs`): a
+ * throwaway pass key and the report limits' switch, say. The values stay in
+ * `.dev.vars`; only dev accepts them, and no deploy sets this.
+ */
+export const LOCAL_SETTINGS_ENV = 'LOCAL_WORKER_SETTINGS';
+
+/** The bindings of the settings a local suite names, refused outside dev. */
+function localSettings(mode: Mode, names: string) {
+  if (names === '') return {};
+  if (mode !== 'dev')
+    throw new Error(
+      `cloudflare.config: mode ${mode} takes no local settings, given ${names}`,
+    );
+  return Object.fromEntries(
+    names.split(',').map((name) => [name, bindings.secret()]),
+  );
+}
+
+export function cloudflareConfig(
+  mode: string | undefined,
+  localNames = '',
+): WorkerConfig {
   if (!isMode(mode)) {
     throw new Error(
       `cloudflare.config: unknown mode "${mode}"; expected one of ${Object.keys(ENVIRONMENTS).join(', ')}`,
@@ -66,8 +92,12 @@ export function cloudflareConfig(mode: string | undefined): WorkerConfig {
         name: environment.database,
         id: environment.databaseId,
       }),
+      REPORT_COUNTER_SECRET: bindings.secret(),
+      ...localSettings(mode, localNames),
     },
   };
 }
 
-export default defineConfig((ctx) => ({ worker: cloudflareConfig(ctx.mode) }));
+export default defineConfig((ctx) => ({
+  worker: cloudflareConfig(ctx.mode, process.env[LOCAL_SETTINGS_ENV]),
+}));

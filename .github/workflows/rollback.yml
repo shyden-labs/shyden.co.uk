@@ -109,7 +109,7 @@ jobs:
           # A version ID is a UUID. Anything else could change the API path
           # the token is sent to, or add a line to this step's outputs, so it
           # is refused without being echoed.
-          is_version() { [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; }
+          is_version() { local id="$1"; [[ "${id}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; }
           if [ -n "${TARGET_ID}" ] && ! is_version "${TARGET_ID}"; then
             echo "::error::version_id is not a Workers version ID."
             exit 1

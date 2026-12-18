@@ -127,11 +127,10 @@ const USAGE =
  * @param {string[]} args
  */
 const parse = (args) => {
-  const [command, worker, version, ...extra] = args;
-  if (extra.length > 0 || worker === undefined) return undefined;
-  if ((command === 'live' || command === 'previous') && version === undefined)
+  const [command, worker, version] = args;
+  if ((command === 'live' || command === 'previous') && args.length === 2)
     return { command, worker };
-  if (command === 'restore' && version !== undefined)
+  if (command === 'restore' && args.length === 3)
     return { command, worker, version };
   return undefined;
 };
