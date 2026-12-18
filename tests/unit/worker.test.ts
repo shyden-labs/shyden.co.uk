@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The site's Worker (`src/worker.ts`, #1419 Phase 4; Shyden's ruling of
- * 2026-12-18: a plain Worker, no adapter). It runs the gate on every request
- * and, behind it, sends the report endpoints and the dev passes to their
- * handlers and everything else to the built files through `ASSETS`. The
+ * 2026-12-18: `@astrojs/cloudflare` with our own entry). It runs the gate on
+ * every request and, behind it, sends the report endpoints and the dev passes
+ * to their handlers and everything else to Astro's `handle()`, which serves
+ * the prerendered pages. The
  * handlers are mocks here, so each call proves where a request went; what
  * each handler answers is its own unit's test.
  */
@@ -14,11 +15,12 @@ const reportHealth = vi.fn(async () => new Response('health'));
 const onGoRequest = vi.fn(async () => new Response('go'));
 vi.mock('../../src/lib/report', () => ({ handleReport, reportHealth }));
 vi.mock('../../src/lib/edge/dev-pass.js', () => ({ onGoRequest }));
+const handle = vi.fn(async () => new Response('astro'));
+vi.mock('@astrojs/cloudflare/handler', () => ({ handle }));
 
 const { default: worker } = await import('../../src/worker.ts');
 
-const assets = { fetch: vi.fn(async () => new Response('asset')) };
-const env = () => ({ ASSETS: assets, REPORTS: {} });
+const env = () => ({ REPORTS: {} });
 const ctx = {} as ExecutionContext;
 
 beforeEach(() => {
@@ -43,7 +45,7 @@ describe('the Worker routes a request past the gate', () => {
     ];
     expect(request.method).toBe('POST');
     expect(bindings.REPORTS).toBeDefined();
-    expect(assets.fetch).not.toHaveBeenCalled();
+    expect(handle).not.toHaveBeenCalled();
   });
 
   it('the health check is handed to reportHealth', async () => {
@@ -61,10 +63,10 @@ describe('the Worker routes a request past the gate', () => {
   );
 
   it.each(['/', '/yeetalk-calculators/', '/_astro/app.css', '/go/other'])(
-    '%s is served from the built files',
+    '%s is handed to Astro, which serves the built pages',
     async (path) => {
-      expect(await (await get(path)).text()).toBe('asset');
-      expect(assets.fetch).toHaveBeenCalledTimes(1);
+      expect(await (await get(path)).text()).toBe('astro');
+      expect(handle).toHaveBeenCalledTimes(1);
       expect(handleReport).not.toHaveBeenCalled();
       expect(onGoRequest).not.toHaveBeenCalled();
     },
@@ -81,7 +83,7 @@ describe('the Worker routes a request past the gate', () => {
       'https://shyden.co.uk/api/report',
     );
     expect(handleReport).not.toHaveBeenCalled();
-    expect(assets.fetch).not.toHaveBeenCalled();
+    expect(handle).not.toHaveBeenCalled();
   });
 
   it('a dev request without a pass reaches nothing', async () => {
@@ -92,6 +94,6 @@ describe('the Worker routes a request past the gate', () => {
     );
     expect(response.status).toBeGreaterThanOrEqual(300);
     expect(reportHealth).not.toHaveBeenCalled();
-    expect(assets.fetch).not.toHaveBeenCalled();
+    expect(handle).not.toHaveBeenCalled();
   });
 });

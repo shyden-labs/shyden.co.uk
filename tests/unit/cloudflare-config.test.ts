@@ -57,8 +57,22 @@ describe('the Worker config of each environment', () => {
     expect(cloudflareConfig('production').previewUrls).toBe(false);
   });
 
-  // A plain Worker in front of the static build (Shyden, 2026-12-18): cf
-  // runs `src/worker.ts`, which hands what it does not answer to ASSETS.
+  // Config lives in the environment (Twelve-Factor App, III. Config): each
+  // mode tells its Worker which environment it is, so the gate never guesses
+  // from a hostname. A hostname rule gated test.shyden.co.uk, which is public
+  // by rule, and cannot tell a local production build from dev (#1419).
+  it.each(Object.keys(EXPECTED))(
+    'tells its Worker it is the %s environment',
+    (mode) => {
+      expect(cloudflareConfig(mode).env?.ENVIRONMENT).toEqual({
+        type: 'text',
+        value: mode,
+      });
+    },
+  );
+
+  // Our own entry in front of Astro's handler (Shyden, 2026-12-18): the
+  // adapter keeps an `entrypoint` set here (its cloudflare-config.js:86).
   it.each(Object.keys(EXPECTED))(
     'runs src/worker.ts as its entry (%s)',
     (mode) => {
