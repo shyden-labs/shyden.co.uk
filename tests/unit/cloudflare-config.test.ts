@@ -57,6 +57,15 @@ describe('the Worker config of each environment', () => {
     expect(cloudflareConfig('production').previewUrls).toBe(false);
   });
 
+  // A plain Worker in front of the static build (Shyden, 2026-12-18): cf
+  // runs `src/worker.ts`, which hands what it does not answer to ASSETS.
+  it.each(Object.keys(EXPECTED))(
+    'runs src/worker.ts as its entry (%s)',
+    (mode) => {
+      expect(cloudflareConfig(mode).entrypoint).toBe('./src/worker.ts');
+    },
+  );
+
   // Pages ran `_middleware.js` on every request, assets included, and that
   // is what kept the www redirect and production's private API docs check
   // (`/api/docs/private`, a static page) in front of the files. Workers

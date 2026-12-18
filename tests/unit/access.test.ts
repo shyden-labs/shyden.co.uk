@@ -5,8 +5,8 @@ import {
   forgetAccessKeys,
   privatePath,
   verifyAccessJwt,
-} from '../../functions/_lib/access.js';
-import { onRequest } from '../../functions/_middleware.js';
+} from '../../src/lib/edge/access.js';
+import { runGate } from '../../src/lib/edge/gate.ts';
 
 /**
  * #781. Production's private paths need a Cloudflare Access sign-in, and the
@@ -244,7 +244,7 @@ describe('the middleware on production', () => {
     headers: Record<string, string> = {},
     env: Record<string, string> = ENV,
   ) =>
-    onRequest({
+    runGate({
       request: new Request(`https://shyden.co.uk${path}`, { headers }),
       env,
       next,

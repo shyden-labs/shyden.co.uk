@@ -6,7 +6,7 @@ import {
   goResponse,
   mintDevPass,
   onGoRequest,
-} from '../../functions/_lib/dev-pass.js';
+} from '../../src/lib/edge/dev-pass.js';
 
 /**
  * The one-use dev pass (#1192): dev.shyden.co.uk/go/<project> mints a 60 s
