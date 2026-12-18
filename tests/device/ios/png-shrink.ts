@@ -1,3 +1,4 @@
+import { itemAt } from '../../../src/lib/item-at.ts';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 /**
@@ -72,7 +73,7 @@ export function decodePng(png: Buffer): Image {
   // ran a unit test past 1 s on CI (#1245).
   const zeros = Buffer.alloc(stride);
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
+    const filter = itemAt(raw, y * (stride + 1));
     const line = y * (stride + 1) + 1;
     const row = y * stride;
     const up = y > 0 ? pixels.subarray(row - stride, row) : zeros;
@@ -97,20 +98,31 @@ function unfilterRow(
   if (filter === 0) {
     into.copy(out);
   } else if (filter === 1) {
-    for (let i = 0; i < first; i++) out[i] = into[i];
+    for (let i = 0; i < first; i++) out[i] = itemAt(into, i);
     for (let i = channels; i < n; i++)
-      out[i] = (into[i] + out[i - channels]) & 0xff;
+      out[i] = (itemAt(into, i) + itemAt(out, i - channels)) & 0xff;
   } else if (filter === 2) {
-    for (let i = 0; i < n; i++) out[i] = (into[i] + up[i]) & 0xff;
+    for (let i = 0; i < n; i++)
+      out[i] = (itemAt(into, i) + itemAt(up, i)) & 0xff;
   } else if (filter === 3) {
-    for (let i = 0; i < first; i++) out[i] = (into[i] + (up[i] >> 1)) & 0xff;
-    for (let i = channels; i < n; i++)
-      out[i] = (into[i] + ((out[i - channels] + up[i]) >> 1)) & 0xff;
-  } else if (filter === 4) {
-    for (let i = 0; i < first; i++) out[i] = (into[i] + up[i]) & 0xff;
+    for (let i = 0; i < first; i++)
+      out[i] = (itemAt(into, i) + (itemAt(up, i) >> 1)) & 0xff;
     for (let i = channels; i < n; i++)
       out[i] =
-        (into[i] + paeth(out[i - channels], up[i], up[i - channels])) & 0xff;
+        (itemAt(into, i) + ((itemAt(out, i - channels) + itemAt(up, i)) >> 1)) &
+        0xff;
+  } else if (filter === 4) {
+    for (let i = 0; i < first; i++)
+      out[i] = (itemAt(into, i) + itemAt(up, i)) & 0xff;
+    for (let i = channels; i < n; i++)
+      out[i] =
+        (itemAt(into, i) +
+          paeth(
+            itemAt(out, i - channels),
+            itemAt(up, i),
+            itemAt(up, i - channels),
+          )) &
+        0xff;
   } else {
     throw new Error(`corrupt PNG: row ${y} has filter ${filter}`);
   }
@@ -158,7 +170,7 @@ function boxShrink(image: Image, width: number, height: number): Image {
         let sum = 0;
         for (let sy = top; sy < bottom; sy++)
           for (let sx = left; sx < right; sx++)
-            sum += pixels[(sy * image.width + sx) * channels + k];
+            sum += itemAt(pixels, (sy * image.width + sx) * channels + k);
         out[(y * width + x) * channels + k] = Math.round(sum / count);
       }
     }

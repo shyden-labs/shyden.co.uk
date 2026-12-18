@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import type { MvpLocale } from './metadata';
 // With their extensions: the DeepL scripts load this module under plain Node,
 // which resolves nothing without one.
@@ -401,9 +402,9 @@ export function assembleMessage(
       );
     return translation;
   });
-  if (!choice) return translated[0];
+  if (!choice) return itemAt(translated, 0);
   return `{${choice.name}, select, ${choice.keys
-    .map((key, index) => `${key} {${translated[index]}}`)
+    .map((key, index) => `${key} {${itemAt(translated, index)}}`)
     .join(' ')}}`;
 }
 
@@ -422,7 +423,7 @@ function draft(template: string): Draft {
     );
   const at = parts.findIndex((part) => part.kind === 'select');
   const choice = parts[at];
-  if (at === -1 || choice.kind !== 'select')
+  if (choice?.kind !== 'select')
     return { sentences: [sentenceOf(parts, template)] };
   const before = parts.slice(0, at);
   const after = parts.slice(at + 1);

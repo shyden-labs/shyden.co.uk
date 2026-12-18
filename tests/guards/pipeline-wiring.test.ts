@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -149,7 +150,7 @@ const jobBlockRunning = (yaml: string, needle: string): string => {
   expect(
     searched(owning, { of: blocks, what: 'job blocks in the workflow' }),
   ).toHaveLength(1);
-  return owning[0];
+  return itemAt(owning, 0);
 };
 
 describe('the deploy pipeline runs what it claims to', () => {
@@ -282,7 +283,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(script, `${RELEASE_REF_JOB} fails without naming the ref`).toMatch(
       /::error::[^\n]*\$GITHUB_REF[\s\S]*exit 1/,
     );
-    return new RegExp(found![1]);
+    return new RegExp(itemAt(found!, 1));
   };
 
   it.each(['refs/tags/v0.1.0', 'refs/tags/v1.20.300'])(
@@ -532,7 +533,7 @@ describe('the deploy pipeline runs what it claims to', () => {
               ? 'does nothing a Cloudflare environment is for'
               : acts.map(({ does }) => does).join(' and ')),
         ];
-      const [{ does, environment }] = acts;
+      const { does, environment } = itemAt(acts, 0);
       return job.environment === environment
         ? []
         : [
@@ -1100,7 +1101,8 @@ describe.each(DAILY_WORKFLOWS)('$name', (daily) => {
   const steps = () => parsed().jobs?.[job]?.steps ?? [];
 
   it(`gives the Cloudflare secrets to the ${job} step alone`, () => {
-    const [, , working, reporting] = steps();
+    const working = itemAt(steps(), 2);
+    const reporting = itemAt(steps(), 3);
     expect(Object.keys(working.env ?? {}).sort()).toEqual(secrets);
     expect(reporting.env).toBeUndefined();
     expect(parsed().jobs?.[job]?.env).toEqual(jobEnv);
@@ -1276,7 +1278,7 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
   };
 
   it('the coverage job holds no secret, and hands over the lcov file alone', () => {
-    const coverage = jobs()['coverage'];
+    const coverage = itemAt(jobs(), 'coverage');
     expect(
       JSON.stringify(coverage),
       'a secret in the coverage job',
@@ -1299,10 +1301,10 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
 
   it('the sonarcloud job runs none of the branch’s code, then scans this project and reads THAT scan’s gate, with nothing able to skip or swallow a step', () => {
     const all = jobs();
-    const job = all['sonarcloud'];
+    const job = itemAt(all, 'sonarcloud');
     expect(job, 'a sonarcloud job in ci.yml').toBeDefined();
     expect(needsOf(job)).toContain('coverage');
-    expect(job.if).toBe(all['coverage'].if);
+    expect(job.if).toBe(itemAt(all, 'coverage').if);
     const steps = job.steps;
     expect(
       steps.filter((s) => /\bnpm\b|\bnpx\b/.test(s.run ?? '')),
@@ -1340,13 +1342,15 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
     ]);
     // The settings live once, in sonar-project.properties, which the scan
     // action reads, so the branch scan (#1281) cannot drift from this one.
-    expect(steps[scan].with?.args, 'scanner settings passed as args').toBe(
-      undefined,
-    );
+    expect(
+      itemAt(steps, scan).with?.args,
+      'scanner settings passed as args',
+    ).toBe(undefined);
     for (const i of [token, scan, read]) {
-      expect(steps[i].env?.SONAR_TOKEN, `step ${i} reads the token`).toBe(
-        '${{ secrets.SONAR_TOKEN }}',
-      );
+      expect(
+        itemAt(steps, i).env?.SONAR_TOKEN,
+        `step ${i} reads the token`,
+      ).toBe('${{ secrets.SONAR_TOKEN }}');
     }
     expect(
       steps.filter(
@@ -1423,7 +1427,7 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
   });
 
   it('build-and-test needs the sonarcloud job, and a docs-only pull request skips it with the coverage it reads', async () => {
-    expect(needsOf(jobs()['build-and-test'])).toContain('sonarcloud');
+    expect(needsOf(itemAt(jobs(), 'build-and-test'))).toContain('sonarcloud');
     const { SKIPPED_WHEN_DOCS_ONLY } =
       await import('../../scripts/docs-only.mjs');
     expect(SKIPPED_WHEN_DOCS_ONLY).toContain('sonarcloud');
@@ -1498,14 +1502,14 @@ describe('every push to develop leaves a SonarCloud analysis of that commit (#12
     // with one counts as cancelled, so `!cancelled()` and a `failure`-only
     // test both skipped the fall-back on run 46052758644 and left dev
     // serving a change nothing verified.
-    expect(jobs()['fall-back'].if).toBe(
+    expect(itemAt(jobs(), 'fall-back').if).toBe(
       "always() && needs.deploy-dev.result == 'success' && " +
         "(needs.verify-dev.result == 'failure' || needs.verify-dev.result == 'cancelled')",
     );
   });
 
   it('a push-only coverage job holds no secret and hands over the lcov file alone', () => {
-    const job = jobs()['sonar-coverage'];
+    const job = itemAt(jobs(), 'sonar-coverage');
     expect(job, 'a sonar-coverage job in deploy-dev.yml').toBeDefined();
     expect(job.if).toBe(PUSH);
     expect(JSON.stringify(job), 'a secret in the coverage job').not.toMatch(
@@ -1532,7 +1536,7 @@ describe('every push to develop leaves a SonarCloud analysis of that commit (#12
   });
 
   it('a push-only scan job runs no npm, scans with the token, and proves the analysis is of develop', () => {
-    const job = jobs()['sonar-branch'];
+    const job = itemAt(jobs(), 'sonar-branch');
     expect(job, 'a sonar-branch job in deploy-dev.yml').toBeDefined();
     expect(job.if).toBe(PUSH);
     expect([job.needs ?? []].flat()).toEqual(['sonar-coverage']);
@@ -1555,9 +1559,11 @@ describe('every push to develop leaves a SonarCloud analysis of that commit (#12
     );
     expect([download, scan, read].every((i) => i >= 0)).toBe(true);
     expect([download < scan, scan < read]).toEqual([true, true]);
-    expect(steps[scan].with?.args).toBe(undefined);
-    expect(steps[scan].env?.SONAR_TOKEN).toBe('${{ secrets.SONAR_TOKEN }}');
-    expect(steps[read].env).toMatchObject({
+    expect(itemAt(steps, scan).with?.args).toBe(undefined);
+    expect(itemAt(steps, scan).env?.SONAR_TOKEN).toBe(
+      '${{ secrets.SONAR_TOKEN }}',
+    );
+    expect(itemAt(steps, read).env).toMatchObject({
       SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}',
       SONAR_BRANCH: 'develop',
     });
@@ -1570,7 +1576,7 @@ describe('every push to develop leaves a SonarCloud analysis of that commit (#12
   });
 
   it('report-failure needs both, so a failed branch scan opens the deploy failure issue', () => {
-    const needs = [jobs()['report-failure'].needs ?? []].flat();
+    const needs = [itemAt(jobs(), 'report-failure').needs ?? []].flat();
     expect(needs).toEqual(
       expect.arrayContaining(['sonar-coverage', 'sonar-branch']),
     );
@@ -1603,7 +1609,7 @@ describe('a failed check against a deployed site uploads what it kept (#1233)', 
         ),
       );
       expect(holders, `one job of ${file} runs ${config}`).toHaveLength(1);
-      const steps = holders[0].steps ?? [];
+      const steps = itemAt(holders, 0).steps ?? [];
       const run = steps.findIndex((s) =>
         (s.run ?? '').includes(`--config=${config}`),
       );
@@ -1613,8 +1619,8 @@ describe('a failed check against a deployed site uploads what it kept (#1233)', 
           s.with?.path === 'test-results/**/*.png',
       );
       expect(keep, 'an upload of the screenshots alone').toBeGreaterThan(run);
-      expect(steps[keep].if).toBe('failure()');
-      expect(steps[keep].with?.['if-no-files-found']).toBe('warn');
+      expect(itemAt(steps, keep).if).toBe('failure()');
+      expect(itemAt(steps, keep).with?.['if-no-files-found']).toBe('warn');
     },
   );
 });
@@ -1650,9 +1656,9 @@ describe('a failing Playwright shard keeps its traces', () => {
           s.with?.path === path,
       );
       expect(keep, `an upload of ${path} after the run`).toBeGreaterThan(run);
-      expect(steps[keep].if).toBe('failure()');
-      expect(steps[keep].with?.['if-no-files-found']).toBe('warn');
-      expect(String(steps[keep].with?.name)).toMatch(
+      expect(itemAt(steps, keep).if).toBe('failure()');
+      expect(itemAt(steps, keep).with?.['if-no-files-found']).toBe('warn');
+      expect(String(itemAt(steps, keep).with?.name)).toMatch(
         /\$\{\{ matrix\.shard \}\}$/,
       );
     },

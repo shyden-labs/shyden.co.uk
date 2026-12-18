@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CANARY_INSTALL_SCRIPT,
@@ -287,7 +288,7 @@ describe('RealTapInteraction.click: real scrolling', () => {
     const f = fakes({ prepare: inTurn(below, prepared()) });
     await interaction(f).click(element());
     expect(f.log).toEqual(['prepare', 'swipe', 'prepare', 'tap', 'landing']);
-    const [[from, to]] = f.swipes;
+    const [from, to] = itemAt(f.swipes, 0);
     expect(
       [from.x, to.x],
       "in the page's right-hand margin, clear of every control",
@@ -309,7 +310,7 @@ describe('RealTapInteraction.click: real scrolling', () => {
       ),
     });
     await interaction(f).click(element());
-    const [[from, to]] = f.swipes;
+    const [from, to] = itemAt(f.swipes, 0);
     expect(to.y).toBeGreaterThan(from.y);
   });
 

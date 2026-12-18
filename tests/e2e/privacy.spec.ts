@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { itemAt } from '../../src/lib/item-at.ts';
 import type { Page } from '@playwright/test';
 import { getSiteStrings, localisePath } from '../../src/lib/i18n/index';
 import {
@@ -92,14 +93,14 @@ test('the sitemap lists the two privacy pages as each other’s alternates, and 
   page,
 }) => {
   const sitemap = await (await page.request.get('/sitemap-0.xml')).text();
-  const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(
-    ([, body]) => body,
+  const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((entry) =>
+    itemAt(entry, 1),
   );
   expect(urls.length).toBeGreaterThan(0);
   const privacy = urls
     .filter((body) => body.includes('privacy'))
     .map((body) => ({
-      loc: /<loc>([^<]*)<\/loc>/.exec(body)?.[1],
+      loc: itemAt(/<loc>([^<]*)<\/loc>/.exec(body) ?? [], 1),
       alternates: [...body.matchAll(/hreflang="([^"]+)"\s+href="([^"]+)"/g)]
         .map(([, lang, href]) => `${lang} ${href}`)
         // The integration writes them in no meaningful order.

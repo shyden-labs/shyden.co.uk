@@ -1,5 +1,9 @@
 {
-  "extends": "astro/tsconfigs/strict",
+  // repo-template's strictness (#1460): strictest sets every flag its
+  // tsconfig.json does. `skipLibCheck` stays on, as Astro's base has it: off,
+  // the declarations shipped in astro and unstorage themselves fail (66
+  // errors on 2026-12-19, none in this repository's files).
+  "extends": "astro/tsconfigs/strictest",
   "compilerOptions": {
     // `astro/tsconfigs/base` sets `allowJs` but NOT `checkJs`, so every file
     // under `scripts/` was ADMITTED to the program and never had its body

@@ -32,6 +32,7 @@
  * a teacher typed as `D'Arcy {n} #` renders as exactly that.
  */
 
+import { itemAt } from '../item-at.ts';
 export type MessageValue =
   string | number | readonly string[] | readonly number[];
 
@@ -267,7 +268,7 @@ const LIST_JOINS: Readonly<
 };
 
 function joinList(items: readonly string[], locale: string): string {
-  const join = LIST_JOINS[locale.split('-')[0].toLowerCase()];
+  const join = LIST_JOINS[itemAt(locale.split('-'), 0).toLowerCase()];
   if (join === undefined) throw new Error(`no list join for ${locale}`);
   if (items.length <= 1) return items.join('');
   if (items.length === 2) return items.join(join.two);
@@ -281,7 +282,7 @@ const isList = (
 function valueOf(params: MessageParams, name: string): MessageValue {
   if (!Object.hasOwn(params, name))
     throw new Error(`no value was given for {${name}}`);
-  return params[name];
+  return itemAt(params, name);
 }
 
 function countOf(value: MessageValue, name: string): number {

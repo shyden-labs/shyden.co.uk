@@ -148,7 +148,7 @@ const USAGE =
   'usage: build-release-content.mjs --release <file.json> --head <sha> (--evidence <dir> --out <content.json> | --check --manifest <dir>/manifest.jsonl | --check --listing <listing.json> --listing-only)';
 
 /**
- * @typedef {{ release?: string, head?: string, evidence?: string, out?: string, check?: boolean, listing?: string, listingOnly?: boolean, manifest?: string }} Options
+ * @typedef {{ release?: string, head?: string, evidence?: string, out?: string, check?: boolean, listing?: string, listingOnly?: boolean | undefined, manifest?: string }} Options
  */
 
 /**

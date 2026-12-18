@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import type { PlistDictionary } from '../device/ios/inspector/bplist';
 import {
   LockdownError,
@@ -17,10 +18,10 @@ import {
 } from './ios-inspector-transport';
 
 /** Lockdown, the phone's service broker on port 62078 (#811 Task 7). */
-const [QUERY_ANSWER, SESSION_ANSWER, SERVICE_ANSWER] = recordedFrames(
-  'lockdown',
-  'in',
-);
+const ANSWERS = recordedFrames('lockdown', 'in');
+const QUERY_ANSWER = itemAt(ANSWERS, 0);
+const SESSION_ANSWER = itemAt(ANSWERS, 1);
+const SERVICE_ANSWER = itemAt(ANSWERS, 2);
 const setUp = (): ReturnType<typeof linkOver> => linkOver('length');
 const lastRequest = (transport: FakeTransport): PlistDictionary | undefined =>
   writtenPlists(transport, 'length').at(-1);

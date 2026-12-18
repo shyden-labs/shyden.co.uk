@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { itemAt } from '../../../src/lib/item-at.ts';
 import { expect } from '../fixtures';
 import { searched } from '../../source-files';
 import {
@@ -35,7 +36,7 @@ export const LOCALE_PAGES = LOCALES.flatMap((locale) =>
   sitePaths().map((path) => ({
     url: urlFor(path, locale),
     locale,
-    title: TITLE_FOR[path],
+    title: itemAt(TITLE_FOR, path),
   })),
 );
 

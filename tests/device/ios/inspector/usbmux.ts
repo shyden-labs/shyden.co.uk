@@ -8,6 +8,7 @@
  * Connect turns the socket into a tunnel to one of the phone's ports, which
  * usbmuxd reads byte-swapped (62078 is sent as 32498).
  */
+import { itemAt } from '../../../../src/lib/item-at.ts';
 import type { PlistDictionary } from './bplist';
 import {
   arrayField,
@@ -108,7 +109,7 @@ export function onlyIphone(
     );
   if (usb.length > 1)
     throw new UsbmuxError(`two devices on USB (${udids}): name the one to use`);
-  return usb[0];
+  return itemAt(usb, 0);
 }
 
 export async function readPairRecord(

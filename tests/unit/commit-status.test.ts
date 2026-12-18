@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { postStatus } from '../../scripts/commit-status.mjs';
 
@@ -51,14 +52,14 @@ describe('postStatus', () => {
     stub();
     await post();
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    expect(itemAt(calls, 0).url).toBe(
       `https://api.github.test/repos/shyden-labs/shyden.co.uk/statuses/${SHA}`,
     );
-    expect(calls[0].init.method).toBe('POST');
-    expect(new Headers(calls[0].init.headers).get('authorization')).toBe(
-      'Bearer gh-token',
-    );
-    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+    expect(itemAt(calls, 0).init.method).toBe('POST');
+    expect(
+      new Headers(itemAt(calls, 0).init.headers).get('authorization'),
+    ).toBe('Bearer gh-token');
+    expect(JSON.parse(String(itemAt(calls, 0).init.body))).toEqual({
       state: 'success',
       context: 'dev-verified',
       description: 'Dev deployed + verified (run 42)',

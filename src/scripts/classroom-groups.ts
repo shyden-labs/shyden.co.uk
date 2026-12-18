@@ -9,6 +9,7 @@
  * exactly the same result — the animation is a presentation of the answer, never
  * the means of producing it.
  */
+import { itemAt } from '../lib/item-at.ts';
 import {
   anonymousStudent,
   buildGroups,
@@ -1274,18 +1275,18 @@ if (form) {
       rosterProblemEl.textContent = '';
     } else {
       rosterProblemEl.hidden = false;
-      const message = problems[0].message;
+      const message = itemAt(problems, 0).message;
       if (rosterProblemEl.textContent !== message) {
         rosterProblemEl.textContent = message;
       }
     }
 
-    if (warnings.length === 0) {
+    const [message] = warnings;
+    if (message === undefined) {
       rosterWarningEl.hidden = true;
       rosterWarningEl.textContent = '';
     } else {
       rosterWarningEl.hidden = false;
-      const message = warnings[0];
       if (rosterWarningEl.textContent !== message) {
         rosterWarningEl.textContent = message;
       }
@@ -1914,7 +1915,7 @@ if (form) {
       // Asked to finish: land the rest in one frame, then fall out of the
       // loop to the same completion path a full deal takes.
       if (dealSkip) break;
-      cards[i].classList.add('dealt');
+      itemAt(cards, i).classList.add('dealt');
       sfx.land(i, cards.length);
       await new Promise((r) => setTimeout(r, step));
     }

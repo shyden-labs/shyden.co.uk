@@ -27,6 +27,7 @@
  * fewer, is reflected without touching this code.
  */
 
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, join } from 'node:path';
@@ -134,7 +135,7 @@ const blockKey = (/** @type {{ file: string, block: string }} */ s) =>
  * policy is derived from the report (a block records when any of its own
  * results carries a video, #292), never stated a second time.
  *
- * @param {{ title: string, project: string, file?: string, block: string, video?: string }[]} specs
+ * @param {{ title: string, project: string, file?: string, block: string, video?: string | undefined }[]} specs
  * @param {string} title
  * @param {string} engine
  * @returns {string}
@@ -478,7 +479,7 @@ export const assetSrcs = ({ uploaded, candidates, what }) => {
           `${BLOB_PREFIX} path. An asset is served at ${BLOB_PREFIX}<id> in ` +
           'every view; anything else is a link off the artifact.',
       );
-  return new Map(candidates.map(({ key }) => [key, uploaded[key]]));
+  return new Map(candidates.map(({ key }) => [key, itemAt(uploaded, key)]));
 };
 
 /**
@@ -611,7 +612,7 @@ export const assertPublishLimits = ({ files, sizeOf }) => {
   let bytes = 0;
   let removals = 0;
   for (const path of entries) {
-    const source = files[path];
+    const source = itemAt(files, path);
     if (source === null) removals += 1;
     else bytes += sizeOf(source);
   }
@@ -1477,11 +1478,11 @@ export const imageSize = (bytes) => {
   let at = 2;
   while (at + 1 < bytes.length) {
     if (bytes[at] !== 0xff) return null; // out of step with the segment stream
-    let marker = bytes[at + 1];
+    let marker = itemAt(bytes, at + 1);
     // 0xFF is legal padding before a marker, so skip a run of it.
     while (marker === 0xff && at + 2 < bytes.length) {
       at += 1;
-      marker = bytes[at + 1];
+      marker = itemAt(bytes, at + 1);
     }
     if (marker === 0xd8 || STANDALONE.has(marker)) {
       at += 2;

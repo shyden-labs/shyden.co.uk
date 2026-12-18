@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -129,7 +130,9 @@ const majorOf = (version: string): number => {
 
 /** Negative, zero or positive as version `a` is below, at or above `b`. */
 const compareVersions = (a: readonly number[], b: readonly number[]): number =>
-  a.map((part, i) => part - b[i]).find((difference) => difference !== 0) ?? 0;
+  a
+    .map((part, i) => part - itemAt(b, i))
+    .find((difference) => difference !== 0) ?? 0;
 
 /** `.npmrc` parsed as key=value, comments and blank lines discarded. */
 const npmrc = (): Map<string, string> => {
@@ -140,7 +143,7 @@ const npmrc = (): Map<string, string> => {
   )) {
     const stripped = line.trim();
     if (!stripped.includes('=')) continue;
-    const [key, ...rest] = stripped.split('=');
+    const [key = '', ...rest] = stripped.split('=');
     entries.set(key.trim(), rest.join('=').trim());
   }
   return entries;

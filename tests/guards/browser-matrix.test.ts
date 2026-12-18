@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import type { PlaywrightTestConfig } from '@playwright/test';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -325,7 +326,7 @@ describe('the real-device config (#194)', () => {
   const phone = (): ResolvedProject => {
     const found = projects.filter((p) => p.name === 'android-chrome');
     expect(found.map((p) => p.name)).toEqual(['android-chrome']);
-    return found[0];
+    return itemAt(found, 0);
   };
 
   it('lets no device project claim the visual suite', () => {
@@ -366,7 +367,7 @@ describe('the real-device config (#194)', () => {
   const byName = (name: string): ResolvedProject => {
     const found = projects.filter((p) => p.name === name);
     expect(found.map((p) => p.name)).toEqual([name]);
-    return found[0];
+    return itemAt(found, 0);
   };
 
   it('runs the clock project before android-chrome, the order the real-device clock pair reads (#854)', () => {

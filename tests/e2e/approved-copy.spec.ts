@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
 import type { BrowserContext, Page } from '@playwright/test';
@@ -94,7 +95,7 @@ test.describe('the copy the operator approved on #161', () => {
       await expect.soft(howTo).toHaveAttribute('aria-expanded', 'false');
       await tapOn(howTo);
       const step = tool.locator('#cg-howto-body ol li').nth(2);
-      await softVisibleText(step, t.howToSteps[2]);
+      await softVisibleText(step, itemAt(t.howToSteps, 2));
       await shoot(
         tool,
         `${locale}: the third step reads “${t.howToSteps[2]}”`,

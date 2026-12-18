@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import {
   DEAL_INSTRUMENTS,
@@ -88,7 +89,7 @@ describe('every note of a class of 100 plays from a real recording', () => {
 
 describe('nearestNote', () => {
   it('plays a shipped note from its own recording, unnudged', () => {
-    const shipped = SHIPPED_NOTES.harp[0];
+    const shipped = itemAt(SHIPPED_NOTES.harp, 0);
     expect(nearestNote('harp', shipped)).toEqual({
       sample: shipped,
       semitones: 0,
@@ -96,7 +97,7 @@ describe('nearestNote', () => {
   });
 
   it('says how far, and which way, the recording is nudged', () => {
-    const shipped = SHIPPED_NOTES.harp[0];
+    const shipped = itemAt(SHIPPED_NOTES.harp, 0);
     expect(nearestNote('harp', shipped + 1)).toEqual({
       sample: shipped,
       semitones: 1,
@@ -104,7 +105,8 @@ describe('nearestNote', () => {
   });
 
   it('on a tie, nudges the higher recording down', () => {
-    const [low, high] = SHIPPED_NOTES.marimba;
+    const low = itemAt(SHIPPED_NOTES.marimba, 0);
+    const high = itemAt(SHIPPED_NOTES.marimba, 1);
     if ((high - low) % 2 !== 0) throw new Error('fixture needs an even gap');
     const middle = (low + high) / 2;
     expect(nearestNote('marimba', middle)).toEqual({
@@ -226,7 +228,7 @@ describe('the ending, timed from the last landing', () => {
 
   it('lets the confetti fade as it goes', () => {
     const byTime = [...ofKind('confettiNote')].sort((a, b) => a.at - b.at);
-    expect(byTime[0].gain).toBeGreaterThan(byTime.at(-1)?.gain ?? 1);
+    expect(itemAt(byTime, 0).gain).toBeGreaterThan(byTime.at(-1)?.gain ?? 1);
   });
 
   it('gives every event a positive length and a gain', () => {

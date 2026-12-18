@@ -9,12 +9,13 @@
  * `GH_TOKEN`. `fetch` is a parameter so a unit test can stand it in.
  */
 
+import { itemAt } from '../src/lib/item-at.ts';
 const API_VERSION = '2022-11-28';
 
 /**
  * @typedef {{
- *   env?: NodeJS.ProcessEnv,
- *   fetch?: typeof globalThis.fetch,
+ *   env?: NodeJS.ProcessEnv | undefined,
+ *   fetch?: typeof globalThis.fetch | undefined,
  * }} GitHubOptions
  */
 
@@ -27,7 +28,9 @@ const API_VERSION = '2022-11-28';
 const nextPage = (link) => {
   if (!link) return null;
   for (const part of link.split(',')) {
-    const [target, ...params] = part.split(';').map((piece) => piece.trim());
+    const [target = '', ...params] = part
+      .split(';')
+      .map((piece) => piece.trim());
     if (
       params.includes('rel="next"') &&
       target.startsWith('<') &&
@@ -97,5 +100,5 @@ export function repositoryOf(env, readOrigin) {
   const match = GITHUB_REMOTE.exec(url);
   if (!match)
     throw new Error(`the origin remote ${url} is not a GitHub repository`);
-  return match[1];
+  return itemAt(match, 1);
 }

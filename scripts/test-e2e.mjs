@@ -33,6 +33,7 @@
  * one. A deliberate subset is stated loudly instead; only an unqualified run is
  * held to the full total.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { messageOf } from './errors.mjs';
 import { NODE, PLAYWRIGHT_CLI } from './programs.mjs';
@@ -134,20 +135,21 @@ const SUITE_FLAGS = new Set(['--config', '-c']);
  *  @param {{ selection?: boolean }} [options]
  */
 export function enumerationArgs(argv = [], { selection = false } = {}) {
+  /** @type {string[]} */
   const forwarded = [];
 
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
+    const arg = itemAt(argv, i);
     if (!arg.startsWith('-')) {
       if (selection) forwarded.push(arg);
       continue;
     }
-    const name = arg.split('=')[0];
+    const name = itemAt(arg.split('='), 0);
 
     if (SUITE_FLAGS.has(name)) {
       forwarded.push(arg);
       if (!arg.includes('=')) {
-        forwarded.push(argv[i + 1]);
+        forwarded.push(itemAt(argv, i + 1));
         i += 1;
       }
       continue;
@@ -268,9 +270,9 @@ export function enumerationMode(argv, env) {
  */
 export function isFilteredRun(argv = []) {
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
+    const arg = itemAt(argv, i);
     if (!arg.startsWith('-')) return true; // a spec path
-    const name = arg.split('=')[0];
+    const name = itemAt(arg.split('='), 0);
     if (FILTER_FLAGS.has(name)) return true;
     if (!arg.includes('=') && VALUE_FLAGS.has(name)) i += 1; // skip its value
   }
@@ -302,8 +304,8 @@ const ONE_ATTEMPT = { '--retries': '0', '--repeat-each': '1' };
 export function oneAttemptEach(argv, env) {
   if (!env.EVIDENCE_DIR) return 'not an evidence run';
   for (let i = 0; i < argv.length; i += 1) {
-    const parts = argv[i].split('=');
-    const name = parts[0];
+    const parts = itemAt(argv, i).split('=');
+    const name = itemAt(parts, 0);
     if (!Object.hasOwn(ONE_ATTEMPT, name)) continue;
     const value = parts.at(1) ?? argv.at(i + 1);
     if (value === undefined) throw new Error(`${name} was given no value`);
@@ -342,7 +344,7 @@ export function mergeReporters(argv = []) {
   let chosen = 'list';
 
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
+    const arg = itemAt(argv, i);
     if (arg.startsWith('--reporter=')) {
       chosen = arg.slice('--reporter='.length);
     } else if (arg === '--reporter') {
@@ -515,8 +517,8 @@ export function reportLocation(
  *
  * @param {{
  *   argv?: string[],
- *   env?: NodeJS.ProcessEnv,
- *   spawn?: typeof spawnSync,
+ *   env?: NodeJS.ProcessEnv | undefined,
+ *   spawn?: typeof spawnSync | undefined,
  *   pid?: number,
  *   tmp?: string,
  * }} [inputs]

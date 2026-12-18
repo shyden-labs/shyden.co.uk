@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
+import { itemAt } from '../src/lib/item-at.ts';
 import { die, messageOf } from './errors.mjs';
 import { GIT } from './programs.mjs';
 
@@ -102,7 +103,7 @@ export const toPull = (pull) => ({
  * request into `base`, the branch it was pushed to, that landed it as its
  * merge commit (#892).
  *
- * @param {{ sha: string, parents: readonly string[], base?: string, pulls?: readonly Pull[] | string }} input
+ * @param {{ sha: string, parents: readonly string[], base?: string | undefined, pulls?: readonly Pull[] | string | undefined }} input
  * @returns {{ tested: string, as: string } | { refusal: string }}
  */
 export const testedHeadOf = ({ sha, parents, base, pulls }) => {
@@ -174,8 +175,8 @@ const finishedAt = (run) =>
  * @param {{
  *   sha: string,
  *   parents?: readonly string[],
- *   base?: string,
- *   pulls?: readonly Pull[] | string,
+ *   base?: string | undefined,
+ *   pulls?: readonly Pull[] | string | undefined,
  *   treeOf?: Record<string, string | undefined>,
  *   checks?: readonly CheckRun[],
  * }} input
@@ -226,7 +227,7 @@ export const decideDeploy = ({
     }
     const current = runs.reduce(
       (a, b) => (finishedAt(b) >= finishedAt(a) ? b : a),
-      runs[0],
+      itemAt(runs, 0),
     );
     if (current.conclusion !== 'success') {
       return {

@@ -13,6 +13,7 @@
  * empty result: nothing due sends nothing, so a misread list would silence
  * the warning with no one the wiser.
  */
+import { itemAt } from './item-at.ts';
 import { isRecord } from './is-record.ts';
 import { resultOf } from './cloudflare-envelope.ts';
 
@@ -95,9 +96,13 @@ export type WatchedToken = { name: string; expiresAt: Date };
 const instantOf = (raw: unknown): Date | undefined => {
   const parts = typeof raw === 'string' ? ISO_TIME.exec(raw) : null;
   if (parts === null) return undefined;
-  const [year, month, day, hour, minute, second] = parts
-    .slice(1, 7)
-    .map(Number);
+  const field = (group: number) => Number(itemAt(parts, group));
+  const year = field(1);
+  const month = field(2);
+  const day = field(3);
+  const hour = field(4);
+  const minute = field(5);
+  const second = field(6);
   const wall = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   const written =
     wall.getUTCFullYear() === year &&

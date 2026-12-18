@@ -94,7 +94,7 @@ test('a visitor with a DEV pass is let through, marked noindex', async ({
   expect.soft(pass.headers()['referrer-policy']).toBe('no-referrer');
   const location = new URL(pass.headers()['location'] ?? '');
   expect.soft(location.origin).toBe('https://dev.yaweloidle.com');
-  const [payload, signature] = (
+  const [payload = '', signature] = (
     location.searchParams.get('dev_pass') ?? ''
   ).split('.');
   expect

@@ -29,6 +29,7 @@
  * Node 24 strips TypeScript natively, so the catalogues import directly with
  * no build step and no new dependency — the zero-cost constraint.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { argv, env, exit } from 'node:process';
 import { die, messageOf } from './errors.mjs';
@@ -252,7 +253,7 @@ export async function main() {
   };
   await sending(() =>
     draftAll(pending, { tagSlots: false }, deepl, (batch, drafts) => {
-      batch.forEach((s, n) => (known[s] = drafts[n]));
+      batch.forEach((s, n) => (known[s] = itemAt(drafts, n)));
       writeCache(cache, target, known);
     }),
   );
@@ -264,19 +265,20 @@ export async function main() {
    * tagged, and the better of the two drafts kept (#136, measured in
    * translate.ts).
    */
-  const retry = pending.filter((s) => !slotsKept(s, known[s]));
+  const retry = pending.filter((s) => !slotsKept(s, itemAt(known, s)));
   if (retry.length > 0) {
     console.log(`retrying ${retry.length} with tagged slots`);
     await sending(() =>
       draftAll(retry, { tagSlots: true }, deepl, (batch, drafts) => {
         batch.forEach(
-          (s, n) => (known[s] = betterDraft(s, known[s], drafts[n])),
+          (s, n) =>
+            (known[s] = betterDraft(s, itemAt(known, s), itemAt(drafts, n))),
         );
         writeCache(cache, target, known);
       }),
     );
   }
-  const unresolved = retry.filter((s) => !slotsKept(s, known[s]));
+  const unresolved = retry.filter((s) => !slotsKept(s, itemAt(known, s)));
   for (const s of unresolved)
     console.log(
       `  both drafts changed a slot — needs a human: ${JSON.stringify(s)}`,

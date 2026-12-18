@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -551,7 +552,7 @@ const atLeast = (version: string, floor: string): boolean => {
   };
   const [have, need] = [parts(version), parts(floor)];
   const differs = have.findIndex((n, i) => n !== need[i]);
-  return differs === -1 || have[differs] > need[differs];
+  return differs === -1 || itemAt(have, differs) > itemAt(need, differs);
 };
 
 /**

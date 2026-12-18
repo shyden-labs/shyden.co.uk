@@ -12,6 +12,7 @@
  * synthetic", so no note is stretched further than that.
  */
 
+import { itemAt } from './item-at.ts';
 export const DEAL_INSTRUMENTS = ['marimba', 'harp', 'glock'] as const;
 export type DealInstrument = (typeof DEAL_INSTRUMENTS)[number];
 
@@ -32,7 +33,7 @@ const DEAL_STEPS = PENTATONIC.length * 2;
 export function dealStepMidi(base: number, i: number): number {
   const step = i % DEAL_STEPS;
   const octave = Math.floor(step / PENTATONIC.length);
-  return base + octave * 12 + PENTATONIC[step % PENTATONIC.length];
+  return base + octave * 12 + itemAt(PENTATONIC, step % PENTATONIC.length);
 }
 
 /** 0 for the first student, 1 for the last; a lone student plays at 1. */
@@ -67,7 +68,7 @@ export function nearestNote(
   instrument: DealInstrument,
   midi: number,
 ): { sample: number; semitones: number } {
-  let sample = SHIPPED_NOTES[instrument][0];
+  let sample = itemAt(SHIPPED_NOTES[instrument], 0);
   for (const candidate of SHIPPED_NOTES[instrument]) {
     if (Math.abs(midi - candidate) <= Math.abs(midi - sample)) {
       sample = candidate;
@@ -110,7 +111,9 @@ export const ROLL_S = 1.6;
 /** When the results are revealed and the Jackpot begins. */
 export const REVEAL_AT_S = 1.7;
 /** The three fanfare stages, after the reveal. */
-export const FANFARE_STAGES_S: readonly number[] = [0, 0.5, 1.0];
+export const FANFARE_STAGES_S: readonly [number, number, number] = [
+  0, 0.5, 1.0,
+];
 /** How long the ending rings out after the reveal ("6-8 seconds"). */
 export const RING_OUT_S = 7.5;
 
@@ -197,7 +200,10 @@ export function endingPlan(rng: () => number): EndingEvent[] {
   ];
   for (let i = 0; i < CONFETTI_COUNT; i++) {
     const after = CONFETTI_FROM_S + rng() * CONFETTI_SPREAD_S;
-    const midi = CONFETTI_MIDI[Math.floor(rng() * CONFETTI_MIDI.length)];
+    const midi = itemAt(
+      CONFETTI_MIDI,
+      Math.floor(rng() * CONFETTI_MIDI.length),
+    );
     events.push({
       at: round(r + after),
       kind: 'confettiNote',

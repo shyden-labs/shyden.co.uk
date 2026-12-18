@@ -27,6 +27,7 @@
  *   NEEDS_JSON='${{ toJSON(needs) }}' node scripts/e2e-shards.mjs \
  *     <e2e account files> --capture <capture account files>
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { messageOf } from './errors.mjs';
 import { isRecord } from '../src/lib/is-record.ts';
@@ -69,7 +70,7 @@ const findingLine = (finding) => `  - ${finding}`;
  */
 export function shardOf(argv = []) {
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
+    const arg = itemAt(argv, i);
     let value;
     if (arg.startsWith('--shard=')) {
       value = arg.slice('--shard='.length);
@@ -468,7 +469,7 @@ export function accountFindings(accounts) {
       `the shards disagree on how many shards there are: ${totals.join(', ')}`,
     );
   } else if (totals.length === 1) {
-    const [total] = totals;
+    const total = itemAt(totals, 0);
     for (let index = 1; index <= total; index += 1) {
       const reports = valid.filter(({ shard }) => shard.index === index).length;
       if (reports === 0)
@@ -563,7 +564,9 @@ function unitFindings(valid) {
   );
   if (listings.size > 1) return ['the shards listed different spec files'];
 
-  const listed = /** @type {Record<string, number>} */ (valid[0].listedUnits);
+  const listed = /** @type {Record<string, number>} */ (
+    itemAt(valid, 0).listedUnits
+  );
   /** @type {Map<string, number>} */
   const ran = new Map(Object.keys(listed).map((key) => [key, 0]));
   for (const { ranUnits } of valid)
@@ -761,8 +764,8 @@ function main() {
       /** @type {string[]} */ (captureFiles).map((file) => loadAccount(file))
     );
     console.log(
-      `${accounts.length} capture shards ran ${accounts[0].enumerated} of the ` +
-        `${accounts[0].enumerated} cases the release selection holds.`,
+      `${accounts.length} capture shards ran ${itemAt(accounts, 0).enumerated} of the ` +
+        `${itemAt(accounts, 0).enumerated} cases the release selection holds.`,
     );
   }
   if (docsOnly) {
@@ -773,7 +776,7 @@ function main() {
     return;
   }
   const accounts = present.map((file) => loadAccount(file));
-  const [{ enumerated }] = /** @type {ShardAccount[]} */ (accounts);
+  const { enumerated } = itemAt(/** @type {ShardAccount[]} */ (accounts), 0);
   console.log(
     `${accounts.length} shards ran ${enumerated} of the ${enumerated} tests the suite holds, ` +
       'and every job build-and-test stands for succeeded.',
