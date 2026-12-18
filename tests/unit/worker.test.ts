@@ -21,7 +21,7 @@ vi.mock('@astrojs/cloudflare/handler', () => ({ handle }));
 const { default: worker } = await import('../../src/worker.ts');
 
 const env = () => ({ REPORTS: {} });
-const ctx = {} as ExecutionContext;
+const ctx = {} as Parameters<typeof worker.fetch>[2];
 
 beforeEach(() => {
   vi.clearAllMocks();
