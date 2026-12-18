@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseTunnelAddress } from './devicectl.mjs';
 import { messageOf, nonEmpty } from './errors.mjs';
+import { GIT, PGREP, XCODEBUILD, XCRUN } from './programs.mjs';
 
 /** appium/WebDriverAgent v16.14.0 (BSD), tag dated 2026-10-04. */
 export const WDA_PIN = 'd17782422d55ff1e5e0ceb74eb1fd509cc0c35b6';
@@ -29,6 +30,14 @@ export const WDA_READY_CEILING_MS = 180_000;
 /** A build from nothing: measured ~2 min on 2026-10-18 and 2026-10-31. */
 export const WDA_BUILD_CEILING_MS = 900_000;
 export const WDA_STOP_CEILING_MS = 10_000;
+/** How long removing the runner app may take before the run names it (#1326). */
+export const WDA_UNINSTALL_CEILING_MS = 60_000;
+/**
+ * The runner app `xcodebuild test-without-building` installs on the iPhone:
+ * the build's `PRODUCT_BUNDLE_IDENTIFIER` and Xcode's `.xctrunner` suffix.
+ * `stop` removes it, so a run leaves nothing installed (#1326).
+ */
+export const WDA_RUNNER_BUNDLE = 'uk.co.shyden.wda.xctrunner';
 /** /status answered in 5-90 ms over the tunnel on 2026-11-02. */
 const WDA_ANSWER_CEILING_MS = 10_000;
 const DEVICECTL_CEILING_MS = 15_000;
@@ -85,7 +94,7 @@ function findXctestrun(productsDir) {
 function alive(udid) {
   return new Promise((resolve) => {
     execFile(
-      'pgrep',
+      PGREP,
       ['-f', `xcodebuild test-without-building.*${udid}`],
       { encoding: 'utf8' },
       // pgrep exits 1 when nothing matches: that is the answer, not a failure.
@@ -135,10 +144,10 @@ export async function startWda({
   const products = path.join(derivedData, 'Build', 'Products');
 
   if (!hasSource(srcDir)) {
-    await runCommand('git', ['clone', '--filter=blob:none', WDA_REPO, srcDir], {
+    await runCommand(GIT, ['clone', '--filter=blob:none', WDA_REPO, srcDir], {
       timeoutMs: WDA_BUILD_CEILING_MS,
     });
-    await runCommand('git', ['-C', srcDir, 'checkout', WDA_PIN], {
+    await runCommand(GIT, ['-C', srcDir, 'checkout', WDA_PIN], {
       timeoutMs: DEVICECTL_CEILING_MS,
     });
   }
@@ -146,7 +155,7 @@ export async function startWda({
   let xctestrun = find(products);
   if (xctestrun === null) {
     await runCommand(
-      'xcodebuild',
+      XCODEBUILD,
       [
         'build-for-testing',
         '-project',
@@ -174,7 +183,7 @@ export async function startWda({
   announce(
     'starting WebDriverAgent: if the iPhone asks for its passcode to allow UI automation, enter it now (iOS asks again once an earlier permission has lapsed, #1248)',
   );
-  const child = spawn('xcodebuild', [
+  const child = spawn(XCODEBUILD, [
     'test-without-building',
     '-xctestrun',
     xctestrun,
@@ -192,7 +201,29 @@ export async function startWda({
   });
   const lastLines = () => lines.slice(-5).join('\n');
 
-  await new Promise((resolve, reject) => {
+  /** Removes the runner app; answers why it could not, or `undefined`. */
+  const uninstallRunner = async () => {
+    try {
+      await runCommand(
+        XCRUN,
+        [
+          'devicectl',
+          'device',
+          'uninstall',
+          'app',
+          '--device',
+          udid,
+          WDA_RUNNER_BUNDLE,
+        ],
+        { timeoutMs: WDA_UNINSTALL_CEILING_MS },
+      );
+      return undefined;
+    } catch (error) {
+      return `could not remove ${WDA_RUNNER_BUNDLE} from the iPhone: ${messageOf(error)}`;
+    }
+  };
+
+  const ready = new Promise((resolve, reject) => {
     let settled = false;
     const finish = (/** @type {() => void} */ action) => {
       if (settled) return;
@@ -211,7 +242,7 @@ export async function startWda({
     };
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);
-    exitedPromise.then(({ code, signal }) =>
+    void exitedPromise.then(({ code, signal }) =>
       finish(() =>
         reject(
           new Error(
@@ -237,6 +268,14 @@ export async function startWda({
       ceilingMs,
     );
   });
+  try {
+    await ready;
+  } catch (error) {
+    // xcodebuild may have installed the runner before it stopped (#1326).
+    const removal = await uninstallRunner();
+    if (removal && error instanceof Error) error.message += `; also ${removal}`;
+    throw error;
+  }
 
   const handle = {
     url: '',
@@ -258,10 +297,15 @@ export async function startWda({
         }
       }
       const outlived = await isAlive(udid);
+      // The runner app goes whatever else happened, so a run leaves nothing
+      // installed on the iPhone (#1326); a failure to remove it is named.
+      const removal = await uninstallRunner();
       if (outlived !== null)
         throw new Error(
-          `a WebDriverAgent runner is still running for this iPhone after the run stopped it (pid ${outlived}); kill ${outlived}`,
+          `a WebDriverAgent runner is still running for this iPhone after the run stopped it (pid ${outlived}); kill ${outlived}` +
+            (removal ? `; also ${removal}` : ''),
         );
+      if (removal) throw new Error(removal);
     },
   };
 
@@ -272,7 +316,7 @@ export async function startWda({
   try {
     const tunnel = parseTunnelAddress(
       await runCommand(
-        'xcrun',
+        XCRUN,
         ['devicectl', 'device', 'info', 'details', '--device', udid],
         { timeoutMs: DEVICECTL_CEILING_MS },
       ),
@@ -301,8 +345,9 @@ async function wdaAnswers(url) {
     });
   } catch (error) {
     const cause = /** @type {{ cause?: { code?: string } }} */ (error).cause;
+    const code = cause?.code ? ` ${cause.code}` : '';
     throw new Error(
-      `GET /status: ${messageOf(error)}${cause?.code ? ` ${cause.code}` : ''} (ceiling ${WDA_ANSWER_CEILING_MS / 1000} s)`,
+      `GET /status: ${messageOf(error)}${code} (ceiling ${WDA_ANSWER_CEILING_MS / 1000} s)`,
     );
   }
   if (!response.ok) throw new Error(`GET /status answered ${response.status}`);

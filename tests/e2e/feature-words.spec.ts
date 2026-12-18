@@ -256,7 +256,9 @@ test.describe('the sentences corrected on #319', () => {
         `${locale}: the print panel offers “${t.printWhatGroups}” and “${t.printShowLetters}”`,
         panel,
       );
-      await tool.keyboard.press('Escape');
+      await tapOn(
+        tool.getByRole('button', { name: t.printCancel, exact: true }),
+      );
       await expect.soft(panel).toBeHidden();
     });
 

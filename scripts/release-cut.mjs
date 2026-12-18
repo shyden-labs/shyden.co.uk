@@ -28,6 +28,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { messageOf } from './errors.mjs';
+import { GIT } from './programs.mjs';
 
 /** The branch every release comes from. */
 export const CUT_PREFIX = 'release/';
@@ -197,10 +198,10 @@ const required = (name) => {
   return value;
 };
 
-async function main() {
+export async function main() {
   /** @type {Git} */
   const git = (args) =>
-    execFileSync('git', args, {
+    execFileSync(GIT, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -233,7 +234,7 @@ async function main() {
   /** @type {string[]} */
   let findings = [];
   try {
-    if (!/^[1-9][0-9]*$/.test(number))
+    if (!/^[1-9]\d*$/.test(number))
       throw new Error(`PR_NUMBER is '${number}', not a pull request number`);
     // As data: nothing fetched here is run.
     git([

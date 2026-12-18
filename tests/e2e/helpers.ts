@@ -407,10 +407,36 @@ export const rosterForSpillover = async (page: Page) => {
   await typeInto(page.getByLabel(/Students in each group/), '4');
 };
 
-export const namesIn = (text: string): string[] =>
-  text.split(/\s+/).filter((w) => /^[A-Z][a-z]+$/.test(w));
+/**
+ * Each dealt group's names, in order, read from the names themselves
+ * (`.who`): the projected board shows a shape, a group number and each
+ * student's number beside them (#1338), so whole text cannot compare the
+ * board with the page.
+ */
+export const namesByGroup = (root: Locator): Promise<string[][]> =>
+  root
+    .locator('.group')
+    .evaluateAll((cards) =>
+      cards.map((card) =>
+        Array.from(
+          card.querySelectorAll('.who'),
+          (who) => who.textContent ?? '',
+        ),
+      ),
+    );
 
 /** Open the print panel from the results section. */
+/**
+ * Leave the board the way a phone visitor can: a real tap on its own Exit
+ * button. A phone has no Escape key (#1367), and Exit and Escape run the same
+ * `leave()` in projector.ts, so every test that only needs the board closed
+ * taps Exit; the keyboard's Escape has its own desktop test.
+ */
+export const leaveBoard = (page: Page) =>
+  tapOn(
+    page.getByRole('button', { name: stringsOf(page).boardExit, exact: true }),
+  );
+
 export const openPrintPanel = async (page: Page) => {
   await tapOn(
     page

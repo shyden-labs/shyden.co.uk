@@ -53,13 +53,6 @@ export interface ProjectorHandlers {
   /** Re-run the shuffle. The board shows whatever the page then shows. */
   onShuffle: () => void;
   /**
-   * Why the board may not be opened right now, or `null`.
-   *
-   * The out-of-date refusal comes through this (classroom-groups.ts). A predicate, not a
-   * boolean read once: the answer changes as the teacher edits.
-   */
-  refuseReason?: () => string | null;
-  /**
    * Whether the roster cannot be dealt right now.
    *
    * The board's Shuffle button and the page's deal button are the same
@@ -320,7 +313,6 @@ export function renderProjector(
 
   const enter = () => {
     if (open) return;
-    if (handlers.refuseReason?.()) return;
     open = true;
     handlers.onEnter?.();
     stage.appendChild(results);

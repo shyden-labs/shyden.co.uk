@@ -17,7 +17,7 @@ import { nonEmpty, searched } from '../source-files';
  * The half a unit test CAN reach is the derivation — which labels the config
  * asks for — and whether anything in CI goes on to check them. The other half
  * needs a token and lives in `scripts/dependabot-labels.mjs`, run by
- * `ci.yml`'s `checks` job (dependabot-labels-script.test.ts drives it).
+ * `ci.yml`'s `checks` job (dependabot-labels-main.test.ts drives it, #1295).
  *
  * Why the file exists at all: Dependabot creates a label only when no
  * `labels:` key names one. This repo set that key, so `npm` and
@@ -64,7 +64,17 @@ describe('the labels dependabot.yml asks for', () => {
   it('are deduplicated and sorted, so the refusal reads the same every run', () => {
     const labels = declaredLabels(config());
 
-    expect(labels).toEqual([...new Set(labels)].sort());
+    expect(labels).toEqual(
+      [...new Set(labels)].sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
+  it('are sorted alphabetically, not by character code (SonarCloud S2871, #1274)', () => {
+    expect(
+      declaredLabels(
+        'version: 2\nupdates:\n  - labels: [Zeta, alpha]\n  - labels: [beta]\n',
+      ),
+    ).toEqual(['alpha', 'beta', 'Zeta']);
   });
 
   it('are none at all when the config declares none — the liveness control', () => {

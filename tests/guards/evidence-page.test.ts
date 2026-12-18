@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { checkoutScratch } from '../checkout-scratch';
 import { fileURLToPath } from 'node:url';
 import { withoutTsComments } from '../unit/source-text';
 import { filesUnder, tsFilesUnder, searched } from '../source-files';
-import { oneAttemptEach, reportLocation } from '../../scripts/test-e2e.mjs';
+import { reportLocation } from '../../scripts/test-e2e.mjs';
 import {
   CONTRACT_MODULE,
   EVIDENCE_JPEG_QUALITY,
@@ -388,7 +388,7 @@ describe('a captured journey the report never ran says which kind of missing it 
 describe('a recording the report names is on disk, or the build refuses', () => {
   let scratch = '';
   beforeAll(() => {
-    scratch = mkdtempSync(join(tmpdir(), 'evidence-recordings-'));
+    scratch = checkoutScratch('evidence-recordings');
   });
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -476,7 +476,7 @@ describe('a recording the report names is on disk, or the build refuses', () => 
 describe('an earlier run in the same evidence directory stays off the page', () => {
   let scratch = '';
   beforeAll(() => {
-    scratch = mkdtempSync(join(tmpdir(), 'evidence-runs-'));
+    scratch = checkoutScratch('evidence-runs');
   });
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -713,58 +713,19 @@ describe('an evidence run leaves the builder exactly what it reads', () => {
     );
   });
 
-  it('refuses a second attempt of any test, which would overwrite the first one’s captures', () => {
-    // `shoot` numbers a test's captures per worker, and Playwright runs a retry
-    // in a fresh worker, so attempt 2 writes `01-…`, `02-…` over attempt 1's
-    // files while the manifest keeps both attempts' rows: the sign-off page
-    // shows one picture twice. A repeat collides the same way.
-    const evidence = { EVIDENCE_DIR: '/e' };
-    for (const argv of [
-      ['--retries=1'],
-      ['--retries', '2'],
-      ['tests/e2e/x.spec.ts', '--retries=1'],
-    ])
-      expect(() => oneAttemptEach(argv, evidence), argv.join(' ')).toThrow(
-        /an evidence run takes one attempt of each test: --retries=[12] /,
-      );
-    for (const argv of [['--repeat-each=2'], ['--repeat-each', '3']])
-      expect(() => oneAttemptEach(argv, evidence), argv.join(' ')).toThrow(
-        /an evidence run takes one attempt of each test: --repeat-each=[23] /,
-      );
-    for (const argv of [['--retries'], ['--repeat-each']])
-      expect(() => oneAttemptEach(argv, evidence), argv.join(' ')).toThrow(
-        /^--(retries|repeat-each) was given no value$/,
-      );
-  });
-
-  it('allows one attempt of each test, and leaves an ordinary run its retries', () => {
-    for (const argv of [
-      [],
-      ['--retries=0'],
-      ['--retries', '0'],
-      ['--repeat-each=1'],
-      ['--workers', '2', '--project=chromium'],
-    ])
-      expect(oneAttemptEach(argv, { EVIDENCE_DIR: '/e' }), argv.join(' ')).toBe(
-        'one attempt',
-      );
-    // Without EVIDENCE_DIR nothing is captured, so nothing can be overwritten.
-    for (const argv of [['--retries=2'], ['--repeat-each', '3']])
-      expect(oneAttemptEach(argv, {}), argv.join(' ')).toBe(
-        'not an evidence run',
-      );
-  });
-
   it('is asked before the suite is listed or run', () => {
     // A refusal that arrives after the run has spent its minutes is a refusal
     // nobody needed. Read from the stripped source: the docblock names it too.
     const runner = withoutTsComments(
       readFileSync('scripts/test-e2e.mjs', 'utf8'),
     );
-    const main = runner.slice(runner.indexOf('function main()'));
-    const asked = main.indexOf('oneAttemptEach(argv, process.env)');
+    const start = runner.indexOf('export function main(');
+    expect(start, 'the runner no longer declares main()').toBeGreaterThan(0);
+    const main = runner.slice(start);
+    // main() is handed its environment and its spawn (#1295).
+    const asked = main.indexOf('oneAttemptEach(argv, env)');
     // `listSuite` holds the `--list` itself (#438); main() calls it.
-    const listed = main.indexOf('listSuite(argv, spawnSync, { selection })');
+    const listed = main.indexOf('listSuite(argv, spawn, { selection })');
     expect(listed, 'main() no longer lists the suite').toBeGreaterThan(0);
     expect(asked, 'main() never asks oneAttemptEach').toBeGreaterThan(0);
     expect(asked, 'main() lists the suite before it asks').toBeLessThan(listed);

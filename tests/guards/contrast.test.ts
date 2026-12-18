@@ -77,6 +77,14 @@ const PAIRS: Pair[] = [
     level: 'body',
     where: 'body copy on the page ground',
   },
+  // #1338: each group's shape and number on its header bar, on the projected
+  // board, read from the back of a classroom.
+  ...([1, 2, 3, 4, 5, 6] as const).map((n): Pair => ({
+    fg: ['--group-ink'],
+    bg: [`--group-${n}`],
+    level: 'body',
+    where: `group ${n}'s shape and number on its bar (projected board)`,
+  })),
   {
     fg: ['--ink'],
     bg: ['--surface'],
@@ -255,6 +263,8 @@ const DECORATIVE: Record<string, string> = {
     'the shadow the pinned action row on /classroom-groups casts up over what scrolls beneath it (#188). Nothing is read against it by design: scroll-padding keeps a focused field clear of the row, and 1.4.11 reaches only what identifies a control.',
   '--lift-shadow':
     "the phone mockup's shadow (PhoneFrame.astro). A box-shadow: nothing is read against it, and 1.4.11 reaches only what identifies a control.",
+  '--celebration-star':
+    "the celebration's twinkling stars (#1339), drawn on a canvas for a few seconds after a deal. Nothing is read against them and they identify no control; the names under the celebration are scored in both themes by classroom-groups-projector.spec.ts.",
 };
 
 /**

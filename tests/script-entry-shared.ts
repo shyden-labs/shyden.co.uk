@@ -18,6 +18,17 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   // That refusal is also the only cheap proof its entry point ran at all: a
   // skipped `main()` exits 0 in silence, which reads exactly like a clean
   // message (#278).
+  'wrong-door.mjs': {
+    args: [],
+    env: { ACCESS_CLIENT_ID: undefined, ACCESS_CLIENT_SECRET: undefined },
+    status: 1,
+    says: 'set ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET',
+  },
+  'changelog.mjs': {
+    args: [],
+    status: 1,
+    says: 'node scripts/changelog.mjs <pre|live> <vX.Y.Z tag> <notes file>',
+  },
   'closing-keywords.mjs': {
     args: [],
     status: 1,
@@ -39,6 +50,12 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   },
   // It takes no arguments, and refuses one before it reads the run or asks
   // GitHub anything (#725, #1258).
+  // Without a before and an after commit it prints its usage and refuses (#1375).
+  'develop-history.mjs': {
+    args: [],
+    status: 2,
+    says: 'usage: node scripts/develop-history.mjs',
+  },
   'deploy-failure.mjs': {
     args: ['--no-such-flag'],
     status: 2,
@@ -222,6 +239,18 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     },
     status: 1,
     says: 'usage: CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… DEV_CLOUDFLARE_ACCOUNT_ID=… node scripts/token-reach.mjs',
+  },
+  // An unknown mode is refused with the usage before any token is read or
+  // any request leaves (#1280).
+  'access-expiry.mjs': {
+    args: ['--no-such-mode'],
+    status: 2,
+    says: 'usage: node scripts/access-expiry.mjs [report-failure]',
+  },
+  'waiting-reports.mjs': {
+    args: ['--no-such-mode'],
+    status: 2,
+    says: 'usage: node scripts/waiting-reports.mjs [report-failure]',
   },
   // It takes no arguments, and refuses one before it reads the lockfile or
   // asks mcr.microsoft.com anything (#454).

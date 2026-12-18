@@ -23,6 +23,9 @@ export interface TravelOptions {
   hideList: () => void;
   refit: () => void;
   onLand: (i: number) => void;
+  /** Reduced motion (#1339): the same schedule, every note, nothing moving:
+   *  each student simply appears in their seat on their turn. */
+  still?: boolean;
 }
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -38,8 +41,8 @@ const contentSpan = (el: HTMLElement): Span => {
   const style = getComputedStyle(el);
   const inner = box.left + el.clientLeft;
   return {
-    left: inner + parseFloat(style.paddingLeft),
-    right: inner + el.clientWidth - parseFloat(style.paddingRight),
+    left: inner + Number.parseFloat(style.paddingLeft),
+    right: inner + el.clientWidth - Number.parseFloat(style.paddingRight),
   };
 };
 
@@ -67,6 +70,7 @@ export async function travel(
   const chips = o.order.map((n) =>
     o.list.querySelector<HTMLElement>(`.waiting-student[data-number="${n}"]`),
   );
+  if (o.still) return seatInTurn(o, rows, chips, stop);
   // Clear every resting transform first, then read every box: one layout.
   for (const row of rows) row?.classList.add('travelling');
   const boxes = rows.map((row, i) => ({
@@ -154,6 +158,39 @@ export async function travel(
   return during === 'superseded' ? 'superseded' : 'dealt';
 }
 
+/** The still deal: each row is seated at its scheduled start, with no
+ *  animation at all. Finishing early seats the rest at once, unsounded. */
+async function seatInTurn(
+  o: TravelOptions,
+  rows: readonly (HTMLElement | null)[],
+  chips: readonly (HTMLElement | null)[],
+  stop: Promise<Stop>,
+): Promise<'dealt' | 'superseded'> {
+  const timers: number[] = [];
+  const seat = (i: number): void => {
+    chips[i]?.classList.add('left');
+    rows[i]?.classList.add('dealt', 'landed');
+  };
+  const seated = new Promise<'seated'>((resolve) => {
+    if (rows.length === 0) resolve('seated');
+    rows.forEach((_, i) => {
+      timers.push(
+        window.setTimeout(() => {
+          seat(i);
+          o.onLand(i);
+          if (i === rows.length - 1) resolve('seated');
+        }, o.schedule.starts[i]),
+      );
+    });
+  });
+  const first = await Promise.race([seated, stop]);
+  timers.forEach((id) => clearTimeout(id));
+  if (first === 'superseded') return 'superseded';
+  rows.forEach((_, i) => seat(i));
+  fold(o, false);
+  return 'dealt';
+}
+
 /**
  * The emptied list goes and the board re-fits; each card then moves from its
  * old box to its new one (translate, plus the font ratio as a uniform scale),
@@ -163,11 +200,12 @@ export async function travel(
 function fold(o: TravelOptions, animated: boolean): Animation[] {
   const cards = Array.from(o.tables.querySelectorAll<HTMLElement>('.group'));
   const before = cards.map((c) => c.getBoundingClientRect());
-  const fontBefore = parseFloat(getComputedStyle(o.tables).fontSize);
+  const fontBefore = Number.parseFloat(getComputedStyle(o.tables).fontSize);
   o.hideList();
   o.refit();
   if (!animated) return [];
-  const ratio = fontBefore / parseFloat(getComputedStyle(o.tables).fontSize);
+  const ratio =
+    fontBefore / Number.parseFloat(getComputedStyle(o.tables).fontSize);
   return cards.map((card, i) => {
     const after = card.getBoundingClientRect();
     return card.animate(

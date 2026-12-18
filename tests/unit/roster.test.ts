@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   MAX_ROSTER,
   availableLetters,
@@ -792,19 +792,41 @@ describe('rosterWarnings does not enumerate an unbounded range', () => {
   // sentence: the tab locked up with no paint and no way out but closing
   // it, taking the roster the teacher had just imported with it.
   //
-  // Timed, because "returns []" alone would also pass after ten minutes of
-  // building an array it then threw away.
-  it('returns nothing, promptly, for a range wider than MAX_ROSTER', () => {
-    const started = Date.now();
+  // "returns []" alone would also pass after ten minutes of building an
+  // array it then threw away, so the work is counted: every number the
+  // function looks up in the roster is one `Set.has`, and it may look up
+  // no more numbers than a roster can hold. Counted, not timed, so no load
+  // on the machine can move the verdict (#1384); the count stops the walk
+  // at once rather than letting it run to a timeout.
+  it('returns nothing, without walking the range, for a range wider than MAX_ROSTER', () => {
+    const has = Set.prototype.has;
+    let lookups = 0;
+    const counted = vi.spyOn(Set.prototype, 'has').mockImplementation(function (
+      this: Set<unknown>,
+      value: unknown,
+    ) {
+      lookups += 1;
+      if (lookups > MAX_ROSTER) {
+        throw new Error(
+          `rosterWarnings looked up more than ${MAX_ROSTER} numbers: it is walking the range`,
+        );
+      }
+      return has.call(this, value);
+    });
     const students = [student({ number: 1 }), student({ number: 99999999 })];
-    const out = rosterWarnings(students, en);
+    let out: string[];
+    try {
+      out = rosterWarnings(students, en);
+    } finally {
+      counted.mockRestore();
+    }
+    expect(lookups).toBe(0);
     expect(
       searched(out, {
         of: students,
         what: 'students handed to rosterWarnings',
       }),
     ).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(200);
   });
 
   // The warning it is bounded FOR still fires: this is a limit, not a

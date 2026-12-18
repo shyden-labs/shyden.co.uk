@@ -1,3 +1,9 @@
+import { ANDROID_RUN_FILES } from '../../scripts/phone-files.mjs';
+import { DEVICE_DOWNLOADS } from '../device/device-downloads';
+import {
+  DUMP_FILE,
+  SCREENSHOT_FILE,
+} from '../device/chrome-javascript-setting';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { serversClosedAfterEach } from '../http-stand-in';
 import { createServer, type Server } from 'node:http';
@@ -15,6 +21,13 @@ import {
   waitUntil,
   deviceRunGroups,
   adbCleanupCalls,
+  tabsOpenedByRun,
+  chromeProcessState,
+  readTabsBefore,
+  stopStarted,
+  stopGroupRuns,
+  desktopPlaywrightArgs,
+  readStopReason,
 } from '../../scripts/test-devices.mjs';
 
 /**
@@ -245,6 +258,65 @@ describe('playwrightVerdict: what a Playwright group proved', () => {
     expect(() => judge(0, {})).toThrow(
       "expected desktop's Playwright report to carry a count at stats.expected -- got undefined",
     );
+  });
+});
+
+// #1272 AC3: a failed settings walk interrupts the Android run and leaves its
+// reason in a stop file; the group's verdict names that reason first.
+describe('playwrightVerdict: a run stopped by a failed settings walk (#1272)', () => {
+  const STOPPED =
+    "Chrome's settings walk failed, so the run stopped: looked for Settings and never found it";
+  const judgeStopped = (code: number | null, report: unknown) =>
+    playwrightVerdict({
+      name: 'android',
+      code,
+      report,
+      reportFile: '/repo/test-results/android-report.json',
+      stoppedBecause: STOPPED,
+    });
+
+  it('fails the group naming the walk, with the counts the report kept', () => {
+    expect(judgeStopped(130, stats({ expected: 3, unexpected: 1 }))).toEqual({
+      name: 'android',
+      status: 'failed',
+      passed: 3,
+      failed: 1,
+      skippedByDesign: 5,
+      reason: `${STOPPED} (process exit code 130)`,
+    });
+  });
+
+  it('names the walk even when the interrupted run wrote no report', () => {
+    expect(judgeStopped(130, null)).toMatchObject({
+      status: 'failed',
+      passed: null,
+      failed: null,
+      reason: `${STOPPED} (process exit code 130)`,
+    });
+  });
+});
+
+describe('readStopReason: the reason a failed walk left (#1272)', () => {
+  it('is undefined when no walk failed', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'stop-'));
+    try {
+      expect(readStopReason(path.join(dir, 'android-stop.txt'))).toBe(
+        undefined,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is the text the walk wrote, trimmed', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'stop-'));
+    try {
+      const file = path.join(dir, 'android-stop.txt');
+      writeFileSync(file, 'the walk failed\n');
+      expect(readStopReason(file)).toBe('the walk failed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -688,10 +760,273 @@ describe('adbCleanupCalls: only a run with the Android group touches adb (#1163)
     expect(adbCleanupCalls(['ios'])).toEqual([]);
   });
 
-  it('removes both tunnels when the Android group is in the run', () => {
+  it('removes both tunnels and every file the run wrote on the phone when the Android group is in the run (#1326)', () => {
     expect(adbCleanupCalls(['desktop', 'android', 'ios'])).toEqual([
       ['forward', '--remove-all'],
       ['reverse', '--remove-all'],
+      [
+        'shell',
+        'rm',
+        '-f',
+        ANDROID_RUN_FILES.uiDump,
+        ANDROID_RUN_FILES.walkScreenshot,
+      ],
+      ['shell', 'rm', '-rf', ANDROID_RUN_FILES.downloads],
+      ['shell', 'rm', '-rf', ANDROID_RUN_FILES.uiautomatorCache],
     ]);
+  });
+});
+
+describe('tabsOpenedByRun: only the Chrome tabs this run opened are closed (#1326)', () => {
+  const RUN = 'http://localhost:4321';
+  const tab = (id: string, url = `${RUN}/x`, type = 'page') => ({
+    id,
+    type,
+    url,
+  });
+
+  it("names each new page tab on the run's own origin, and the run's blank keeper", () => {
+    expect(
+      tabsOpenedByRun(
+        ['a'],
+        [tab('a'), tab('b'), tab('c', 'about:blank'), tab('d', `${RUN}/id/`)],
+        RUN,
+      ),
+    ).toEqual(['b', 'c', 'd']);
+  });
+
+  it("leaves a tab of the phone owner's that came back with a new id: it is not on the run's origin", () => {
+    // 2026-11-28 proof run: 50 tabs before, 49 after, one "closed" by id.
+    expect(
+      tabsOpenedByRun(
+        ['a'],
+        [
+          tab('x', 'https://www.example.com/'),
+          tab('y', 'http://localhost:4322/'),
+        ],
+        RUN,
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves every tab that was open before the run, on any origin', () => {
+    expect(
+      tabsOpenedByRun(['a', 'b'], [tab('a'), tab('b', 'about:blank')], RUN),
+    ).toEqual([]);
+  });
+
+  it('closes no target that is not a page (service workers, the browser itself)', () => {
+    expect(
+      tabsOpenedByRun(
+        [],
+        [tab('w', `${RUN}/sw.js`, 'service_worker'), tab('p')],
+        RUN,
+      ),
+    ).toEqual(['p']);
+  });
+
+  it('throws on a listing that is not a list of targets, rather than closing nothing silently', () => {
+    expect(() => tabsOpenedByRun([], { error: 'x' }, RUN)).toThrow(
+      /DevTools target list/,
+    );
+  });
+});
+
+describe('chromeProcessState: whether Chrome runs on the phone, read from pidof (#1337)', () => {
+  it('reads a pid as running', () => {
+    expect(chromeProcessState('12345\nexit=0\n')).toBe('running');
+  });
+
+  it("reads pidof's exit 1 with nothing printed as stopped", () => {
+    expect(chromeProcessState('exit=1\n')).toBe('stopped');
+  });
+
+  it('throws on anything else, quoting it, rather than guessing', () => {
+    expect(() => chromeProcessState('pidof: not found\nexit=127\n')).toThrow(
+      /pidof: not found/,
+    );
+  });
+});
+
+describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
+  const page = (id: string) => ({ id, type: 'page', url: 'about:blank' });
+
+  it('records no tab when Chrome is not running, without asking DevTools', async () => {
+    const list = vi.fn(async () => {
+      throw new Error('fetch failed');
+    });
+    expect(
+      await readTabsBefore({ chromeState: () => 'stopped', list }),
+    ).toEqual({ ids: [] });
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("records each page tab's id when Chrome is running", async () => {
+    expect(
+      await readTabsBefore({
+        chromeState: () => 'running',
+        list: async () => [page('a'), page('b')],
+      }),
+    ).toEqual({ ids: ['a', 'b'] });
+  });
+
+  it('leaves the tabs unknown, naming why, when Chrome runs but its list cannot be read', async () => {
+    expect(
+      await readTabsBefore({
+        chromeState: () => 'running',
+        list: async () => {
+          throw new Error('fetch failed');
+        },
+      }),
+    ).toEqual({ unknown: 'fetch failed' });
+  });
+
+  it("leaves the tabs unknown, naming why, when Chrome's process cannot be read", async () => {
+    expect(
+      await readTabsBefore({
+        chromeState: () => {
+          throw new Error('adb shell gave no answer');
+        },
+        list: async () => [],
+      }),
+    ).toEqual({ unknown: 'adb shell gave no answer' });
+  });
+});
+
+describe('the files a run writes on the Android phone are the ones its cleanup removes (#1326)', () => {
+  it('names the four paths the harness writes', () => {
+    expect(ANDROID_RUN_FILES).toEqual({
+      uiDump: '/sdcard/ui.xml',
+      walkScreenshot: '/sdcard/chrome-settings-walk.png',
+      downloads: '/sdcard/Download/shyden-gauntlet',
+      uiautomatorCache: '/data/local/tmp/dalvik-cache',
+    });
+  });
+
+  it('the harness writes to exactly those paths', () => {
+    expect(DEVICE_DOWNLOADS).toBe(ANDROID_RUN_FILES.downloads);
+    expect(DUMP_FILE).toBe(ANDROID_RUN_FILES.uiDump);
+    expect(SCREENSHOT_FILE).toBe(ANDROID_RUN_FILES.walkScreenshot);
+  });
+});
+
+describe('stopStarted: an interrupted run still stops what it started (#1326)', () => {
+  it('stops every WebDriverAgent still registered, even after one stop fails, and names the failure', async () => {
+    const stopped: string[] = [];
+    const written: string[] = [];
+    const running = new Set([
+      {
+        stop: async () => {
+          stopped.push('first');
+          throw new Error('xcodebuild would not exit');
+        },
+      },
+      {
+        stop: async () => {
+          stopped.push('second');
+        },
+      },
+    ]);
+    await stopStarted(running, (line) => written.push(line));
+    expect(stopped).toEqual(['first', 'second']);
+    expect(running.size).toBe(0);
+    expect(written).toEqual([
+      'cleanup: failed to stop WebDriverAgent: xcodebuild would not exit\n',
+    ]);
+  });
+
+  it('does nothing when no WebDriverAgent is running', async () => {
+    const written: string[] = [];
+    await stopStarted(new Set(), (line) => written.push(line));
+    expect(written).toEqual([]);
+  });
+});
+
+/**
+ * #1340: a device run stopped by SIGINT on 2026-11-28 exited 130, but the
+ * Android group's Playwright (pid 22740) kept running, re-parented to pid 1,
+ * still driving the phone. Every group test run the runner starts is now
+ * signalled on cleanup, and awaited.
+ */
+describe('stopGroupRuns: an interrupted run stops every group test run it started (#1340)', () => {
+  const child = (pid: number, exits: boolean) => {
+    const signals: string[] = [];
+    let resolve: () => void = () => {};
+    const exited = new Promise<void>((r) => (resolve = r));
+    return {
+      pid,
+      signals,
+      kill: (signal: string) => {
+        signals.push(signal);
+        if (exits) resolve();
+        return true;
+      },
+      exited,
+    };
+  };
+
+  it('sends SIGINT to each running group and waits for it to exit', async () => {
+    const a = child(101, true);
+    const b = child(102, true);
+    const running = new Set([a, b]);
+    const written: string[] = [];
+    await stopGroupRuns(running, {
+      ceilingMs: 200,
+      write: (l) => written.push(l),
+    });
+    expect(a.signals).toEqual(['SIGINT']);
+    expect(b.signals).toEqual(['SIGINT']);
+    expect(running.size).toBe(0);
+    expect(written).toEqual([]);
+  });
+
+  it('names the pid, then sends SIGKILL, when a group outlives the ceiling', async () => {
+    const stuck = child(22740, false);
+    const written: string[] = [];
+    // Fake timers, so the verdict is the ceiling's own arithmetic and no
+    // load on the machine can move it (#1384): nothing is killed one
+    // millisecond before the ceiling, and SIGKILL follows it at once.
+    vi.useFakeTimers();
+    try {
+      let stopped = false;
+      const stopping = stopGroupRuns(new Set([stuck]), {
+        ceilingMs: 100,
+        write: (l) => written.push(l),
+      }).then(() => {
+        stopped = true;
+      });
+      await vi.advanceTimersByTimeAsync(99);
+      expect({ stopped, signals: [...stuck.signals] }).toEqual({
+        stopped: false,
+        signals: ['SIGINT'],
+      });
+      await vi.advanceTimersByTimeAsync(1);
+      await stopping;
+      expect(stopped).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(stuck.signals).toEqual(['SIGINT', 'SIGKILL']);
+    expect(written).toEqual([
+      'cleanup: group test run pid 22740 did not exit within 100 ms of SIGINT; sent SIGKILL\n',
+    ]);
+  });
+
+  it('does nothing when no group is running', async () => {
+    const written: string[] = [];
+    await stopGroupRuns(new Set(), {
+      ceilingMs: 100,
+      write: (l) => written.push(l),
+    });
+    expect(written).toEqual([]);
+  });
+});
+
+describe('the desktop group in its 2 GB Colima machine (#1341)', () => {
+  it('runs one worker, so two browsers never share the memory at once', () => {
+    const workers = desktopPlaywrightArgs().filter((arg) =>
+      arg.startsWith('--workers'),
+    );
+    expect(workers).toEqual(['--workers=1']);
   });
 });

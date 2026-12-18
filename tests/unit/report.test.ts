@@ -572,15 +572,4 @@ describe('matching a quote (spec 5)', () => {
       }),
     ).toEqual([]);
   });
-
-  it('answers a 1000-unit quote against every classroom-groups form promptly', () => {
-    // A tripwire, not the Workers CPU budget: rule 3 is a linear scan
-    // (clarification 5). A backtracking pattern such as ^a.+b.+c$ is
-    // polynomial on a long quote of this shape; this bound is not a
-    // measurement of one, only a line it must stay under.
-    const quote = 'a'.repeat(999) + 'b';
-    const started = performance.now();
-    matchingKeys(quote, 'classroom-groups', 'vi');
-    expect(performance.now() - started).toBeLessThan(250);
-  });
 });

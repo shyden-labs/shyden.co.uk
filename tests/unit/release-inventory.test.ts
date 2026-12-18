@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { inventoryOf, releaseTests } from '../../scripts/release-inventory.mjs';
+import {
+  inventoryOf,
+  releaseTests,
+  trackedSpecs,
+} from '../../scripts/release-inventory.mjs';
 import { fixtureReader } from '../fixture-texts';
 
 describe('the capture selection (#362)', () => {
@@ -107,10 +111,66 @@ describe('what a visitor receives (#390 F60)', () => {
     },
   );
 
+  it('lists its areas alphabetically, not by character code (SonarCloud S2871, #1274)', () => {
+    expect(
+      entryFor(['tests/a.ts', 'README.md', '.github/ci.yml', 'Docs/a.md'])
+        ?.areas,
+    ).toEqual(['.github', '(root)', 'Docs', 'tests']);
+  });
+
   it.each(['README.md', 'vitest.config.ts', 'tests/a.ts'])(
     'does not count %s, which no visitor receives',
     (file) => {
       expect(entryFor([file])?.visitorFacing).toBe(false);
     },
   );
+});
+
+describe('the specs git tracks (#362)', () => {
+  it('asks git for the tracked specs, and keeps only those directly under tests/e2e', () => {
+    const asked: string[][] = [];
+    trackedSpecs((args: string[]) => {
+      asked.push(args);
+      return '';
+    });
+    expect(asked).toEqual([['ls-files', '-z', '--', 'tests/e2e/*.spec.ts']]);
+    expect(
+      trackedSpecs(
+        () => 'tests/e2e/a.spec.ts\0tests/e2e/sub/b.spec.ts\0tests/e2e/c.ts\0',
+      ),
+    ).toEqual(['tests/e2e/a.spec.ts']);
+  });
+
+  it('lists them alphabetically, not by character code (SonarCloud S2871, #1274)', () => {
+    expect(
+      trackedSpecs(() => 'tests/e2e/Zeta.spec.ts\0tests/e2e/alpha.spec.ts\0'),
+    ).toEqual(['tests/e2e/alpha.spec.ts', 'tests/e2e/Zeta.spec.ts']);
+  });
+});
+
+describe('the pull request and ticket a commit names', () => {
+  const refsOf = (subject: string) => {
+    const entry = inventoryOf([
+      { sha: 'x', parents: ['p'], subject, files: [] },
+    ])[0];
+    return { pr: entry?.pr, ticket: entry?.ticket };
+  };
+
+  it('reads a merge commit: the pull request, and the ticket its branch leads with', () => {
+    expect(
+      refsOf('Merge pull request #12 from shyden-labs/34-a-branch'),
+    ).toEqual({ pr: 12, ticket: 34 });
+  });
+
+  it('reads a squash with one ref as the pull request alone', () => {
+    expect(refsOf('A change (#56)')).toEqual({ pr: 56, ticket: null });
+  });
+
+  it('reads a squash with two refs: the last the pull request, the first the ticket', () => {
+    expect(refsOf('A change (#78) (#90)')).toEqual({ pr: 90, ticket: 78 });
+  });
+
+  it('reads a subject naming nothing as neither', () => {
+    expect(refsOf('A change')).toEqual({ pr: null, ticket: null });
+  });
 });

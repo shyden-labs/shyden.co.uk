@@ -1,8 +1,10 @@
 name: Rollback prod (Cloudflare Pages)
 # Emergency recovery: instantly re-promote a previous successful Cloudflare Pages
 # production deployment of shyden-site — no rebuild, seconds to recover. Manual
-# dispatch only (a repo collaborator must trigger it), deliberately WITHOUT the
-# prod approval gate so recovery isn't blocked when prod is broken.
+# dispatch only, from a release tag: `gh workflow run rollback.yml --ref vX.Y.Z`
+# (any release tag; the earlier one is the natural choice). It runs in `prod`,
+# behind Shyden's approval, because a rollback is a production deploy (#1420;
+# repo-template's design, "the only environments are DEV, TEST, PROD").
 #
 # Default target = the deployment immediately before the current live one. Pass a
 # specific deployment ID to roll back further (see the Deployments list in the
@@ -41,16 +43,32 @@ permissions:
   contents: read
 
 jobs:
+  # A dispatch names any ref, so anything but a `vX.Y.Z` tag stops here,
+  # named, holding no secret; `prod` admits release tags alone (#1420).
+  release-tag-only:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: Refuse any ref that is not a release tag
+        run: |
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Deploying release tag $GITHUB_REF"
+          else
+            echo "::error::Production deploys only from a vX.Y.Z release tag; this run was started on $GITHUB_REF"
+            exit 1
+          fi
+
   rollback:
     name: Roll back shyden-site
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    # Its Cloudflare secrets live in `prod-rollback`, which accepts `main`
-    # alone and requires the operator's approval: a rollback changes the live
-    # site, and the App can dispatch this workflow (#241). The repository holds
+    needs: [release-tag-only]
+    # Its Cloudflare secrets live in `prod`, which accepts release tags alone
+    # and requires the operator's approval: a rollback changes the live site,
+    # and the App can dispatch this workflow (#241, #1420). The repository holds
     # no secrets (read 2026-10-04, #390 F162), so nothing else can supply them.
     environment:
-      name: prod-rollback
+      name: prod
       url: https://shyden.co.uk
     steps:
       # Present or absent, never the value. It stops the run before anything
@@ -66,7 +84,7 @@ jobs:
             if [ -n "${!name:-}" ]; then
               echo "${name}: present"
             else
-              echo "::error::${name}: absent. It belongs in the prod-rollback environment."
+              echo "::error::${name}: absent. It belongs in the prod environment."
               missing=1
             fi
           done

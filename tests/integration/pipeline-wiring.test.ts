@@ -19,8 +19,8 @@ const workflow = (name: string) => readFileSync(join(WORKFLOWS, name), 'utf8');
 describe('the deploy pipeline runs what it claims to', () => {
   // ---- the rollback's dry run (#241, Shyden's decision 2026-09-19) --------
   //
-  // prod-rollback accepts `main` alone, so the rollback's secrets can only be
-  // proved on main, and rolling prod back to prove them is no proof anyone
+  // `prod` accepts release tags alone, so the rollback's secrets can only be
+  // proved from a tag, and rolling prod back to prove them is no proof anyone
   // wants. A dry run runs the real job. It checks that both secrets are set,
   // then finds the deployment it would promote with a read-only call that
   // needs the token to reach shyden-site. It skips only the one step that

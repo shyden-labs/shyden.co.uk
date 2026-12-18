@@ -1,3 +1,4 @@
+import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { backOn, doubleTapOn, tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
@@ -129,28 +130,6 @@ test.describe('the switch (#142 §5, AC3)', () => {
     await page.goto('/');
     await expect.soft(toggle(page)).toBeVisible();
     await atLeast44(toggle(page), 'the theme switch');
-    // Reached by Tab, so it is keyboard focus to every engine's
-    // :focus-visible heuristic.
-    await tabTo(toggle(page));
-    await expect.soft(toggle(page)).toHaveCSS('outline-style', 'solid');
-    // Declared, or snapped at this screen's ratio (#805): 2.857px on the 3.5x
-    // phone, 3 on emulated Chrome at 2.75. Read once the ring is drawn, which
-    // the style assertion above waits for.
-    const ring = await toggle(page).evaluate((el) => ({
-      width: parseFloat(getComputedStyle(el).outlineWidth),
-      ratio: window.devicePixelRatio,
-    }));
-    expect
-      .soft(
-        readsAsLineWidth(ring.width, 3, ring.ratio),
-        `the 3px ring: read ${ring.width} at a ratio of ${ring.ratio}`,
-      )
-      .toBe(true);
-    await shoot(
-      page,
-      'the switch focused: its ring is the accent',
-      toggle(page),
-    );
 
     // With no choice saved, the page and the switch follow the device, live.
     await expectTheme(page, 'dark');
@@ -159,13 +138,6 @@ test.describe('the switch (#142 §5, AC3)', () => {
     await expect.soft(toggle(page)).toHaveAttribute('aria-pressed', 'false');
     await emulateTheme(page, 'dark');
     await expect.soft(toggle(page)).toHaveAttribute('aria-pressed', 'true');
-
-    // Enter and Space each toggle it.
-    await tabTo(toggle(page));
-    await page.keyboard.press('Enter');
-    await expectTheme(page, 'light');
-    await page.keyboard.press('Space');
-    await expectTheme(page, 'dark');
 
     // Switches instantly: the next frame already paints the new ground.
     // A real press (#1003). A bubbling click listener on the document runs
@@ -233,6 +205,52 @@ test.describe('the switch (#142 §5, AC3)', () => {
     await later.goto(new URL('/', baseURL).href);
     await expectTheme(later, 'light');
   });
+
+  // Split from the test above (#1369): the ring is drawn for keyboard focus,
+  // and Enter and Space are keys the phones do not press on a button.
+  test(
+    'Tab gives the switch its ring, and Enter and Space each toggle it',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await page.goto('/');
+      await expectTheme(page, 'dark');
+      // Reached by Tab, so it is keyboard focus to every engine's
+      // :focus-visible heuristic.
+      await tabTo(toggle(page));
+      await expect.soft(toggle(page)).toHaveCSS('outline-style', 'solid');
+      // Declared, or snapped at this screen's ratio (#805): 2.857px on the 3.5x
+      // phone, 3 on emulated Chrome at 2.75. Read once the ring is drawn, which
+      // the style assertion above waits for.
+      const ring = await toggle(page).evaluate((el) => ({
+        width: parseFloat(getComputedStyle(el).outlineWidth),
+        ratio: window.devicePixelRatio,
+      }));
+      expect
+        .soft(
+          readsAsLineWidth(ring.width, 3, ring.ratio),
+          `the 3px ring: read ${ring.width} at a ratio of ${ring.ratio}`,
+        )
+        .toBe(true);
+      await shoot(
+        page,
+        'the switch focused: its ring is the accent',
+        toggle(page),
+      );
+
+      // Enter and Space each toggle it.
+      await tabTo(toggle(page));
+      await page.keyboard.press('Enter');
+      await expectTheme(page, 'light');
+      await page.keyboard.press('Space');
+      await expectTheme(page, 'dark');
+    },
+  );
 });
 
 test.describe('without JavaScript (#142 AC7)', () => {

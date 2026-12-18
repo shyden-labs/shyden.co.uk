@@ -724,8 +724,6 @@ export const en = {
     'These groups are out of date. Shuffle again before saving them.',
   staleRefusePrint:
     'These groups are out of date. Shuffle again before printing them.',
-  staleRefuseBoard:
-    'These groups are out of date. Shuffle again before showing them.',
 
   errors: {
     // Whole-branch review, I-4. `noStudents` fires from TWO different

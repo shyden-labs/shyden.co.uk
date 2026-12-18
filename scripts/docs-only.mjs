@@ -26,6 +26,13 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { env, exit } from 'node:process';
 import { captureFromDiff } from './capture-scope.mjs';
+import { GIT } from './programs.mjs';
+
+/**
+ * One reason, indented under its verdict.
+ * @param {string} reason
+ */
+const reasonLine = (reason) => `  - ${reason}`;
 
 /** The files outside `docs/` that are documentation and nothing reads. */
 export const DOCS_ONLY_FILES = Object.freeze(['HANDOVER.md']);
@@ -85,17 +92,17 @@ export function isDocsOnlyPath(path) {
 }
 
 /** git's statuses, and how many paths each one carries. */
-const PATHS_PER_STATUS = Object.freeze({
-  A: 1,
-  B: 1,
-  C: 2,
-  D: 1,
-  M: 1,
-  R: 2,
-  T: 1,
-  U: 1,
-  X: 1,
-});
+const PATHS_PER_STATUS = new Map([
+  ['A', 1],
+  ['B', 1],
+  ['C', 2],
+  ['D', 1],
+  ['M', 1],
+  ['R', 2],
+  ['T', 1],
+  ['U', 1],
+  ['X', 1],
+]);
 
 /** The statuses that leave a docs-only diff docs-only, when every path is. */
 const DOCS_STATUSES = Object.freeze(['A', 'D', 'M', 'R']);
@@ -118,8 +125,7 @@ export function parseNameStatus(output) {
   while (fields.length > 0) {
     const token = /** @type {string} */ (fields.shift());
     const status = /^([A-Z])\d*$/.exec(token)?.[1] ?? token;
-    const count =
-      PATHS_PER_STATUS[/** @type {keyof typeof PATHS_PER_STATUS} */ (status)];
+    const count = PATHS_PER_STATUS.get(status);
     if (count === undefined) throw new Error(`unknown status "${token}"`);
     if (fields.length < count)
       throw new Error(
@@ -253,7 +259,7 @@ export function main() {
   }
   /** @param {readonly string[]} args */
   const git = (args) =>
-    execFileSync('git', args, {
+    execFileSync(GIT, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -275,11 +281,11 @@ export function main() {
   console.log(
     verdict.docsOnly
       ? 'docs-only: every change is documentation that nothing reads, so the browser jobs are skipped.'
-      : `not docs-only, so every job runs:\n${verdict.reasons.map((reason) => `  - ${reason}`).join('\n')}`,
+      : `not docs-only, so every job runs:\n${verdict.reasons.map(reasonLine).join('\n')}`,
   );
   console.log(
     capture.capture
-      ? `the capture runs:\n${capture.reasons.map((reason) => `  - ${reason}`).join('\n')}`
+      ? `the capture runs:\n${capture.reasons.map(reasonLine).join('\n')}`
       : 'the capture is skipped: no change reaches a file it reads.',
   );
   console.log(

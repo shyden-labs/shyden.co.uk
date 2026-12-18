@@ -1,3 +1,4 @@
+import { GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapOn } from '../real-touch';
@@ -1242,6 +1243,12 @@ test.describe('a verdict covers the journeys it was given on (#197)', () => {
       'republished with a sixth journey: out of date, naming it',
       signOff(page),
     );
+    // A tap on the named journey goes to it, as on a phone (#1369); the
+    // keyboard's Tab and Enter to it are the desktop test below.
+    await tapOn(notice.getByRole('link', { name: ADDED, exact: true }));
+    await expect
+      .soft(page, 'a tap on the named journey goes to it')
+      .toHaveURL(`${ORIGIN}/#j-${ADDED_ID}`);
 
     await writtenAfter(
       page,
@@ -1386,57 +1393,76 @@ test.describe('a verdict covers the journeys it was given on (#197)', () => {
     await shoot(page, 'withdrawn: no verdict, nothing covered', signOff(page));
   });
 
-  test("the notice's link takes focus, and Enter goes to the journey it names", async ({
-    page,
-  }, testInfo) => {
-    await openEvidencePage(page, testInfo, {
-      order: 'resolve-then-confirm',
-      html: HTML_WITH_ADDED,
-      seed: verdictOn('approved', coveredBy(HTML)),
-    });
-    const link = outOfDate(page).getByRole('link', {
-      name: ADDED,
-      exact: true,
-    });
-    await tabTo(link);
-    await expect(link).toBeFocused();
-    await shoot(page, 'the link to the added journey has focus', signOff(page));
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(`${ORIGIN}/#j-${ADDED_ID}`);
-    await shoot(
-      page,
-      'Enter went to the added journey',
-      page.locator(`#j-${ADDED_ID}`),
-    );
-  });
+  test(
+    "the notice's link takes focus, and Enter goes to the journey it names",
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }, testInfo) => {
+      await openEvidencePage(page, testInfo, {
+        order: 'resolve-then-confirm',
+        html: HTML_WITH_ADDED,
+        seed: verdictOn('approved', coveredBy(HTML)),
+      });
+      const link = outOfDate(page).getByRole('link', {
+        name: ADDED,
+        exact: true,
+      });
+      await tabTo(link);
+      await expect(link).toBeFocused();
+      await shoot(
+        page,
+        'the link to the added journey has focus',
+        signOff(page),
+      );
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`${ORIGIN}/#j-${ADDED_ID}`);
+      await shoot(
+        page,
+        'Enter went to the added journey',
+        page.locator(`#j-${ADDED_ID}`),
+      );
+    },
+  );
 
-  test("Shift+Tab from the verdict buttons reaches the notice's link (WCAG 2.1.1)", async ({
-    page,
-    browserName,
-  }, testInfo) => {
-    await openEvidencePage(page, testInfo, {
-      order: 'resolve-then-confirm',
-      html: HTML_WITH_ADDED,
-      seed: verdictOn('approved', coveredBy(HTML)),
-    });
-    const link = outOfDate(page).getByRole('link', {
-      name: ADDED,
-      exact: true,
-    });
-    await expect(link).toBeVisible();
-    await tabTo(approveButton(page));
-    // Option+Shift+Tab on WebKit, whose plain Tab skips links (#1048).
-    await page.keyboard.press(tabKey(browserName, 'backwards'));
-    await expect(
-      link,
-      'the notice sits just before the verdict buttons in the Tab order',
-    ).toBeFocused();
-    await shoot(
-      page,
-      'Shift+Tab from the buttons reached the link',
-      signOff(page),
-    );
-  });
+  test(
+    "Shift+Tab from the verdict buttons reaches the notice's link (WCAG 2.1.1)",
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page, browserName }, testInfo) => {
+      await openEvidencePage(page, testInfo, {
+        order: 'resolve-then-confirm',
+        html: HTML_WITH_ADDED,
+        seed: verdictOn('approved', coveredBy(HTML)),
+      });
+      const link = outOfDate(page).getByRole('link', {
+        name: ADDED,
+        exact: true,
+      });
+      await expect(link).toBeVisible();
+      await tabTo(approveButton(page));
+      // Option+Shift+Tab on WebKit, whose plain Tab skips links (#1048).
+      await page.keyboard.press(tabKey(browserName, 'backwards'));
+      await expect(
+        link,
+        'the notice sits just before the verdict buttons in the Tab order',
+      ).toBeFocused();
+      await shoot(
+        page,
+        'Shift+Tab from the buttons reached the link',
+        signOff(page),
+      );
+    },
+  );
 
   for (const scheme of ['light', 'dark'] as const)
     test(`the notice meets AA contrast in the ${scheme} theme`, async ({

@@ -602,3 +602,32 @@ describe('atLeast reads a plain release against a floor', () => {
     );
   });
 });
+
+/**
+ * Every copy of ws the lockfile installs is 8.23.0 or later (#1392).
+ *
+ * GHSA-37g9-w4hg-h9qr (high): ws below 8.23.0 answers pings with pongs it
+ * never bounds, so a peer can exhaust its memory. miniflare (under wrangler)
+ * pins ws EXACTLY at 8.21.0, and the newest miniflare, 5.20261129.0-beta,
+ * still did on 2026-12-02, so `package.json`'s `overrides` holds it at
+ * 8.23.1. Derived like sharp's check above: every `node_modules/ws` at any
+ * depth.
+ */
+describe('no installed ws carries GHSA-37g9-w4hg-h9qr', () => {
+  it('locks every ws at 8.23.0 or later', () => {
+    const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
+      packages?: Record<string, { version?: string }>;
+    };
+    const copies = Object.entries(lock.packages ?? {}).filter(
+      ([path]) =>
+        path === 'node_modules/ws' || path.endsWith('/node_modules/ws'),
+    );
+    const vulnerable = copies
+      .filter(([, { version }]) => !atLeast(version ?? '', '8.23.0'))
+      .map(([path, { version }]) => `${path} = ${version}`);
+    expect(
+      searched(vulnerable, { of: copies, what: 'locked copies of ws' }),
+      'a ws below 8.23.0 has the unbounded pong of GHSA-37g9-w4hg-h9qr (#1392)',
+    ).toEqual([]);
+  });
+});

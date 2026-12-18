@@ -1,21 +1,22 @@
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapAt, tapOn } from '../real-touch';
-import { onRealDevice } from '../device/device-downloads';
 import { typeInto } from '../real-typing';
 import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
+import { GROUP_ONLY } from '../group-tags';
 import { chooseSpeed, makeGroups } from '../make-groups';
 import {
   withGroups,
   rosterForSpillover,
   rosterOf,
-  namesIn,
+  namesByGroup,
   buildRoster,
   giveEveryoneASex,
   refuseFullscreen,
   holdFirstGrantUntilTheNext,
   holdTheTidyUpExit,
   openWaitingBoard,
+  leaveBoard,
   contrastRatio,
 } from './helpers';
 import { searched } from '../source-files';
@@ -25,6 +26,14 @@ import { coverGaps } from '../device-pixels';
 import { recorded, shoot } from './evidence';
 import { atViewport, measuredViewport } from '../viewport-at';
 import { eachWidth } from '../each-width';
+import { rectAtLeast44Soft } from '../viewport';
+import { THEMES } from '../palette';
+import { emulateTheme } from '../themes';
+import {
+  installSourceRecorder,
+  markSources,
+  markedStillSounding,
+} from './audio-sources';
 
 test.use(recorded);
 
@@ -129,7 +138,7 @@ test.describe('the projector view', () => {
   }) => {
     await refuseFullscreen(page);
     await withGroups(page);
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(page.locator('#cg-board')).toBeVisible();
     // The viewport is read from the PAGE, not from `page.viewportSize()`.
     // On a real device over CDP there is no emulated viewport and that
@@ -154,13 +163,12 @@ test.describe('the projector view', () => {
   });
 
   // One showing, walked once: nothing of the page behind it, the bar fading,
-  // waking on pointer, tap and key, still reachable by keyboard when faded,
-  // and holding while a control inside it has focus.
-  test('the board shows no page chrome, and its bar fades, wakes, holds on focus and stays reachable', async ({
+  // waking to a tap, and its Exit still there to tap when faded.
+  test('the board shows no page chrome, and its bar fades, wakes to a tap, and leaves by Exit', async ({
     page,
   }) => {
     await withGroups(page);
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     // The board covers the page rather than hiding its parts one at a time,
     // so this asserts what a teacher can SEE and reach: nothing behind the
     // overlay is visible at the board's own coordinates, and the page
@@ -179,50 +187,70 @@ test.describe('the projector view', () => {
     expect.soft(Number(boardZ)).toBeGreaterThan(0);
 
     await expectFaded(page); // condition, not a sleep
-    // Two moves: a move to where the pointer already is dispatches no
-    // event at all, and the pointer starts at (0,0).
-    // A phone has no mouse pointer: the pointer half runs on the desktop
-    // engines, and the phone checks the tap and the key (#996).
-    if (!onRealDevice()) {
+    await tapOn(page.locator('#cg-board'), { position: { x: 50, y: 300 } });
+    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+    await expectFaded(page);
+    // Faded, the bar is still there to tap: it fades with opacity, never
+    // out of reach.
+    await tapOn(bar(page).getByRole('button', { name: 'Exit full screen' }));
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+  });
+
+  // Split from the test above (#1369): the pointer, a key, and the Tab walk
+  // through the faded bar are desktop input.
+  test(
+    'the faded bar wakes to a pointer and a key, stays reachable by Tab, holds while focused, and Enter leaves',
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description:
+          'a mouse and a hardware keyboard: the phones have no pointer and no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page);
+      await openBoard(page);
+      await expect(page.locator('#cg-board')).toBeVisible();
+      await expectFaded(page);
+      // Two moves: a move to where the pointer already is dispatches no
+      // event at all, and the pointer starts at (0,0).
       await page.mouse.move(200, 300);
       await page.mouse.move(220, 320);
       await expect.soft(bar(page)).not.toHaveClass(/faded/);
       await expectFaded(page);
-    }
-    await tapOn(page.locator('#cg-board'), { position: { x: 50, y: 300 } });
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
-    await expectFaded(page);
-    await page.keyboard.press('a');
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      await page.keyboard.press('a');
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    // Even faded, the bar is still REACHABLE -- it fades with opacity, never
-    // out of the tab order. Fading it out of existence would strand a
-    // keyboard user mid-Tab with no visible way out.
-    await expectFaded(page);
-    await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // Even faded, the bar is still REACHABLE -- it fades with opacity, never
+      // out of the tab order. Fading it out of existence would strand a
+      // keyboard user mid-Tab with no visible way out.
+      await expectFaded(page);
+      await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    // It does NOT fade while a control inside it has focus.
-    await tabTo(
-      bar(page).getByRole('button', { name: 'Shuffle again' }),
-      'backwards',
-    );
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
-    // …and it STAYS that way. A keyboard user must not lose the control
-    // they are standing on. Proved by waiting past the same fade delay that
-    // hides it otherwise, rather than by asserting once and moving on.
-    await page.waitForFunction(
-      () =>
-        !document.getElementById('cg-board-bar')!.classList.contains('faded'),
-      null,
-      { timeout: 5000 },
-    );
-    await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // It does NOT fade while a control inside it has focus.
+      await tabTo(
+        bar(page).getByRole('button', { name: 'Shuffle again' }),
+        'backwards',
+      );
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
+      // …and it STAYS that way. A keyboard user must not lose the control
+      // they are standing on. Proved by waiting past the same fade delay that
+      // hides it otherwise, rather than by asserting once and moving on.
+      await page.waitForFunction(
+        () =>
+          !document.getElementById('cg-board-bar')!.classList.contains('faded'),
+        null,
+        { timeout: 5000 },
+      );
+      await expect.soft(bar(page)).not.toHaveClass(/faded/);
 
-    await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
-    await page.keyboard.press('Enter');
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
-  });
+      await tabTo(bar(page).getByRole('button', { name: 'Exit full screen' }));
+      await page.keyboard.press('Enter');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+    },
+  );
 
   // A stray `fullscreenchange` from a PREVIOUS showing must not close the
   // current one. Entering, leaving at once, and entering again is the
@@ -234,12 +262,14 @@ test.describe('the projector view', () => {
     page,
   }) => {
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     // Out immediately, while the grant is still in flight.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect(page.locator('#cg-board')).toBeVisible();
     // …and it STAYS open. The stray event arrives after the fact, so a
@@ -264,7 +294,7 @@ test.describe('the projector view', () => {
   // it as a leftover took the document out of fullscreen under the second
   // board, and the page's own `fullscreenchange` handler then closed that
   // board with nobody asking. Measured on CPH2653: 7 of 40 runs of the
-  // Escape test below.
+  // leaving test below.
   test('a grant that lands during the next showing leaves that showing open', async ({
     page,
   }) => {
@@ -274,8 +304,9 @@ test.describe('the projector view', () => {
     await expectElementFullscreen(page);
     await holdFirstGrantUntilTheNext(page);
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
     const race = () =>
@@ -289,6 +320,7 @@ test.describe('the projector view', () => {
       );
     const { exitsAsked: exitsBefore } = await race();
 
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     // Both answers delivered, and the page's handler for each has run.
     await page.waitForFunction(
@@ -324,9 +356,10 @@ test.describe('the projector view', () => {
     await expectElementFullscreen(page);
     await holdTheTidyUpExit(page);
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): this test drives the grant race itself, so it must not wait for the board to settle.
     const open = page.getByRole('button', { name: 'Full screen' });
     await tapOn(open);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     // Read here, not before the click: on a phone the click scrolls the button
     // into view, and a box read before it points off the screen afterwards.
@@ -400,11 +433,12 @@ test.describe('the projector view', () => {
     await expect(page.locator('#cg-board')).toBeHidden();
   });
 
-  // The claim is ESCAPE EXITS, twice over: straight away, and again after
-  // the board has been sitting there.
-  // One page, three showings: Escape on a fresh board, Escape on a settled
+  // The claim is EXIT LEAVES, twice over: straight away, and again after
+  // the board has been sitting there. Exit is the tap a phone visitor makes;
+  // the keyboard's Escape has its own desktop test below (#1367).
+  // One page, three showings: Exit on a fresh board, Exit on a settled
   // one, and a board Shuffle pressed twice whose result the page shows on exit.
-  test('Escape puts the results back, fresh or settled, and a shuffle done on the board is what the page shows', async ({
+  test('Exit puts the results back, fresh or settled, and a shuffle done on the board is what the page shows', async ({
     page,
   }) => {
     await withGroups(page);
@@ -415,7 +449,7 @@ test.describe('the projector view', () => {
     await openBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeVisible();
     await expect.soft(page.locator('#cg-board #cg-results')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     // Leaving puts the results back on the page.
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
@@ -437,7 +471,7 @@ test.describe('the projector view', () => {
       .soft(page.locator('#cg-board .group').last())
       .toHaveClass(/revealed/);
     await expectFaded(page);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
@@ -474,17 +508,50 @@ test.describe('the projector view', () => {
     expect.soft(names).toHaveLength(12);
     // The deal has finished and the button is still usable.
     await expect.soft(page.locator('#cg-go')).toBeEnabled();
-    // `#cg-board #cg-results`, not the whole board: `namesIn` matches any
-    // Capitalised word, and the bar's own "Exit full screen" contributes
-    // "Exit". Reading the results element compares like with like.
-    const onBoard = await page.locator('#cg-board #cg-results').innerText();
-    await page.keyboard.press('Escape');
+    // Each group's names, read from the names themselves: the board shows
+    // more than the page (#1338: a shape, a group number, each student's
+    // number), so the two pages' whole text no longer compares like with like.
+    const onBoard = await namesByGroup(page.locator('#cg-board #cg-results'));
+    await leaveBoard(page);
     const after = await page.locator('#cg-results').innerText();
-    expect.soft(namesIn(after).sort()).toEqual(namesIn(onBoard).sort());
+    expect
+      .soft((await namesByGroup(page.locator('#cg-results'))).flat().sort())
+      .toEqual(onBoard.flat().sort());
     // The shuffle actually happened -- otherwise the equality above holds
     // trivially by nothing having changed at all.
     expect.soft(after).not.toBe(before);
   });
+
+  // The keyboard's own way out (#1367): a teacher at a laptop presses Escape,
+  // on a fresh board and on one that has sat long enough for its bar to fade.
+  // The phones have no Escape key, so this one test is the desktop group's.
+  test(
+    "a keyboard's Escape leaves the board, fresh or settled, and puts the results back",
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Escape key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page);
+      await openBoard(page);
+      await expect.soft(page.locator('#cg-board #cg-results')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+      await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
+      await expect.soft(page.locator('#cg-results')).toBeVisible();
+      await clickable(page, '#cg-board-open');
+
+      await openBoard(page);
+      await expect.soft(page.locator('#cg-board')).toBeVisible();
+      await expectFaded(page);
+      await page.keyboard.press('Escape');
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+      await expect.soft(page.locator('#cg-results')).toBeVisible();
+    },
+  );
 
   test('a warning raised by a board shuffle appears on the board', async ({
     page,
@@ -492,7 +559,7 @@ test.describe('the projector view', () => {
     await rosterForSpillover(page); // six boys, two girls, separate, groups of 4
     await giveEveryoneASex(page);
     await tapOn(page.getByRole('button', { name: 'Make Groups' }));
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(page.locator('#cg-go')).toBeEnabled();
     await tapOn(bar(page).getByRole('button', { name: 'Shuffle again' }));
     await expect(page.locator('#cg-board')).toContainText(
@@ -537,7 +604,7 @@ test.describe('the board before a shuffle (#743)', () => {
       ['F', 'Fay'],
     ]);
     await typeInto(page.locator('#cg-size'), '3');
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await expect(board(page)).toBeVisible();
     await expect(board(page).locator('#cg-results-h')).toHaveText(
       'Your groups',
@@ -599,7 +666,7 @@ test.describe('the board before a shuffle (#743)', () => {
     await expect.soft(waiting.locator('.who')).toHaveCount(0);
 
     // Leaving without a shuffle leaves the page as it was.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     await expect.soft(page.locator('#cg-results')).toHaveCount(1);
     await expect.soft(page.locator('#cg-results')).toBeHidden();
@@ -624,10 +691,14 @@ test.describe('the board before a shuffle (#743)', () => {
     await expect
       .soft(bar(page).getByRole('button', { name: 'Shuffle again' }))
       .toBeVisible();
-    const onBoard = await board(page).innerText();
-    await page.keyboard.press('Escape');
+    // The same arrangement, group by group (#1338: the board also shows
+    // shapes and numbers the page does not, so whole text cannot compare).
+    const onBoard = await namesByGroup(board(page));
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-results')).toBeVisible();
-    expect.soft(await page.locator('#cg-results').innerText()).toBe(onBoard);
+    expect
+      .soft(await namesByGroup(page.locator('#cg-results')))
+      .toEqual(onBoard);
   });
 
   test('a refused deal keeps the waiting board up and says why on it', async ({
@@ -637,7 +708,7 @@ test.describe('the board before a shuffle (#743)', () => {
     await typeInto(page.locator('#cg-count'), '0');
     await typeInto(page.locator('#cg-size'), '4');
     await chooseSpeed(page, 'skip');
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
+    await openBoard(page);
     await tapOn(bar(page).getByRole('button', { name: 'Make Groups' }));
     const said = board(page).locator('#cg-waiting-error');
     await expect(said).toBeVisible();
@@ -665,7 +736,7 @@ test.describe('the reveal', () => {
       /revealing/,
     );
     // Out again immediately, while later groups are still queued.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect(page.locator('#cg-board')).toBeHidden();
     // The groups are back on the page and none of them is left mid-reveal:
     // a pending timer firing now would add `revealed` to a card that is no
@@ -696,7 +767,7 @@ test.describe('the reveal', () => {
     await expect
       .soft(page.locator('#cg-board .group').last())
       .toHaveClass(/revealed/);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-board-open');
 
@@ -707,6 +778,7 @@ test.describe('the reveal', () => {
     // A <select>, not a checkbox — the plan's snippet used `.check()` on a
     // label that is an <option>. The real control is `#cg-speed`.
     await chooseSpeed(page, 'skip');
+    // A bare tap, not `openBoard` (#1429): the reveal's suppression is read in the first frames of the opening, which a wait would skip.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect
       .soft(page.locator('#cg-board .group').first())
@@ -723,6 +795,7 @@ test.describe('the reveal', () => {
   test('prefers-reduced-motion suppresses it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await withGroups(page);
+    // A bare tap, not `openBoard` (#1429): the reveal's suppression is read in the first frames of the opening, which a wait would skip.
     await tapOn(page.getByRole('button', { name: 'Full screen' }));
     await expect(page.locator('#cg-board .group').first()).not.toHaveClass(
       /revealing/,
@@ -732,12 +805,14 @@ test.describe('the reveal', () => {
 });
 
 /**
- * Each entry point refuses on its own, and says its own reason. A shared
+ * Export and Print each refuse on their own, and say their own reason. A shared
  * helper asserting "one of them refused" would pass while two of them quietly
  * succeeded, and each of those two puts a wrong answer in front of a class.
  * The two journeys below check every entry point's own refusal, in order.
  */
-test.describe('all three refuse while the groups are out of date', () => {
+test.describe('out-of-date groups: Export and Print refuse, Full screen deals fresh', () => {
+  const board = (page: import('@playwright/test').Page) =>
+    page.locator('#cg-board #cg-results');
   const goStale = async (page: import('@playwright/test').Page) => {
     await rosterOf(page, 12);
     await tapOn(page.locator('#cg-go'));
@@ -793,43 +868,74 @@ test.describe('all three refuse while the groups are out of date', () => {
       .toHaveCount(0);
   });
 
-  // …and each one WORKS again once the groups are fresh, so the refusal is
-  // a gate rather than a wall. Without this a permanently-broken control
-  // would satisfy the refusals above.
-  test('Full screen refuses and says why, then a reshuffle clears it and all three work again', async ({
+  // #1376 (Shyden, 2026-11-30: "don't block opening full screen"): Full
+  // screen is not refused. Out-of-date groups never reach the class: the
+  // board opens on the waiting cards, as before a first deal (#743), and its
+  // Shuffle deals fresh ones. Leaving without a deal puts the page back.
+  // Print, refused above, works again once the deal has made them fresh.
+  test('Full screen opens on out-of-date groups with empty cards, its Shuffle deals fresh ones, and Print works again', async ({
     page,
   }) => {
     await goStale(page);
-    await tapOn(page.getByRole('button', { name: 'Full screen' }));
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
-    await expect
-      .soft(
-        page.getByText(
-          'These groups are out of date. Shuffle again before showing them.',
-        ),
-      )
-      .toBeVisible();
-    await expect
-      .soft(page.getByText(/Shuffle again before showing them/))
-      .toBeVisible();
-    await expect.soft(page.locator('#cg-go')).toBeEnabled();
-    // `#cg-go`, by id. After a successful shuffle its LABEL becomes
-    // "Shuffle again" (classroom-groups.ts sets `goButton.textContent =
-    // t.again`), so asking for it by the name it had at load finds nothing.
-    await tapOn(page.locator('#cg-go'));
+    await chooseSpeed(page, 'skip');
+    const before = await namesByGroup(page.locator('#cg-results'));
+
+    await openBoard(page);
+    await expect.soft(page.locator('#cg-board')).toBeVisible();
     await expect
       .soft(page.getByText(/Shuffle again before showing them/))
       .toHaveCount(0);
+    await expect.soft(board(page).locator('#cg-waiting')).toBeVisible();
+    await expect.soft(board(page).locator('.group .student')).toHaveCount(0);
+    // Student 1 is absent: the other eleven wait to be dealt, and 1 is on
+    // the list marked absent, as the class sees every number (#999; Shyden's
+    // ruling on #1376, 2026-12-01).
+    await expect
+      .soft(board(page).locator('.waiting-student:not(.absent) .number'))
+      .toHaveText(Array.from({ length: 11 }, (_, i) => String(i + 2)));
+    await expect
+      .soft(board(page).locator('.waiting-student.absent .number'))
+      .toHaveText(['1']);
+
+    // Leaving without a deal: the page is as it was, still out of date.
+    await leaveBoard(page);
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+    await expect.soft(page.locator('#cg-results')).toBeVisible();
+    expect
+      .soft(await namesByGroup(page.locator('#cg-results')))
+      .toEqual(before);
+    await expect
+      .soft(page.getByText(/These groups are out of date/))
+      .toBeVisible();
+
+    // Back on the board, its Shuffle deals fresh groups without student 1.
+    await openBoard(page);
+    await expect.soft(board(page).locator('#cg-waiting')).toBeVisible();
+    await tapOn(bar(page).getByRole('button', { name: 'Make Groups' }));
+    await expect
+      .soft(board(page).locator('.group .student.dealt'))
+      .toHaveCount(11);
+    // The absent student is in no group (Shyden, 2026-12-01): the cards hold
+    // exactly the eleven present students, 2-12.
+    expect
+      .soft(
+        (
+          await board(page)
+            .locator('.group .student')
+            .evaluateAll((els) =>
+              els.map((el) => Number((el as HTMLElement).dataset.number)),
+            )
+        ).sort((a, b) => a - b),
+        'the numbers dealt into the groups',
+      )
+      .toEqual(Array.from({ length: 11 }, (_, i) => i + 2));
+    await expect.soft(board(page).locator('#cg-waiting')).toBeHidden();
+    await leaveBoard(page);
     await expect
       .soft(page.getByText(/These groups are out of date/))
       .toHaveCount(0);
 
-    await openBoard(page);
-    await expect.soft(page.locator('#cg-board')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect.soft(page.locator('#cg-board')).toBeHidden();
     await clickable(page, '#cg-print-open');
-
     await tapOn(page.getByRole('button', { name: 'Print' }));
     await expect.soft(page.locator('#cg-print-panel')).toBeVisible();
     await tapOn(
@@ -1365,7 +1471,7 @@ test.describe('absent students on the board (#999)', () => {
       .soft(board(page).locator('#cg-grouped-note'))
       .toHaveText('10 of 12 grouped — numbers 3 and 7 are absent.');
     // The row is the board's: back on the page it is not shown.
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     await expect.soft(page.locator('#cg-results .group').first()).toBeVisible();
     await expect.soft(page.locator('#cg-absent')).toBeHidden();
@@ -1401,7 +1507,7 @@ test.describe('absent students on the board (#999)', () => {
     );
     const row = board(page).locator('#cg-absent');
     await expect.soft(row.locator('.who')).toHaveText(['Ben']);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
     await expect.soft(page.locator('#cg-board #cg-results')).toHaveCount(0);
     const name = page
       .locator('.cg-student')
@@ -1493,6 +1599,478 @@ test.describe('absent students on the board (#999)', () => {
       await expect(board(page).locator('#cg-waiting-absent')).toHaveText(
         sentence,
       );
+    });
+  }
+});
+
+/**
+ * #1338: students read their group from their seats. Each group card on the
+ * board carries a coloured header bar with a shape and the group's number,
+ * the board switches light and dark from its own bar, and a roster with no
+ * names shows the students' numbers first. Measured at three projector sizes,
+ * in both themes, in every language, with ten groups.
+ */
+test.describe('the projected board reads from the back of the room (#1338)', () => {
+  const PROJECTORS = [
+    { width: 1024, height: 768 },
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+  ] as const;
+  const SHAPES = ['●', '▲', '■', '◆', '★', '✚'];
+  const PATHS = {
+    en: '/classroom-groups',
+    id: '/id/classroom-groups',
+    zh: '/zh/classroom-groups',
+    vi: '/vi/classroom-groups',
+    th: '/th/classroom-groups',
+  } as const;
+  const boardSwitch = (page: import('@playwright/test').Page) =>
+    page.locator('#cg-board-bar [data-theme-toggle]');
+  const px = (loc: import('@playwright/test').Locator) =>
+    loc.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+  /** Every part of each card stays inside the card's own box. */
+  const escapes = (page: import('@playwright/test').Page) =>
+    page.locator('#cg-board .group').evaluateAll((cards) =>
+      cards.flatMap((card, i) => {
+        const box = card.getBoundingClientRect();
+        return Array.from(card.querySelectorAll('*')).flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) return [];
+          // Each side it crosses, and by how far, so a failure says where.
+          const sides = [
+            ['left', box.left - r.left],
+            ['right', r.right - box.right],
+            ['top', box.top - r.top],
+            ['bottom', r.bottom - box.bottom],
+          ].filter(([, by]) => (by as number) > 0.5);
+          return sides.length
+            ? [
+                `group ${i + 1}: ${el.className || el.tagName} (${sides
+                  .map(([side, by]) => `${side} ${(by as number).toFixed(1)}px`)
+                  .join(', ')})`,
+              ]
+            : [];
+        });
+      }),
+    );
+
+  test('the board switches light and dark from its own bar, and the page keeps the choice', async ({
+    page,
+  }) => {
+    await withGroups(page, 12);
+    await openBoard(page);
+    const toggle = boardSwitch(page);
+    const html = page.locator('html');
+    await test.step('the switch is on the board, a real target', async () => {
+      await expect.soft(toggle).toBeVisible();
+      const box = await toggle.boundingBox();
+      expect.soft(box).not.toBeNull();
+      if (box) rectAtLeast44Soft(box, 'the board theme switch');
+    });
+    const ground = () =>
+      page
+        .locator('#cg-board')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    const startTheme = await html.getAttribute('data-theme');
+    const startGround = await ground();
+    await test.step('a real click switches the board at once', async () => {
+      await tapOn(toggle);
+      await expect
+        .soft(html)
+        .not.toHaveAttribute('data-theme', startTheme ?? '');
+      expect.soft(await ground()).not.toBe(startGround);
+    });
+    await test.step('a second tap switches it back', async () => {
+      await tapOn(toggle);
+      expect.soft(await ground()).toBe(startGround);
+    });
+    await test.step('dark chosen on the board stays after closing it, and after a reload', async () => {
+      if ((await html.getAttribute('data-theme')) !== 'dark')
+        await tapOn(toggle);
+      await expect.soft(html).toHaveAttribute('data-theme', 'dark');
+      await leaveBoard(page);
+      await expect.soft(page.locator('#cg-board')).toBeHidden();
+      await expect.soft(html).toHaveAttribute('data-theme', 'dark');
+      await page.reload();
+      await expect.soft(html).toHaveAttribute('data-theme', 'dark');
+    });
+  });
+
+  // Split from the test above (#1369): Tab and Space are desktop input.
+  test(
+    "the board's theme switch is reached by Tab, and Space switches it back",
+    {
+      tag: '@desktop',
+      annotation: {
+        type: GROUP_ONLY,
+        description: 'a hardware keyboard: the phones have no Tab key',
+      },
+    },
+    async ({ page }) => {
+      await withGroups(page, 12);
+      await openBoard(page);
+      const toggle = boardSwitch(page);
+      const html = page.locator('html');
+      const ground = () =>
+        page
+          .locator('#cg-board')
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      await tabTo(toggle);
+      await expect.soft(toggle).toBeFocused();
+      // The page may start with no saved choice (it follows the device), so
+      // the switch is judged by the ground it paints and by the choice the
+      // first press saves, which the second press must flip.
+      const startGround = await ground();
+      await page.keyboard.press('Space');
+      expect.soft(await ground()).not.toBe(startGround);
+      const chosen = await html.getAttribute('data-theme');
+      expect
+        .soft(chosen, 'the first Space saves a choice')
+        .toMatch(/^(light|dark)$/);
+      await page.keyboard.press('Space');
+      await expect
+        .soft(html)
+        .toHaveAttribute('data-theme', chosen === 'dark' ? 'light' : 'dark');
+      expect.soft(await ground()).toBe(startGround);
+    },
+  );
+
+  for (const [locale, path] of Object.entries(PATHS)) {
+    test(`${locale}: every group's number reads from the back, in light and dark, at every projector size`, async ({
+      page,
+    }) => {
+      // One class per projector size, both themes read from the board's own
+      // switch: a fresh page per theme as well doubled the setup, and WebKit
+      // ran past the 30s test budget (31.1s on CI, run 46130040267).
+      for (const size of PROJECTORS) {
+        await test.step(`${size.width}x${size.height}: the class is built`, async () => {
+          await atViewport(page, size);
+          await page.goto(path);
+          await makeGroups(page, '40', '4');
+          await openBoard(page, page.locator('#cg-board-open'));
+        });
+        for (const theme of ['light', 'dark'] as const) {
+          await test.step(`${size.width}x${size.height}, ${theme}`, async () => {
+            const html = page.locator('html');
+            if ((await html.getAttribute('data-theme')) !== theme)
+              await tapOn(boardSwitch(page));
+            await expect.soft(html).toHaveAttribute('data-theme', theme);
+
+            const cards = page.locator('#cg-board .group');
+            await expect.soft(cards).toHaveCount(10);
+            await expect
+              .soft(page.locator('#cg-tables'))
+              .toHaveAttribute('data-numbers-only', '');
+            for (const i of [0, 6, 9]) {
+              const card = cards.nth(i);
+              await expect
+                .soft(card)
+                .toHaveAttribute('data-tone', String((i % 6) + 1));
+              await expect
+                .soft(card.locator('.group-shape'))
+                .toHaveText(SHAPES[i % 6]);
+              await expect
+                .soft(card.locator('.group-no'))
+                .toHaveText(String(i + 1));
+            }
+            for (const i of [0, 1, 2, 3, 4, 5]) {
+              const card = cards.nth(i);
+              const no = card.locator('.group-no');
+              const student = card.locator('.student-no').first();
+              await expect.soft(no).toBeVisible();
+              await expect.soft(student).toBeVisible();
+              await expect.soft(card.locator('.who').first()).toBeHidden();
+              const noPx = await px(no);
+              if (size.width === 1024)
+                expect.soft(noPx).toBeGreaterThanOrEqual(48);
+              expect
+                .soft(noPx)
+                .toBeGreaterThanOrEqual(
+                  2 * (await px(card.locator('.who').first())),
+                );
+              expect.soft(await contrastRatio(no)).toBeGreaterThanOrEqual(4.5);
+              expect
+                .soft(await contrastRatio(student))
+                .toBeGreaterThanOrEqual(4.5);
+              // Visually hidden, not removed: Playwright counts its 1px
+              // box as visible, so the box itself is what is measured.
+              const labelBox = await card.locator('.group-label').boundingBox();
+              expect.soft(labelBox?.width ?? 0).toBeLessThanOrEqual(1);
+              expect.soft(labelBox?.height ?? 0).toBeLessThanOrEqual(1);
+              await expect
+                .soft(card.getByRole('heading', { level: 3 }))
+                .toHaveAccessibleName(/\d/);
+            }
+            expect.soft(await escapes(page)).toEqual([]);
+            expect
+              .soft(
+                await page.evaluate(
+                  () => document.documentElement.scrollWidth - innerWidth,
+                ),
+              )
+              .toBeLessThanOrEqual(0);
+          });
+        }
+        await test.step(`${size.width}x${size.height}: the page keeps its own look`, async () => {
+          await leaveBoard(page);
+          await expect.soft(page.locator('#cg-board')).toBeHidden();
+          await expect
+            .soft(page.locator('#cg-results .group-mark').first())
+            .toBeHidden();
+          await expect
+            .soft(page.locator('#cg-results .group-label').first())
+            .toBeVisible();
+        });
+      }
+    });
+  }
+
+  test('a named class shows names under the bar, the long one inside its card, the number twice their size', async ({
+    page,
+  }) => {
+    await atViewport(page, PROJECTORS[0]);
+    await buildRoster(page, [
+      ['M', 'Christopher Wetherington-Smythe'],
+      ['F', 'Ayu Lestari'],
+      ['M', 'Budi Santoso'],
+      ['F', 'Citra Dewi'],
+      ['M', 'Dimas Pratama'],
+      ['F', 'Eka Putri'],
+      ['M'],
+      ['F'],
+    ]);
+    await tapOn(page.getByRole('button', { name: 'Make Groups', exact: true }));
+    await openBoard(page);
+    await expect
+      .soft(page.locator('#cg-tables'))
+      .not.toHaveAttribute('data-numbers-only');
+    const cards = page.locator('#cg-board .group');
+    for (const i of [0, 1]) {
+      const card = cards.nth(i);
+      const who = card.locator('.who').first();
+      await expect.soft(who).toBeVisible();
+      // Shyden, 2026-11-28: a named student's number shows beside the name,
+      // smaller than it.
+      const studentNo = card.locator('.student-no').first();
+      await expect.soft(studentNo).toBeVisible();
+      await expect
+        .soft(studentNo)
+        .toHaveText(
+          (await card
+            .locator('.student')
+            .first()
+            .getAttribute('data-number')) ?? '',
+        );
+      expect.soft(await px(studentNo)).toBeLessThan(await px(who));
+      const noBox = await studentNo.boundingBox();
+      const whoBox = await who.boundingBox();
+      expect.soft((noBox?.x ?? 0) < (whoBox?.x ?? 0)).toBe(true);
+      const noPx = await px(card.locator('.group-no'));
+      expect.soft(noPx).toBeGreaterThanOrEqual(48);
+      expect.soft(noPx).toBeGreaterThanOrEqual(2 * (await px(who)));
+      expect.soft(await px(who)).toBeGreaterThanOrEqual(FLOOR_PX);
+    }
+    await expect
+      .soft(
+        page.locator('#cg-board .who', {
+          hasText: 'Christopher Wetherington-Smythe',
+        }),
+      )
+      .toBeVisible();
+    expect.soft(await escapes(page)).toEqual([]);
+  });
+
+  // Shyden, 2026-11-28: "i still need to keep the other design pieces.
+  // things like absent students, class name, student numbers etc."
+  test('the new board keeps the class name, the absent note and every avatar, in light and dark', async ({
+    page,
+  }) => {
+    await page.goto('/classroom-groups');
+    await typeInto(page.locator('#cg-class'), 'Year 7 Blue');
+    await typeInto(page.locator('#cg-numbers-absent'), '3, 7');
+    await makeGroups(page, '24', '4');
+    await openBoard(page);
+    const html = page.locator('html');
+    for (const theme of ['light', 'dark'] as const) {
+      await test.step(theme, async () => {
+        if ((await html.getAttribute('data-theme')) !== theme)
+          await tapOn(boardSwitch(page));
+        await expect
+          .soft(page.locator('#cg-board #cg-results-h'))
+          .toContainText('Year 7 Blue');
+        await expect
+          .soft(page.locator('#cg-board #cg-grouped-note'))
+          .toBeVisible();
+        await expect
+          .soft(page.locator('#cg-board #cg-grouped-note'))
+          .toContainText('3');
+        await expect
+          .soft(page.locator('#cg-board #cg-grouped-note'))
+          .toContainText('7');
+        const students = page.locator('#cg-board .student');
+        await expect.soft(students).toHaveCount(22);
+        await expect
+          .soft(page.locator('#cg-board .student .avatar'))
+          .toHaveCount(22);
+        await expect
+          .soft(page.locator('#cg-board .student .avatar').first())
+          .toBeVisible();
+        for (const target of [
+          page.locator('#cg-board #cg-results-h'),
+          page.locator('#cg-board #cg-grouped-note'),
+        ])
+          expect.soft(await contrastRatio(target)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  });
+});
+
+// #1339: the "All together" celebration, timed to the Jackpot ending's three
+// fanfare stages. `#cg-results` carries `data-celebrating` while it runs and
+// `data-celebration-stage` (1-3) as each stage fires; it moves to the board
+// with the results, so the board's results are what is read here.
+test.describe('the celebration when the results land', () => {
+  const results = (page: import('@playwright/test').Page) =>
+    page.locator('#cg-board #cg-results');
+  /** Shuffle again from the bar, waking it first with a tap on the board
+   *  when it has faded, as a teacher would. */
+  const shuffleOnBoard = async (page: import('@playwright/test').Page) => {
+    if (/\bfaded\b/.test((await bar(page).getAttribute('class')) ?? '')) {
+      await tapOn(page.locator('#cg-board'), { position: { x: 50, y: 300 } });
+      await expect(bar(page)).not.toHaveClass(/faded/);
+    }
+    await tapOn(bar(page).getByRole('button', { name: 'Shuffle again' }));
+  };
+  const celebrating = (page: import('@playwright/test').Page) =>
+    expect(results(page)).toHaveAttribute('data-celebrating', '', {
+      timeout: 20000,
+    });
+
+  // One board, three endings: one watched to its third stage, one cut short
+  // by Shuffle again, one cut short by Exit. Each cut is checked against a
+  // celebration and a sound proved running first.
+  test('confetti, a wave, a shine and fireworks play, and Shuffle again or Exit stops them and the sound at once', async ({
+    page,
+  }) => {
+    await installSourceRecorder(page);
+    await withGroups(page);
+    await openBoard(page);
+    await shuffleOnBoard(page);
+    await celebrating(page);
+    await expect
+      .soft(results(page))
+      .toHaveAttribute('data-celebration-stage', '3', { timeout: 5000 });
+    await expect.soft(results(page).locator('canvas.cel')).toBeVisible();
+    await expect
+      .soft(results(page).locator('.group.cel-wave'))
+      .not.toHaveCount(0);
+    await expect
+      .soft(results(page).locator('.group-mark.cel-shine'))
+      .not.toHaveCount(0);
+    await expect
+      .soft(results(page).locator('.group.cel-glow'))
+      .not.toHaveCount(0);
+    await shoot(
+      page,
+      'the board celebrating its results',
+      page.locator('#cg-board'),
+    );
+    // The canvas never takes a tap: Shuffle again, under it, still works.
+    await expect
+      .soft(results(page).locator('canvas.cel'))
+      .toHaveCSS('pointer-events', 'none');
+
+    await markSources(page);
+    expect(await markedStillSounding(page)).toBeGreaterThan(0);
+    await shuffleOnBoard(page);
+    await expect
+      .soft(results(page))
+      .not.toHaveAttribute('data-celebrating', { timeout: 1000 });
+    await expect
+      .soft(results(page).locator('.cel-wave, .cel-shine, .cel-glow'))
+      .toHaveCount(0);
+    await expect
+      .poll(() => markedStillSounding(page), { timeout: 1000 })
+      .toBe(0);
+
+    await celebrating(page);
+    await markSources(page);
+    expect(await markedStillSounding(page)).toBeGreaterThan(0);
+    await leaveBoard(page);
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+    await expect
+      .soft(page.locator('#cg-results'))
+      .not.toHaveAttribute('data-celebrating', { timeout: 1000 });
+    await expect
+      .soft(page.locator('.cel-wave, .cel-shine, .cel-glow, canvas.cel'))
+      .toHaveCount(0);
+    await expect
+      .poll(() => markedStillSounding(page), { timeout: 1000 })
+      .toBe(0);
+  });
+
+  test('with reduced motion, only the glow shows and the canvas draws nothing', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await withGroups(page);
+    await openBoard(page);
+    await shuffleOnBoard(page);
+    await celebrating(page);
+    await expect
+      .soft(results(page))
+      .toHaveAttribute('data-celebration-stage', '3', { timeout: 5000 });
+    await expect
+      .soft(results(page).locator('.group.cel-glow'))
+      .not.toHaveCount(0);
+    await expect
+      .soft(results(page).locator('.cel-wave, .cel-shine'))
+      .toHaveCount(0);
+    const canvas = results(page).locator('canvas.cel');
+    await expect.soft(canvas).toHaveCount(1);
+    expect
+      .soft(
+        await canvas.evaluate((el) => {
+          const c = el as HTMLCanvasElement;
+          const ctx = c.getContext('2d');
+          if (!ctx || c.width === 0 || c.height === 0) return -1;
+          const { data } = ctx.getImageData(0, 0, c.width, c.height);
+          let painted = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i] !== 0) painted++;
+          return painted;
+        }),
+        'painted pixels on the canvas (-1: no canvas to read)',
+      )
+      .toBe(0);
+  });
+
+  for (const theme of THEMES) {
+    test(`every name stays readable while the cards glow and after, in ${theme}`, async ({
+      page,
+    }) => {
+      await withGroups(page);
+      await emulateTheme(page, theme);
+      await openBoard(page);
+      await shuffleOnBoard(page);
+      await celebrating(page);
+      await expect
+        .soft(results(page))
+        .toHaveAttribute('data-celebration-stage', '3', { timeout: 5000 });
+      const names = results(page).locator('.student');
+      for (const target of await names.all()) {
+        expect
+          .soft(await contrastRatio(target), 'while glowing')
+          .toBeGreaterThanOrEqual(4.5);
+      }
+      await expect(results(page)).not.toHaveAttribute('data-celebrating', {
+        timeout: 15000,
+      });
+      for (const target of await names.all()) {
+        expect
+          .soft(await contrastRatio(target), 'after')
+          .toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 });

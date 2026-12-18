@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chromium } from '@playwright/test';
+import { ASTRO_CLI, NODE } from './programs.mjs';
 
 const PORT = 4329;
 const ORIGIN = `http://localhost:${PORT}`;
@@ -20,12 +21,9 @@ const START_CEILING_MS = 30_000;
 
 /** The paths to capture, read from the site's own list. */
 async function previewPaths() {
-  const { LOCALES } = await import('../src/lib/i18n/locales.ts');
-  const { PREVIEW_PAGES, previewImageFor, PREVIEW_WIDTH, PREVIEW_HEIGHT } =
+  const { PREVIEW_PATHS, previewImageFor, PREVIEW_WIDTH, PREVIEW_HEIGHT } =
     await import('../src/lib/preview-image.ts');
-  const pages = LOCALES.flatMap((locale) =>
-    PREVIEW_PAGES.map((page) => (locale === 'en' ? page : `/${locale}${page}`)),
-  );
+  const pages = PREVIEW_PATHS;
   return {
     shots: pages.map((path) => ({ path, image: previewImageFor(path) })),
     viewport: { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT },
@@ -57,8 +55,8 @@ async function main() {
   }
   const { shots, viewport } = await previewPaths();
   const server = spawn(
-    'npx',
-    ['astro', 'preview', '--port', String(PORT), '--host', 'localhost'],
+    NODE,
+    [ASTRO_CLI, 'preview', '--port', String(PORT), '--host', 'localhost'],
     { stdio: 'ignore' },
   );
   try {

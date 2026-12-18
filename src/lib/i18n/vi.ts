@@ -231,8 +231,6 @@ export const vi: Catalogue = {
     'Các nhóm này đã lỗi thời. Hãy trộn lại trước khi lưu chúng.',
   staleRefusePrint:
     'Các nhóm này đã lỗi thời. Hãy trộn lại trước khi in chúng.',
-  staleRefuseBoard:
-    'Các nhóm này đã lỗi thời. Hãy trộn lại trước khi hiển thị chúng.',
   errors: {
     NO_STUDENTS:
       'Thêm một số học sinh vào, hoặc đảm bảo rằng ít nhất một trong số các em đó không bị ghi là vắng mặt.',

@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { messageOf } from './errors.mjs';
+import { GIT } from './programs.mjs';
 
 /** The directories whose files a visitor receives. */
 export const VISITOR_PREFIXES = Object.freeze([
@@ -86,7 +87,7 @@ export const readCommits = ({ base, head, git }) => {
     const [, ...parents] = git(['rev-list', '--parents', '-n', '1', sha])
       .trim()
       .split(' ');
-    const [first] = parents;
+    const first = parents.at(0);
     if (first === undefined || parents.length > 2)
       throw new Error(
         `release-inventory: ${sha} has ${parents.length} parents; a release reads merges (2) and squashes (1), and anything else needs its own rule`,
@@ -120,7 +121,7 @@ export const inventoryOf = (commits) =>
       const lead = /^(\d+)-/.exec(merge[2] ?? '');
       ticket = lead ? Number(lead[1]) : null;
     } else if (refs.length > 0) {
-      pr = refs[refs.length - 1] ?? null;
+      pr = refs.at(-1) ?? null;
       ticket = refs.length > 1 ? (refs[0] ?? null) : null;
     }
     return {
@@ -140,20 +141,49 @@ export const inventoryOf = (commits) =>
             file.includes('/') ? file.slice(0, file.indexOf('/')) : '(root)',
           ),
         ),
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     };
   });
+
+/**
+ * What a commit name given on the command line may be spelled with: a SHA, a
+ * branch or tag (`release/2026-11-26`), `HEAD`, and the `~`/`^` that walk back
+ * from one. It must not start with `-`, which git would read as an option
+ * (SonarCloud's S8705, #1275).
+ */
+const COMMIT_NAME = /^[A-Za-z0-9][\w./~^-]*$/;
+
+/**
+ * `ref` when it is spelled as a commit name; otherwise a refusal naming it.
+ *
+ * @param {string} ref
+ * @returns {string}
+ */
+const commitName = (ref) => {
+  if (!COMMIT_NAME.test(ref)) {
+    throw new Error(
+      `release-inventory: ${JSON.stringify(ref)} is not a commit name: pass a SHA, a branch or HEAD`,
+    );
+  }
+  return ref;
+};
 
 /**
  * @param {{ base: string, head: string, git: Git }} input
  * @returns {{ base: string, head: string, entries: Entry[] }}
  */
 export const inventoryFor = ({ base, head, git }) => {
+  // Both are checked before git runs at all (#1275).
+  const names = [commitName(base), commitName(head)];
   /** @param {string} ref */
   const full = (ref) =>
-    git(['rev-parse', '--verify', `${ref}^{commit}`]).trim();
-  const from = full(base);
-  const to = full(head);
+    git([
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      `${ref}^{commit}`,
+    ]).trim();
+  const [from = '', to = ''] = names.map(full);
   return {
     base: from,
     head: to,
@@ -274,10 +304,23 @@ export const releaseTests = (files, read) =>
     capturingLines(file, read(file)).map((line) => `${file}:${line}`),
   );
 
+/**
+ * The e2e spec files git tracks, in a stable order: only those directly under
+ * `tests/e2e/`. The capture runs what is committed, and git's list cannot
+ * disagree with that, where a directory read can.
+ * @param {Git} git
+ * @returns {string[]}
+ */
+export const trackedSpecs = (git) =>
+  git(['ls-files', '-z', '--', 'tests/e2e/*.spec.ts'])
+    .split('\0')
+    .filter((file) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(file))
+    .sort((a, b) => a.localeCompare(b));
+
 const USAGE =
   'usage: release-inventory.mjs --base <sha> --head <sha> | --tests';
 
-const main = () => {
+export const main = () => {
   /** @type {{ base?: string, head?: string, tests?: boolean }} */
   let values;
   try {
@@ -295,17 +338,12 @@ const main = () => {
   }
   /** @type {Git} */
   const git = (args) =>
-    execFileSync('git', args, {
+    execFileSync(GIT, args, {
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024,
     });
   if (values.tests) {
-    // The specs git tracks: the capture runs what is committed, and git's list
-    // cannot disagree with that, where a directory read can.
-    const files = git(['ls-files', '-z', '--', 'tests/e2e/*.spec.ts'])
-      .split('\0')
-      .filter((file) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(file))
-      .sort();
+    const files = trackedSpecs(git);
     const selection = releaseTests(files, (file) => readFileSync(file, 'utf8'));
     if (selection.length === 0) {
       console.error(

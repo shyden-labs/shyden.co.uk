@@ -56,6 +56,7 @@ import { desktopContainerArgv, desktopImage } from './desktop-container.mjs';
 import { constants } from 'node:os';
 import { die, messageOf } from './errors.mjs';
 import { adb, androidAbsence } from './adb.mjs';
+import { ANDROID_RUN_FILES } from './phone-files.mjs';
 import { listDevices, pickIphone } from './devicectl.mjs';
 import { startWda } from './wda.mjs';
 import {
@@ -72,6 +73,15 @@ import path from 'node:path';
 import { deviceTargets, evenTotals } from './even-totals.mjs';
 import { fileURLToPath } from 'node:url';
 import { VITEST_EVIDENCE_REPORT } from './evidence-files.mjs';
+import {
+  DOCKER,
+  LSOF,
+  NODE,
+  NPM_CLI,
+  PLAYWRIGHT_CLI,
+  PS,
+  VITEST_CLI,
+} from './programs.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4321;
@@ -314,7 +324,69 @@ function waitForClose(child, command, args) {
  */
 async function runTagged(tag, command, args, opts) {
   const child = spawnTagged(tag, command, args, opts);
-  return waitForClose(child, command, args);
+  const closed = waitForClose(child, command, args);
+  // #1340: registered until it closes, so an interrupted run can stop it.
+  const handle = {
+    pid: child.pid ?? -1,
+    kill: (/** @type {NodeJS.Signals} */ signal) => child.kill(signal),
+    exited: closed.then(
+      () => undefined,
+      () => undefined,
+    ),
+  };
+  runningGroups.add(handle);
+  try {
+    return await closed;
+  } finally {
+    runningGroups.delete(handle);
+  }
+}
+
+/**
+ * @typedef {{ pid: number, kill: (signal: NodeJS.Signals) => boolean, exited: Promise<void> }} GroupRun
+ */
+
+/** @type {Set<GroupRun>} Every test run this script started and is still waiting for (#1340). */
+const runningGroups = new Set();
+
+/** How long a group run has after SIGINT before it is killed (#1340). */
+export const GROUP_STOP_CEILING_MS = 10_000;
+
+/**
+ * Stops every group test run still running: SIGINT, then a wait for it to
+ * exit; one that outlives `ceilingMs` is named and sent SIGKILL (#1340). On
+ * 2026-11-28 a SIGINT to this script left the Android group's Playwright
+ * running, re-parented to pid 1, still driving the phone.
+ *
+ * @param {Set<GroupRun>} running
+ * @param {{ ceilingMs?: number, write?: (line: string) => void }} [options]
+ */
+export async function stopGroupRuns(
+  running,
+  {
+    ceilingMs = GROUP_STOP_CEILING_MS,
+    write = (line) => process.stderr.write(line),
+  } = {},
+) {
+  await Promise.all(
+    [...running].map(async (run) => {
+      running.delete(run);
+      run.kill('SIGINT');
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let timer;
+      const timedOut = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(true), ceilingMs);
+      });
+      const late = await Promise.race([run.exited.then(() => false), timedOut]);
+      clearTimeout(timer);
+      if (late) {
+        write(
+          `cleanup: group test run pid ${run.pid} did not exit within ${ceilingMs} ms of SIGINT; sent SIGKILL\n`,
+        );
+        run.kill('SIGKILL');
+      }
+    }),
+  );
 }
 
 /**
@@ -345,7 +417,7 @@ function readJson(file, description) {
 export function pidsListeningOnPort(port) {
   try {
     const out = execFileSync(
-      'lsof',
+      LSOF,
       ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'],
       { encoding: 'utf8' },
     );
@@ -405,7 +477,7 @@ function portHolders(port) {
   return pidsListeningOnPort(port).map((pid) => {
     let command = 'unknown';
     try {
-      command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], {
+      command = execFileSync(PS, ['-o', 'command=', '-p', String(pid)], {
         encoding: 'utf8',
       }).trim();
     } catch {
@@ -666,7 +738,7 @@ async function startDashboard() {
 
   let child;
   try {
-    child = spawn('node', ['scripts/dashboard.mjs'], {
+    child = spawn(NODE, ['scripts/dashboard.mjs'], {
       cwd: ROOT,
       env: process.env,
       detached: true,
@@ -899,12 +971,28 @@ function neverWritten(name, code, reportFile) {
 
 /**
  * What a Playwright group proved, from its exit code and its JSON report
- * (`null` when none was written). `reportFile` only names the report.
+ * (`null` when none was written). `reportFile` only names the report. When a
+ * failed settings walk stopped the run (#1272), `stoppedBecause` is its
+ * reason: the group fails, and that reason is the one it gives.
  *
+ * @param {{ name: string, code: number | null, report: unknown,
+ *   reportFile: string, stoppedBecause?: string }} group
+ */
+export function playwrightVerdict(group) {
+  const verdict = verdictFromReport(group);
+  if (group.stoppedBecause === undefined) return verdict;
+  return {
+    ...verdict,
+    status: 'failed',
+    reason: `${group.stoppedBecause} (process exit code ${group.code})`,
+  };
+}
+
+/**
  * @param {{ name: string, code: number | null, report: unknown,
  *   reportFile: string }} group
  */
-export function playwrightVerdict({ name, code, report, reportFile }) {
+function verdictFromReport({ name, code, report, reportFile }) {
   if (report === null) return neverWritten(name, code, reportFile);
   const description = `${name}'s Playwright report`;
   /** @param {string} key */
@@ -927,6 +1015,18 @@ export function playwrightVerdict({ name, code, report, reportFile }) {
     retried,
     retriedNote: crashNote,
   });
+}
+
+/**
+ * The reason a failed settings walk left in `file` when it stopped the run
+ * (#1272), or undefined when no walk stopped it.
+ *
+ * @param {string} file
+ * @returns {string | undefined}
+ */
+export function readStopReason(file) {
+  if (!existsSync(file)) return undefined;
+  return readFileSync(file, 'utf8').trim();
 }
 
 /**
@@ -997,7 +1097,7 @@ export function vitestVerdict({ name, code, report, reportFile }) {
   const skippedByDesign = count('numPendingTests') + count('numTodoTests');
   const success = /** @type {Record<string, unknown>} */ (report).success;
   if (typeof success !== 'boolean') {
-    throw new Error(
+    throw new TypeError(
       `expected ${description} to say true or false at success -- got ${JSON.stringify(success)}`,
     );
   }
@@ -1039,6 +1139,33 @@ export async function contained(name, run) {
   }
 }
 
+/** Playwright's arguments for the desktop group, inside its container. */
+export function desktopPlaywrightArgs() {
+  return [
+    '--config=playwright.config.ts',
+    // list,json: unchanged from before this task -- terminal output and
+    // the JSON summary this script itself reads are exactly as they
+    // were. html + the jsonl reporter are ADDITIONS for the dashboard
+    // only (task brief step 3: "keep the existing --reporter=list,json
+    // behaviour alongside the new one"). Neither playwright.config.ts
+    // nor playwright.device.config.ts needed a change to support this --
+    // Playwright's CLI resolves a non-built-in reporter id via
+    // `path.resolve(process.cwd(), id)` (node_modules/playwright/lib/cli/testActions.js,
+    // `resolveReporter`), so a relative path on this same flag is enough;
+    // measured directly against this exact invocation shape before being
+    // trusted, not assumed.
+    '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
+    // One worker. The group runs in Colima's 2 GB machine, and at two
+    // workers a WebKit page of 0.5-0.6 GB each beside Playwright and the
+    // preview server ran it out of memory: the kernel killed 12 WebKit
+    // pages, one Firefox and finally Playwright itself
+    // (shyden-labs/shyden.co.uk#1341, one worker ruled by Shyden
+    // 2026-11-28). Earlier, three workers pushed the laptop into swap
+    // (shyden-labs/shyden.co.uk#1021).
+    '--workers=1',
+  ];
+}
+
 async function runDesktopGroup() {
   const name = 'desktop';
   const reportFile = REPORT_FILES.desktop;
@@ -1053,31 +1180,11 @@ async function runDesktopGroup() {
   );
   const { code } = await runTagged(
     name,
-    'docker',
+    DOCKER,
     desktopContainerArgv({
       root: ROOT,
       image,
-      playwrightArgs: [
-        '--config=playwright.config.ts',
-        // list,json: unchanged from before this task -- terminal output and
-        // the JSON summary this script itself reads are exactly as they
-        // were. html + the jsonl reporter are ADDITIONS for the dashboard
-        // only (task brief step 3: "keep the existing --reporter=list,json
-        // behaviour alongside the new one"). Neither playwright.config.ts
-        // nor playwright.device.config.ts needed a change to support this --
-        // Playwright's CLI resolves a non-built-in reporter id via
-        // `path.resolve(process.cwd(), id)` (node_modules/playwright/lib/cli/testActions.js,
-        // `resolveReporter`), so a relative path on this same flag is enough;
-        // measured directly against this exact invocation shape before being
-        // trusted, not assumed.
-        '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
-        // Two workers, not Playwright's default of half the cores (3 on the
-        // 6-core, 8 GB laptop): at 3, five engines pushed it into swap, local
-        // file serving slowed from 8 ms to 490 ms, and a chromium page stopped
-        // answering for 28 s (shyden-labs/shyden.co.uk#1021, ruled laptop load
-        // by Shyden 2026-11-02).
-        '--workers=2',
-      ],
+      playwrightArgs: desktopPlaywrightArgs(),
       env: {
         ...passed,
         PW_REUSE_SERVER: '1',
@@ -1108,6 +1215,66 @@ async function runDesktopGroup() {
   };
 }
 
+/**
+ * The Android group's suite: Playwright's own entry file under node, never
+ * `npx` found on PATH (SonarCloud S4036, #1295). See runDesktopGroup's
+ * comment on the reporters: html + jsonl-reporter are additive, list+json are
+ * unchanged, no config file needed a change.
+ *
+ * @returns {{ command: string, args: string[] }}
+ */
+/**
+ * `npm run <args>` as npm's own entry file under node, never `npm` found on
+ * PATH (#1294): the run's build and its preview server.
+ *
+ * @param {readonly string[]} args
+ * @returns {{ command: string, args: string[] }}
+ */
+export const npmRunCommand = (args) => ({
+  command: NODE,
+  args: [NPM_CLI, 'run', ...args],
+});
+
+export const androidGroupCommand = () => ({
+  command: NODE,
+  args: [
+    PLAYWRIGHT_CLI,
+    'test',
+    '--config=playwright.device.config.ts',
+    '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
+  ],
+});
+
+/**
+ * The iPhone group's suite: Vitest's own entry file under node, never `npx`
+ * (#1295), writing its JSON report to `reportFile`.
+ *
+ * @param {string} reportFile
+ * @returns {{ command: string, args: string[] }}
+ */
+export const iosGroupCommand = (reportFile) => ({
+  command: NODE,
+  args: [
+    VITEST_CLI,
+    'run',
+    '--config=vitest.ios.config.ts',
+    '--reporter=verbose',
+    '--reporter=json',
+    `--outputFile.json=${reportFile}`,
+    // Additive, same as the two Playwright groups' jsonl reporter --
+    // verbose+json are unchanged. The leading "./" is load-bearing, not
+    // decorative: vitest's own CLI-to-config resolution
+    // (node_modules/vitest/dist/chunks/coverage.DM_a_rWm.js, the block
+    // starting "// ./reporter.js || ../reporter.js, but not
+    // .reporters/reporter.js") only treats a --reporter value as a file
+    // path when it matches /^\.\.?\//; a bare path is treated as a
+    // reporter NAME and fails to resolve. Measured, not assumed -- see
+    // tests/reporters/jsonl-vitest.ts's own module doc. No change to
+    // vitest.ios.config.ts needed.
+    '--reporter=./tests/reporters/jsonl-vitest.ts',
+  ],
+});
+
 async function runAndroidGroup() {
   const name = 'android';
   const startedAt = Date.now();
@@ -1129,35 +1296,30 @@ async function runAndroidGroup() {
   }
 
   const reportFile = REPORT_FILES.android;
-  const { code } = await runTagged(
-    name,
-    'npx',
-    [
-      'playwright',
-      'test',
-      '--config=playwright.device.config.ts',
-      // See runDesktopGroup's identical comment: html + jsonl-reporter are
-      // additive, list+json are unchanged, no config file needed a change.
-      '--reporter=list,json,html,./tests/reporters/jsonl-reporter.ts',
-    ],
-    {
-      env: {
-        ...process.env,
-        PW_REUSE_SERVER: '1',
-        PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
-        DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
-        DASHBOARD_GROUP: name,
-        PLAYWRIGHT_HTML_OUTPUT_DIR: REPORT_DIR[name],
-        PLAYWRIGHT_HTML_OPEN: 'never',
-      },
+  // A stuck settings walk leaves its reason here as it stops the run (#1272);
+  // one left by an earlier run must not be read as this run's.
+  const stopFile = path.join(TEST_RESULTS_DIR, 'android-stop.txt');
+  if (existsSync(stopFile)) unlinkSync(stopFile);
+  const android = androidGroupCommand();
+  const { code } = await runTagged(name, android.command, android.args, {
+    env: {
+      ...process.env,
+      DEVICE_RUN_STOP_FILE: stopFile,
+      PW_REUSE_SERVER: '1',
+      PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
+      DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
+      DASHBOARD_GROUP: name,
+      PLAYWRIGHT_HTML_OUTPUT_DIR: REPORT_DIR[name],
+      PLAYWRIGHT_HTML_OPEN: 'never',
     },
-  );
+  });
   return {
     ...playwrightVerdict({
       name,
       code,
       report: reportAt(reportFile, `${name}'s Playwright JSON report`),
       reportFile: path.relative(ROOT, reportFile),
+      stoppedBecause: readStopReason(stopFile),
     }),
     durationMs: Date.now() - startedAt,
   };
@@ -1199,6 +1361,7 @@ async function runIosGroup() {
   let wda;
   try {
     wda = await startWda({ udid: found.device.udid });
+    runningWda.add(wda);
   } catch (error) {
     const reason = `WebDriverAgent did not start: ${messageOf(error)}`;
     process.stdout.write(`[${name}] ${reason}\n`);
@@ -1213,40 +1376,19 @@ async function runIosGroup() {
     };
   }
   process.stdout.write(`[${name}] WebDriverAgent ready at ${wda.url}\n`);
+  const ios = iosGroupCommand(reportFile);
   let code;
   try {
-    ({ code } = await runTagged(
-      name,
-      'npx',
-      [
-        'vitest',
-        'run',
-        '--config=vitest.ios.config.ts',
-        '--reporter=verbose',
-        '--reporter=json',
-        `--outputFile.json=${reportFile}`,
-        // Additive, same as the two Playwright groups' jsonl reporter --
-        // verbose+json are unchanged. The leading "./" is load-bearing, not
-        // decorative: vitest's own CLI-to-config resolution
-        // (node_modules/vitest/dist/chunks/coverage.DM_a_rWm.js, the block
-        // starting "// ./reporter.js || ../reporter.js, but not
-        // .reporters/reporter.js") only treats a --reporter value as a file
-        // path when it matches /^\.\.?\//; a bare path is treated as a
-        // reporter NAME and fails to resolve. Measured, not assumed -- see
-        // tests/reporters/jsonl-vitest.ts's own module doc. No change to
-        // vitest.ios.config.ts needed.
-        '--reporter=./tests/reporters/jsonl-vitest.ts',
-      ],
-      {
-        env: {
-          ...process.env,
-          DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
-          DASHBOARD_GROUP: name,
-          WDA_URL: wda.url,
-        },
+    ({ code } = await runTagged(name, ios.command, ios.args, {
+      env: {
+        ...process.env,
+        DASHBOARD_JSONL_FILE: DASHBOARD_JSONL_FILE[name],
+        DASHBOARD_GROUP: name,
+        WDA_URL: wda.url,
       },
-    ));
+    }));
   } finally {
+    runningWda.delete(wda);
     await wda.stop();
   }
   const durationMs = Date.now() - startedAt;
@@ -1288,8 +1430,8 @@ async function runIosGroup() {
 // ── cleanup: always runs, whatever happened above ───────────────────────
 
 /**
- * The `adb` calls the end-of-run cleanup makes: both tunnels removed when the
- * Android group is in the run, and none at all otherwise. An iOS-only run
+ * The `adb` calls the end-of-run cleanup makes: both tunnels and every file
+ * the run wrote on the phone removed when the Android group is in the run, and none at all otherwise. An iOS-only run
  * (`--ios`, on a simulator) touches no USB device, so it must not remove
  * another session's Android tunnels (#1163). `adb forward/reverse
  * --remove-all` exit 0 on a device with nothing mapped, so an Android run
@@ -1303,7 +1445,194 @@ export function adbCleanupCalls(groupNames) {
   return [
     ['forward', '--remove-all'],
     ['reverse', '--remove-all'],
+    // What the run wrote on the phone, gone with it (#1326): `rm -f` and
+    // `rm -rf` exit 0 when a path is already absent.
+    [
+      'shell',
+      'rm',
+      '-f',
+      ANDROID_RUN_FILES.uiDump,
+      ANDROID_RUN_FILES.walkScreenshot,
+    ],
+    ['shell', 'rm', '-rf', ANDROID_RUN_FILES.downloads],
+    ['shell', 'rm', '-rf', ANDROID_RUN_FILES.uiautomatorCache],
   ];
+}
+
+/**
+ * The Chrome tabs this run opened, from the DevTools target list read at
+ * the end of the run and the tab ids read at its start (#1326). A tab open
+ * before the run is the phone owner's and stays; only page targets count.
+ * A tab is the run's only when it is also on the run's own origin, or the
+ * run's blank keeper: a tab of the owner's that came back with a new id
+ * (reloaded or restored) is on some other site, and stays (2026-11-28 proof
+ * run: 50 tabs before, 49 after).
+ * A listing that is not a list of targets throws, so a misread never
+ * passes for "nothing to close".
+ *
+ * @param {readonly string[]} beforeIds
+ * @param {unknown} listing
+ * @param {string} runOrigin the origin the run's pages are served from
+ * @returns {string[]}
+ */
+export function tabsOpenedByRun(beforeIds, listing, runOrigin) {
+  if (!Array.isArray(listing))
+    throw new Error(
+      `expected the DevTools target list to be a list -- got ${JSON.stringify(listing)}`,
+    );
+  const before = new Set(beforeIds);
+  return listing.flatMap((target) =>
+    target &&
+    typeof target === 'object' &&
+    target.type === 'page' &&
+    typeof target.id === 'string' &&
+    !before.has(target.id) &&
+    typeof target.url === 'string' &&
+    (target.url === 'about:blank' || originOf(target.url) === runOrigin)
+      ? [target.id]
+      : [],
+  );
+}
+
+/** @param {string} url */
+const originOf = (url) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+};
+
+/** The origin the device run's pages are served from. */
+const RUN_ORIGIN = `http://localhost:${PORT}`;
+
+const DEVTOOLS = 'http://127.0.0.1:9222';
+
+/** The phone's Chrome DevTools target list, over the run's own tunnel. */
+async function chromeTargets() {
+  adb(['forward', 'tcp:9222', 'localabstract:chrome_devtools_remote']);
+  const response = await fetch(`${DEVTOOLS}/json/list`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  return response.json();
+}
+
+/**
+ * Every page tab's id in a DevTools target list, whatever its origin.
+ * @param {unknown} listing
+ * @returns {string[]}
+ */
+const pageIds = (listing) => {
+  if (!Array.isArray(listing))
+    throw new Error(
+      `expected the DevTools target list to be a list -- got ${JSON.stringify(listing)}`,
+    );
+  return listing.flatMap((target) =>
+    target && target.type === 'page' && typeof target.id === 'string'
+      ? [target.id]
+      : [],
+  );
+};
+
+/**
+ * Whether Chrome runs on the phone, read from
+ * `adb shell 'pidof com.android.chrome; echo exit=$?'`: a pid means running,
+ * pidof's exit 1 with nothing printed means stopped, and anything else is
+ * refused, quoted, rather than guessed (#1337).
+ *
+ * @param {string} output
+ * @returns {'running' | 'stopped'}
+ */
+export function chromeProcessState(output) {
+  const lines = output
+    .trim()
+    .split('\n')
+    .map((line) => line.trim());
+  const exit = lines.at(-1);
+  const printed = lines.slice(0, -1).filter((line) => line !== '');
+  if (
+    exit === 'exit=0' &&
+    printed.length > 0 &&
+    printed.every((l) => /^\d+( \d+)*$/.test(l))
+  )
+    return 'running';
+  if (exit === 'exit=1' && printed.length === 0) return 'stopped';
+  throw new Error(
+    `could not tell whether Chrome runs from pidof: ${JSON.stringify(output)}`,
+  );
+}
+
+/**
+ * The tabs to leave after the run (#1326, #1337). With Chrome stopped there
+ * are none, so DevTools is not asked: its socket exists only while Chrome
+ * runs. When either read fails the tabs stay unknown, and the cleanup closes
+ * nothing.
+ *
+ * @param {{ chromeState: () => 'running' | 'stopped', list: () => Promise<unknown> }} reads
+ * @returns {Promise<{ ids: string[] } | { unknown: string }>}
+ */
+export async function readTabsBefore({ chromeState, list }) {
+  try {
+    if (chromeState() === 'stopped') return { ids: [] };
+    return { ids: pageIds(await list()) };
+  } catch (error) {
+    return { unknown: messageOf(error) };
+  }
+}
+
+/** @type {string[] | undefined} The tab ids open before this run. */
+let tabsBeforeRun;
+
+/** Reads the tabs open before the run, so the cleanup can leave them (#1326). */
+async function readTabsBeforeRun() {
+  const before = await readTabsBefore({
+    chromeState: () =>
+      chromeProcessState(
+        adb(['shell', 'pidof com.android.chrome; echo exit=$?']),
+      ),
+    list: chromeTargets,
+  });
+  if ('ids' in before) {
+    tabsBeforeRun = before.ids;
+    return;
+  }
+  process.stderr.write(
+    `tabs: could not read Chrome's open tabs before the run, so none will be closed after it: ${before.unknown}\n`,
+  );
+}
+
+/** Closes the tabs this run opened, and no other (#1326). */
+async function closeRunTabs() {
+  if (tabsBeforeRun === undefined) {
+    process.stderr.write(
+      "cleanup: Chrome's tabs before the run were not read, so no tab is closed\n",
+    );
+    return;
+  }
+  let opened;
+  try {
+    opened = tabsOpenedByRun(tabsBeforeRun, await chromeTargets(), RUN_ORIGIN);
+  } catch (error) {
+    process.stderr.write(
+      `cleanup: could not list Chrome's tabs, so the run's tabs stay open: ${messageOf(error)}\n`,
+    );
+    return;
+  }
+  for (const id of opened) {
+    try {
+      const response = await fetch(`${DEVTOOLS}/json/close/${id}`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      process.stderr.write(
+        `cleanup: could not close the run's Chrome tab ${id}: ${messageOf(error)}\n`,
+      );
+    }
+  }
+  process.stdout.write(
+    `cleanup: closed ${opened.length} Chrome tab(s) the run opened\n`,
+  );
 }
 
 /** @param {readonly string[]} groupNames */
@@ -1428,7 +1757,10 @@ let runGroupNames = [];
 export function once(task) {
   /** @type {{ value: T } | undefined} */
   let ran;
-  return () => (ran ??= { value: task() }).value;
+  return () => {
+    ran ??= { value: task() };
+    return ran.value;
+  };
 }
 
 /**
@@ -1443,7 +1775,41 @@ export function exitCodeFor(signal) {
   return 128 + constants.signals[signal];
 }
 
+/**
+ * Every WebDriverAgent this run has started and not yet stopped. The iOS
+ * group's `finally` stops its own, but a signal ends the process with
+ * `process.exit`, which runs no `finally`: measured 2026-11-28, a Ctrl-C left
+ * xcodebuild running and the runner installed on the iPhone (#1326).
+ *
+ * @type {Set<{ stop(): Promise<void> }>}
+ */
+const runningWda = new Set();
+
+/**
+ * Stops each handle in `running` and forgets it, writing a failure for any
+ * that would not stop and carrying on with the rest.
+ *
+ * @param {Set<{ stop(): Promise<void> }>} running
+ * @param {(line: string) => void} [write]
+ * @returns {Promise<void>}
+ */
+export async function stopStarted(
+  running,
+  write = (line) => process.stderr.write(line),
+) {
+  for (const handle of [...running]) {
+    running.delete(handle);
+    try {
+      await handle.stop();
+    } catch (error) {
+      write(`cleanup: failed to stop WebDriverAgent: ${messageOf(error)}\n`);
+    }
+  }
+}
+
 const cleanup = once(async () => {
+  await stopGroupRuns(runningGroups);
+  await stopStarted(runningWda);
   if (previewChild) {
     process.stdout.write('==> Stopping the shared preview server...\n');
     try {
@@ -1454,6 +1820,7 @@ const cleanup = once(async () => {
       );
     }
   }
+  if (runGroupNames.includes('android')) await closeRunTabs();
   await cleanupAdbTunnels(runGroupNames);
 });
 
@@ -1473,18 +1840,55 @@ const cleanup = once(async () => {
  * printed this script's own "Received SIGTERM, cleaning up before exit"
  * and two `adb` failures.
  *
+ * The listener, the writer and the exit are stood in by tests (#1326 AC3).
+ *
+ * @param {() => Promise<void>} clean
+ * @param {{
+ *   once?: (signal: 'SIGINT' | 'SIGTERM', handler: () => Promise<void>) => unknown,
+ *   write?: (line: string) => unknown,
+ *   exit?: (code: number) => unknown,
+ * }} [deps]
  * @returns {void}
  */
-function cleanUpOnSignal() {
+export function cleanUpOnSignal(
+  clean,
+  {
+    once = (signal, handler) => process.once(signal, handler),
+    write = (line) => process.stdout.write(line),
+    exit = (code) => process.exit(code),
+  } = {},
+) {
   for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
-    process.once(signal, async () => {
-      process.stdout.write(
-        `\n==> Received ${signal}, cleaning up before exit...\n`,
-      );
-      await cleanup();
-      process.exit(exitCodeFor(signal));
+    once(signal, async () => {
+      write(`\n==> Received ${signal}, cleaning up before exit...\n`);
+      await clean();
+      exit(exitCodeFor(signal));
     });
   }
+}
+
+/**
+ * Runs every group at once, then the run's cleanup, whether the groups pass,
+ * fail or throw (#1326 AC3). A group that throws has its error handed on
+ * after the cleanup; `cleanup` is `once`, so `main()`'s own catch calling it
+ * again does nothing twice.
+ *
+ * @template T
+ * @param {readonly string[]} groupNames
+ * @param {(name: string) => Promise<T>} runGroup
+ * @param {() => Promise<void>} clean
+ * @returns {Promise<T[]>}
+ */
+export async function launchAndClean(groupNames, runGroup, clean) {
+  let groups;
+  try {
+    groups = await Promise.all(groupNames.map((name) => runGroup(name)));
+  } catch (error) {
+    await clean();
+    throw error;
+  }
+  await clean();
+  return groups;
 }
 
 /**
@@ -1507,7 +1911,8 @@ async function main() {
   if (typeof groupNames === 'string') die(groupNames);
   runGroupNames = groupNames;
 
-  cleanUpOnSignal();
+  cleanUpOnSignal(cleanup);
+  if (groupNames.includes('android')) await readTabsBeforeRun();
 
   mkdirSync(TEST_RESULTS_DIR, { recursive: true });
   mkdirSync(DASHBOARD_STATE_DIR, { recursive: true });
@@ -1567,7 +1972,8 @@ async function main() {
     await waitForPortFree(PORT);
 
     process.stdout.write('==> Building (npm run build)...\n');
-    const build = await runTagged('build', 'npm', ['run', 'build']);
+    const buildCmd = npmRunCommand(['build']);
+    const build = await runTagged('build', buildCmd.command, buildCmd.args);
     if (build.code !== 0) {
       throw new Error(
         `\`npm run build\` exited with code ${build.code} -- aborting the whole run.`,
@@ -1579,12 +1985,10 @@ async function main() {
     );
     // Its own process group: cleanup stops npm AND the server it started,
     // and nothing else that happens to use the port (#390 F44).
-    previewChild = spawnTagged(
-      'preview',
-      'npm',
-      ['run', 'preview', '--', '--host', '0.0.0.0'],
-      { detached: true },
-    );
+    const previewCmd = npmRunCommand(['preview', '--', '--host', '0.0.0.0']);
+    previewChild = spawnTagged('preview', previewCmd.command, previewCmd.args, {
+      detached: true,
+    });
     await untilReadyOrExit(
       previewChild,
       waitForHttpOk(`http://localhost:${PORT}/classroom-groups`, {
@@ -1614,11 +2018,11 @@ async function main() {
     process.stdout.write(
       `==> Launching ${groupNames.join(', ')} concurrently...\n\n`,
     );
-    const groups = await Promise.all(
-      groupNames.map((name) => contained(name, runners[name])),
+    const groups = await launchAndClean(
+      groupNames,
+      (name) => contained(name, runners[name]),
+      cleanup,
     );
-
-    await cleanup();
 
     // The SAME `groups` array the summary table below prints and the exit
     // code below is computed from -- not a re-derivation. This is what
@@ -1637,10 +2041,10 @@ async function main() {
     if (!totals.ok) process.stdout.write(`\nFAILED: ${totals.reason}\n\n`);
     const anyBad = groups.some((g) => g.status !== 'passed') || !totals.ok;
     process.exitCode = anyBad ? 1 : 0;
-  } catch (fatal) {
-    process.stderr.write(`\nABORTED: ${messageOf(fatal)}\n\n`);
+  } catch (error_) {
+    process.stderr.write(`\nABORTED: ${messageOf(error_)}\n\n`);
     process.exitCode = 1;
-    writeDashboardFinal({ aborted: messageOf(fatal), groups: null });
+    writeDashboardFinal({ aborted: messageOf(error_), groups: null });
     await cleanup();
   }
 }

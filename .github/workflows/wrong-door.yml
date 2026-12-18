@@ -1,0 +1,34 @@
+name: A pass for another door is refused (started by hand)
+# #1262: proves on the live dev site that dev.shyden.co.uk refuses a DEV pass
+# made for another product's door. Shyden's choice (2026-12-06): a job he
+# starts by hand, so his own browser's pass is never touched. It mints a
+# throwaway machine pass for dev.yaweloidle.com with the sign-in service token
+# the dev deploy already uses, and scripts/wrong-door.mjs passes only on a 401
+# that sets no cookie. The pass is never printed.
+#
+#   gh workflow run wrong-door.yml --ref develop
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wrong-door:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    environment:
+      name: dev
+      url: https://dev.shyden.co.uk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - name: A pass made for dev.yaweloidle.com is refused by dev.shyden.co.uk
+        env:
+          ACCESS_CLIENT_ID: ${{ secrets.DEV_SIGNIN_CLIENT_ID }}
+          ACCESS_CLIENT_SECRET: ${{ secrets.DEV_SIGNIN_CLIENT_SECRET }}
+        run: node scripts/wrong-door.mjs

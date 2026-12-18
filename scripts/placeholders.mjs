@@ -10,14 +10,16 @@ import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 import { nonEmpty } from './errors.mjs';
 
-// The placeholder SHAPE: `[[` … `]]` with no `]` between, so a JavaScript
-// array of pairs (`[[k,v],[k,v]]`) never completes it.
-const PLACEHOLDER = /\[\[[^\]]{1,60}\]\]/g;
+// The placeholder SHAPE: `[[` … `]]` naming one slot, with no `]` and no
+// comma between. A JavaScript array of pairs (`[[k,v],[k,v]]`) never
+// completes it, and neither does a minified nested array such as `[[e,r]]`,
+// which the site's own Classroom Groups bundle holds (#1415).
+const PLACEHOLDER = /\[\[[^\],]{1,60}\]\]/g;
 
 // Vendored code nobody here writes text into. Swagger UI's minified bundle
 // (the API docs, #781) holds nested arrays such as `[[e,r]]`, which have the
 // placeholder's shape; it stopped the 2026-11-05 release (#1040).
-const VENDORED = /^swagger-ui-/;
+const VENDORED_PREFIX = 'swagger-ui-';
 
 // Text the site ships. Fonts, images and media are binary: a woff2 holds the
 // bytes `[[` and is not text.
@@ -30,7 +32,7 @@ const TEXT = /\.(html|js|mjs|css|xml|json|txt|webmanifest|svg)$/;
  */
 export const placeholderFindings = (files) =>
   files
-    .filter(({ path }) => !VENDORED.test(basename(path)))
+    .filter(({ path }) => !basename(path).startsWith(VENDORED_PREFIX))
     .flatMap(({ path, text }) =>
       [...text.matchAll(PLACEHOLDER)].map((m) => `${path}: ${m[0]}`),
     );

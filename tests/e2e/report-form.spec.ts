@@ -1,3 +1,4 @@
+import { GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -15,61 +16,68 @@ import { pagePath } from '../../src/lib/report';
 
 test.use(recorded);
 
-test('the disclosure opens from the keyboard and walks its fields in order', async ({
-  page,
-  browserName,
-}) => {
-  await page.goto(pagePath('home', 'vi'));
-  const t = getSiteStrings('vi').report;
-  const summary = page.locator('[data-report] summary');
-  await tabTo(summary);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('[data-report]')).toHaveAttribute('open', '');
-  for (const label of [t.quoteLabel, t.suggestionLabel, t.noteLabel]) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByLabel(label, { exact: true })).toBeFocused();
-  }
-  const send = page.getByRole('button', { name: t.send });
-  // Safari leaves buttons out of a plain Tab walk unless the visitor opts in
-  // ("Press Tab to highlight each item"); Option+Tab, its own way of reaching
-  // every control, takes the next step there (tabKey).
-  await page.keyboard.press(tabKey(browserName));
-  await expect(send).toBeFocused();
-  // The hints are joined by aria-describedby (spec 3.4).
-  await expect(
-    page.getByLabel(t.quoteLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.quoteHint);
-  // One line, above both free-text boxes, says to leave personal details out,
-  // and each box announces it (#830, Shyden 2026-10-19: one line above both).
-  await expect(
-    page.getByLabel(t.suggestionLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.personalDetailsHint);
-  await expect(
-    page.getByLabel(t.noteLabel, { exact: true }),
-  ).toHaveAccessibleDescription(t.personalDetailsHint);
-  const form = page.locator('[data-report] form');
-  const hint = form.getByText(t.personalDetailsHint, { exact: true });
-  await expect(hint).toBeVisible();
-  await expect(hint).toHaveCount(1);
-  const [quoteHint, between, suggestion] = await Promise.all([
-    form.getByText(t.quoteHint, { exact: true }).boundingBox(),
-    hint.boundingBox(),
-    form.getByText(t.suggestionLabel, { exact: true }).boundingBox(),
-  ]);
-  expect(between!.y).toBeGreaterThanOrEqual(quoteHint!.y + quoteHint!.height);
-  expect(between!.y + between!.height).toBeLessThanOrEqual(suggestion!.y);
-  // A formatter that re-wraps `<textarea></textarea>` gives it a default
-  // value of whitespace, which a visitor would then submit.
-  await expect(page.getByLabel(t.suggestionLabel, { exact: true })).toHaveValue(
-    '',
-  );
-  await expect(page.getByLabel(t.noteLabel, { exact: true })).toHaveValue('');
-  await shoot(
-    page,
-    'the open form, walked field by field',
-    page.locator('[data-report]'),
-  );
-});
+test(
+  'the disclosure opens from the keyboard and walks its fields in order',
+  {
+    tag: '@desktop',
+    annotation: {
+      type: GROUP_ONLY,
+      description: 'a hardware keyboard: the phones have no Tab key',
+    },
+  },
+  async ({ page, browserName }) => {
+    await page.goto(pagePath('home', 'vi'));
+    const t = getSiteStrings('vi').report;
+    const summary = page.locator('[data-report] summary');
+    await tabTo(summary);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-report]')).toHaveAttribute('open', '');
+    for (const label of [t.quoteLabel, t.suggestionLabel, t.noteLabel]) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByLabel(label, { exact: true })).toBeFocused();
+    }
+    const send = page.getByRole('button', { name: t.send });
+    // Safari leaves buttons out of a plain Tab walk unless the visitor opts in
+    // ("Press Tab to highlight each item"); Option+Tab, its own way of reaching
+    // every control, takes the next step there (tabKey).
+    await page.keyboard.press(tabKey(browserName));
+    await expect(send).toBeFocused();
+    // The hints are joined by aria-describedby (spec 3.4).
+    await expect(
+      page.getByLabel(t.quoteLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.quoteHint);
+    // One line, above both free-text boxes, says to leave personal details out,
+    // and each box announces it (#830, Shyden 2026-10-19: one line above both).
+    await expect(
+      page.getByLabel(t.suggestionLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.personalDetailsHint);
+    await expect(
+      page.getByLabel(t.noteLabel, { exact: true }),
+    ).toHaveAccessibleDescription(t.personalDetailsHint);
+    const form = page.locator('[data-report] form');
+    const hint = form.getByText(t.personalDetailsHint, { exact: true });
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveCount(1);
+    const [quoteHint, between, suggestion] = await Promise.all([
+      form.getByText(t.quoteHint, { exact: true }).boundingBox(),
+      hint.boundingBox(),
+      form.getByText(t.suggestionLabel, { exact: true }).boundingBox(),
+    ]);
+    expect(between!.y).toBeGreaterThanOrEqual(quoteHint!.y + quoteHint!.height);
+    expect(between!.y + between!.height).toBeLessThanOrEqual(suggestion!.y);
+    // A formatter that re-wraps `<textarea></textarea>` gives it a default
+    // value of whitespace, which a visitor would then submit.
+    await expect(
+      page.getByLabel(t.suggestionLabel, { exact: true }),
+    ).toHaveValue('');
+    await expect(page.getByLabel(t.noteLabel, { exact: true })).toHaveValue('');
+    await shoot(
+      page,
+      'the open form, walked field by field',
+      page.locator('[data-report]'),
+    );
+  },
+);
 
 // The form's targets, contrast and 320px fit, opened by a real tap, are read
 // on each footed page's walk: checks/report-form.ts (#1086).
@@ -236,9 +244,11 @@ test('typing into the report form keeps what was typed (moved from the phone fil
   await page.goto('/id/');
   const report = page.locator('[data-report]');
   const quote = report.locator('#report-quote');
-  await tabTo(report.locator('summary'));
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
+  // Opened and focused by taps, the way a phone visitor reaches it (#1367);
+  // the keyboard's own walk is the desktop test above.
+  await tapOn(report.locator('summary'));
+  await expect(report).toHaveAttribute('open', '');
+  await tapOn(quote);
   await expect(quote).toBeFocused();
   await page.keyboard.type('Tem', { delay: 120 });
   await expect(quote).toHaveValue('Tem');

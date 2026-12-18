@@ -1,5 +1,5 @@
 name: Deploy to dev (deploy + verify, gates what may reach main)
-# THE GATE BEFORE MAIN. Fires on every push to `develop`. Proves the merged tree
+# THE GATE BEFORE MAIN. Fires on every push to `develop` or `main` (#1419). Proves the merged tree
 # is the tree that passed on its PR (a dispatched branch runs the full suite
 # instead), deploys to dev, then VERIFIES the deployed dev site and posts a
 # `dev-verified` commit status on the SHA.
@@ -11,7 +11,7 @@ name: Deploy to dev (deploy + verify, gates what may reach main)
 # site nobody but us can reach, and prod only ever runs a commit that is
 # already on `main`.
 #
-# Automatic on every push to `develop`, and still dispatchable by hand.
+# Automatic on every push to `develop` or `main`, and still dispatchable by hand.
 #
 # The old trigger was dispatch-ONLY, for a real reason: dev is a single shared
 # environment, and every PR branch deploying to it would mean the last push
@@ -31,7 +31,9 @@ name: Deploy to dev (deploy + verify, gates what may reach main)
 
 on:
   push:
-    branches: [develop]
+    # main joins develop for the move to GitHub flow (#1419); develop is kept,
+    # unused, until the first release on the new process is live (AC8).
+    branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
@@ -70,6 +72,18 @@ jobs:
           # refuse for want of objects rather than for want of evidence.
           fetch-depth: 0
       - uses: ./.github/actions/setup-node
+      # develop takes squashed tickets, and one kind of merge commit alone: main
+      # merged back in (#1375; shyden-labs/repo-template#236). A wrong merge
+      # fails here by name, before anything deploys. It judges develop alone:
+      # on main, the last move of develop is exactly such a merge (#1419).
+      - name: Refuse a merge commit that does not bring in main
+        if: ${{ github.ref_name == 'develop' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          git fetch --quiet origin main
+          node scripts/develop-history.mjs "$BEFORE" "$AFTER"
       - name: Refuse unless the deployed tree is the tree that passed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -147,7 +161,7 @@ jobs:
           id="$(node scripts/pages.mjs live shyden-site-dev)"
           echo "id=${id}" >> "$GITHUB_OUTPUT"
           echo "Dev serves ${id} before this deploy."
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Build (dev — outbound ShyTalk and Yawelo Idle links and Yawelo Idle media → DEV, never prod)
         env:
           PUBLIC_SHYTALK_URL: https://dev.shytalk.app
@@ -182,7 +196,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler pages deploy dist --project-name shyden-site-dev --branch main
+        run: node_modules/.bin/wrangler pages deploy dist --project-name shyden-site-dev --branch main
 
   # ---- Verify the DEPLOYED dev site, then post dev-verified --------------
   # This job is the point of the whole file. Before it existed, "deployed to
@@ -226,8 +240,8 @@ jobs:
     container:
       image: ${{ needs.image.outputs.ref }}
       options: --user 1001 --ipc=host
-    # It reads DEV_BASIC_AUTH_PASSWORD, so it names `dev`, the environment
-    # holding it: the repository holds no secrets (read 2026-10-04, #390
+    # It reads the dev sign-in's service token, so it names `dev`, the
+    # environment holding it: the repository holds no secrets (read 2026-10-04, #390
     # F163), and a repository secret would reach a workflow on any branch
     # (#241). The url repeats deploy-dev's, because the environment links to
     # its latest deployment, and that is this job's.
@@ -244,15 +258,36 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - name: Get a one-hour machine DEV pass
+        # The dev site opens to a DEV pass alone (#1262 AC2). The sign-in hands
+        # one to this job's Cloudflare Access service token; the pass is
+        # masked in the log and lives only in this job's environment.
+        env:
+          ACCESS_CLIENT_ID: ${{ secrets.DEV_SIGNIN_CLIENT_ID }}
+          ACCESS_CLIENT_SECRET: ${{ secrets.DEV_SIGNIN_CLIENT_SECRET }}
+        run: |
+          node --input-type=module -e "
+          import { appendFileSync } from 'node:fs';
+          const res = await fetch('https://dev-signin.shyden.co.uk/machine?for=dev.shyden.co.uk', {
+            method: 'POST',
+            headers: {
+              'CF-Access-Client-Id': process.env.ACCESS_CLIENT_ID,
+              'CF-Access-Client-Secret': process.env.ACCESS_CLIENT_SECRET,
+            },
+            redirect: 'manual',
+          });
+          if (res.status !== 200) throw new Error('the dev sign-in refused this job a machine pass: HTTP ' + res.status + ', refused: ' + res.headers.get('x-dev-pass-refused'));
+          const { pass } = await res.json();
+          console.log('::add-mask::' + pass);
+          appendFileSync(process.env.GITHUB_ENV, 'DEV_PASS=' + pass + '\n');
+          "
       - name: Sanity-check the live dev site
         env:
-          # The dev site is behind Basic auth; the username half is ignored by
-          # the gate. playwright.dev.config.ts reads this and sets
-          # httpCredentials from it.
-          DEV_BASIC_AUTH_PASSWORD: ${{ secrets.DEV_BASIC_AUTH_PASSWORD }}
+          # playwright.dev.config.ts sends DEV_PASS, from the step above, as the
+          # dev host's own cookie, to that host alone.
           WEB_BASE_URL: https://dev.shyden.co.uk
-        run: npx playwright test --config=playwright.dev.config.ts
+        run: node_modules/.bin/playwright test --config=playwright.dev.config.ts
       - name: Keep the failing check's screenshots
         # A failure in the step above otherwise says only "Test timeout", and
         # the fall-back then replaces the page it failed on (#1233).
@@ -296,12 +331,16 @@ jobs:
   # ---- A deploy that fails its live check falls back (#748) ---------------
   # The same fall-back as production's, without an approval (Shyden's ruling,
   # 2026-10-14): dev serves the deployment recorded before this deploy again.
+  # A verify that ran out of time counts too (#1324): GitHub reports a
+  # timed-out job as cancelled and the run as cancelled, so `!cancelled()`
+  # and a `failure`-only test both skipped this on run 46052758644 and left
+  # dev serving a change nothing verified.
   fall-back:
     name: Fall back to the deployment before this deploy
     needs: [deploy-dev, verify-dev]
     if: >-
-      !cancelled() && needs.deploy-dev.result == 'success' &&
-      needs.verify-dev.result == 'failure'
+      always() && needs.deploy-dev.result == 'success' &&
+      (needs.verify-dev.result == 'failure' || needs.verify-dev.result == 'cancelled')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
@@ -319,9 +358,80 @@ jobs:
           BEFORE: ${{ needs.deploy-dev.outputs.before }}
         run: node scripts/pages.mjs restore shyden-site-dev "${BEFORE}"
 
+  # ---- SonarCloud's develop analysis (#1281) -----------------------------
+  # A push deploys on its pull request's scan (the gate above, #851), so
+  # develop's own analysis was never refreshed: 24 commits stale on
+  # 2026-11-25. These two jobs scan each pushed commit as the develop branch,
+  # in the pull request scan's shape: coverage measured with no secret, then
+  # the scan with no npm. They gate nothing (develop's scan has no gate, NONE,
+  # #1221); a failure is a failed job report-failure names.
+  sonar-coverage:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+        with:
+          cache: npm
+      # No package needs its install script for the unit coverage run
+      # (measured: 4,798 tests green, lcov written; SonarCloud S6505).
+      - run: npm ci --ignore-scripts
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  sonar-branch:
+    needs: [sonar-coverage]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    # The scan, plus up to 5 minutes' wait for the analysis
+    # (SONAR_CEILING_SECONDS' default).
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # SonarCloud reads history to tell new code from old.
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lcov
+          path: coverage
+      - uses: ./.github/actions/setup-node
+      - name: Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # Its settings are sonar-project.properties, shared with ci.yml's scan.
+      - name: Prove the analysis was recorded on develop
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_BRANCH: develop
+        run: node scripts/sonar-verdict.mjs .scannerwork/report-task.txt
+
   report-failure:
     name: Report a failed deploy
-    needs: [gate, test, deploy-dev, verify-dev, fall-back]
+    needs:
+      [
+        gate,
+        test,
+        deploy-dev,
+        verify-dev,
+        fall-back,
+        sonar-coverage,
+        sonar-branch,
+      ]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5

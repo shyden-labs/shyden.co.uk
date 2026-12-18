@@ -1,7 +1,8 @@
+import { recordDealTimes, dealSpread } from './deal-times';
 import { tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { openWaitingBoard } from './helpers';
+import { leaveBoard, openWaitingBoard } from './helpers';
 import { onRealDevice } from '../device/device-downloads';
 import { recorded } from './evidence';
 import { searched } from '../source-files';
@@ -17,6 +18,7 @@ import {
   travelSchedule,
 } from '../../src/lib/travel';
 import { atViewport } from '../viewport-at';
+import { BOARD_SETTLE_CEILING_MS, openBoard } from '../board-settled';
 
 /**
  * The board deals by moving each student from the waiting list into their
@@ -512,11 +514,22 @@ test.describe('the board deals by moving students into their cards', () => {
     const font = async () =>
       parseFloat((await page.evaluate(measureBoard)).font);
     const afterFold = await font();
-    await page.keyboard.press('Escape');
-    // Exact: while the board closes, its own "Exit full screen" matches too.
-    await tapOn(page.getByRole('button', { name: 'Full screen', exact: true }));
+    await leaveBoard(page);
+    // Left, not merely tapped: the rows below are found on the page or the
+    // board alike, so only this says the board closed (#1367's mutant).
+    await expect.soft(page.locator('#cg-board')).toBeHidden();
+    // Opened as every test opens the board (#1007): the page fits on opening
+    // and again on the resize the fullscreen grant brings, so a read taken
+    // between the two saw the floor (24px for ~10 ms, Firefox on CI, #1429).
+    await openBoard(page);
     await expect.soft(board(page).locator('.student.dealt')).toHaveCount(COUNT);
-    expect.soft(await font()).toBe(afterFold);
+    // Waited for, with the settle ceiling: a board that never refits fails.
+    await expect.soft
+      .poll(font, {
+        message: "the reopened board's fit, against the fit after the fold",
+        timeout: BOARD_SETTLE_CEILING_MS,
+      })
+      .toBe(afterFold);
     expect.soft(afterFold).toBeGreaterThanOrEqual(FLOOR_PX);
   });
 
@@ -705,7 +718,10 @@ test.describe('the board deals by moving students into their cards', () => {
     await openWaitingBoard(page, String(COUNT), '4');
     await press(page, 'Make Groups');
     await expectThirdLanding(page);
-    await page.keyboard.press('Escape');
+    await leaveBoard(page);
+    // `#cg-results` is on the board while it is open, so the rows alone
+    // cannot tell the board left (#1367's mutant): this does.
+    await expect(page.locator('#cg-board')).toBeHidden();
     const rows = page.locator('#cg-results .student.dealt');
     await expect(rows).toHaveCount(COUNT);
     await expect(rows.first()).toBeVisible();
@@ -744,14 +760,22 @@ test.describe('the board deals by moving students into their cards', () => {
     ).toEqual([]);
   });
 
-  test('with reduced motion nothing moves: everyone is in their card at once', async ({
+  test('with reduced motion nothing moves: each student appears in their card, one by one', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openWaitingBoard(page, String(COUNT), '4');
     await recordAnimations(page);
+    await recordDealTimes(page);
     await press(page, 'Make Groups');
     await expect(board(page).locator('.student.dealt')).toHaveCount(COUNT);
+    // Shyden, 2026-11-28 (#1339): the full deal, at its pace, each name
+    // simply appearing -- so the cards are dealt over time, not at once.
+    const spread = await dealSpread(page);
+    expect.soft(spread.dealt, 'cards dealt one at a time').toBe(COUNT);
+    expect
+      .soft(spread.spanMs, 'ms from the first card to the last')
+      .toBeGreaterThan(100);
     await expect(board(page).locator('#cg-waiting')).toBeHidden();
     // Two frames on, past the one a travelling deal waits before it flies.
     await page.evaluate(

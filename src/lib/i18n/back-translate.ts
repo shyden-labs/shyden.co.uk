@@ -288,7 +288,11 @@ export function chrF(reference: string, hypothesis: string): number {
 }
 
 /** Code-unit order: the same on every machine, unlike `localeCompare`. */
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byText = (a: string, b: string): number => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
 
 /** The review's order: lowest score first, then locale, then key. */
 export const worstFirst = (comparisons: readonly Comparison[]): Comparison[] =>
@@ -450,7 +454,7 @@ export function engineConfig(
       `BACK_TRANSLATE_URL must be the engine's http(s) address, e.g. http://localhost:5000; got ${JSON.stringify(raw)}`,
     );
   const apiKey = env.BACK_TRANSLATE_API_KEY;
-  return { url: raw.replace(/\/+$/, ''), ...(apiKey ? { apiKey } : {}) };
+  return { url: raw.replace(/(?<!\/)\/+$/, ''), ...(apiKey ? { apiKey } : {}) };
 }
 
 /**
@@ -502,11 +506,11 @@ const LABEL_CAVEAT =
 /** A value inside one Markdown table cell, whatever characters it carries. */
 export const cell = (text: string): string =>
   text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\|/g, '\\|')
-    .replace(/\s*\n\s*/g, ' ');
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('|', String.raw`\|`)
+    .replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
 
 /** Rows as a review table, in the order given. */
 const table = (rows: readonly Comparison[]): string[] => [

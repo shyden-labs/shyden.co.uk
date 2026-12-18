@@ -410,7 +410,7 @@ describe('a production release that fails its live check (#748)', () => {
       'A production release from `main` failed.',
     );
     expect(String(issue.body)).toContain(
-      `- Fall-back: waiting for approval in \`prod-rollback\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: https://github.com/shyden-labs/shyden.co.uk/actions/runs/${RUN}`,
+      `- Fall-back: waiting for approval in \`prod\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: https://github.com/shyden-labs/shyden.co.uk/actions/runs/${RUN}`,
     );
 
     received.length = 0;

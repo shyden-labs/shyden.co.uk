@@ -1,11 +1,13 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GIT, XCODEBUILD, XCRUN } from '../../scripts/programs.mjs';
 import {
   parseReadyLine,
   startWda,
   WDA_PIN,
   WDA_READY_CEILING_MS,
+  WDA_RUNNER_BUNDLE,
 } from '../../scripts/wda.mjs';
 
 /**
@@ -49,7 +51,7 @@ function harness({
   const deps = {
     run: vi.fn(async (file: string, args: string[]): Promise<string> => {
       runs.push([file, ...args]);
-      if (file === 'xcrun') return DETAILS;
+      if (file === XCRUN) return DETAILS;
       return '';
     }),
     spawn: vi.fn((file: string, args: string[]) => {
@@ -94,7 +96,7 @@ describe('startWda', () => {
     const wda = await started;
     expect(wda.url).toBe('http://[fd97:eff2:bed2::1]:8100');
     expect(h.runs).toContainEqual([
-      'xcrun',
+      XCRUN,
       'devicectl',
       'device',
       'info',
@@ -113,7 +115,7 @@ describe('startWda', () => {
     expect(h.runs.some((r) => r.includes('build-for-testing'))).toBe(false);
     expect(h.spawns).toEqual([
       [
-        'xcodebuild',
+        XCODEBUILD,
         'test-without-building',
         '-xctestrun',
         XCTESTRUN,
@@ -132,7 +134,7 @@ describe('startWda', () => {
     await started;
     const build = h.runs.find((r) => r.includes('build-for-testing'));
     expect(build).toEqual([
-      'xcodebuild',
+      XCODEBUILD,
       'build-for-testing',
       '-project',
       `${CACHE}/${WDA_PIN}/src/WebDriverAgent.xcodeproj`,
@@ -157,14 +159,14 @@ describe('startWda', () => {
     h.child.print(READY);
     await started;
     expect(h.runs).toContainEqual([
-      'git',
+      GIT,
       'clone',
       '--filter=blob:none',
       'https://github.com/appium/WebDriverAgent.git',
       `${CACHE}/${WDA_PIN}/src`,
     ]);
     expect(h.runs).toContainEqual([
-      'git',
+      GIT,
       '-C',
       `${CACHE}/${WDA_PIN}/src`,
       'checkout',
@@ -236,7 +238,7 @@ describe('startWda', () => {
       expect.stringMatching(
         /^announce .*if the iPhone asks for its passcode to allow UI automation, enter it now/,
       ),
-      'spawn xcodebuild',
+      `spawn ${XCODEBUILD}`,
     ]);
   });
 
@@ -275,6 +277,65 @@ describe('startWda', () => {
     await expect(wda.stop()).rejects.toThrow(/still running .*pid 5151/);
   });
 
+  const UNINSTALL = [
+    XCRUN,
+    'devicectl',
+    'device',
+    'uninstall',
+    'app',
+    '--device',
+    UDID,
+    WDA_RUNNER_BUNDLE,
+  ];
+
+  it('names the runner app it installs on the iPhone (#1326)', () => {
+    expect(WDA_RUNNER_BUNDLE).toBe('uk.co.shyden.wda.xctrunner');
+  });
+
+  it('stop removes the runner app from the iPhone once the runner has exited (#1326)', async () => {
+    const h = harness();
+    const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
+    await flush();
+    h.child.print(READY);
+    const wda = await started;
+    await wda.stop();
+    expect(h.runs.at(-1)).toEqual(UNINSTALL);
+  });
+
+  it('stop still removes the runner app when a runner outlives it, then says so (#1326)', async () => {
+    const h = harness();
+    const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
+    await flush();
+    h.child.print(READY);
+    const wda = await started;
+    h.setAlive('5151');
+    await expect(wda.stop()).rejects.toThrow(/still running .*pid 5151/);
+    expect(h.runs).toContainEqual(UNINSTALL);
+  });
+
+  it('removes the runner app when WDA exits before it is ready, keeping the start error (#1326)', async () => {
+    const h = harness();
+    const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
+    await flush();
+    h.child.emit('exit', 65, null);
+    await expect(started).rejects.toThrow(/exited \(code 65/);
+    expect(h.runs).toContainEqual(UNINSTALL);
+  });
+
+  it('stop fails naming the app when it cannot be removed (#1326)', async () => {
+    const h = harness();
+    const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
+    await flush();
+    h.child.print(READY);
+    const wda = await started;
+    h.deps.run.mockImplementationOnce(async () => {
+      throw new Error('devicectl: the device is locked');
+    });
+    await expect(wda.stop()).rejects.toThrow(
+      /could not remove uk\.co\.shyden\.wda\.xctrunner from the iPhone.*the device is locked/,
+    );
+  });
+
   // Measured 2026-11-02 on the iPhone Air: the tunnel address read before
   // xcodebuild starts answered EHOSTUNREACH once WDA was up (the device run
   // and a hand probe alike), while one read after the ready line brought the
@@ -283,10 +344,10 @@ describe('startWda', () => {
     const h = harness();
     const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
     await flush();
-    expect(h.runs.some((r) => r[0] === 'xcrun')).toBe(false);
+    expect(h.runs.some((r) => r[0] === XCRUN)).toBe(false);
     h.child.print(READY);
     await started;
-    expect(h.runs.filter((r) => r[0] === 'xcrun')).toHaveLength(1);
+    expect(h.runs.filter((r) => r[0] === XCRUN)).toHaveLength(1);
   });
 
   it('hands WDA on only once its tunnel URL answers', async () => {
@@ -315,7 +376,7 @@ describe('startWda', () => {
   it('stops WDA when the tunnel cannot be read after the ready line', async () => {
     const h = harness();
     h.deps.run.mockImplementation(async (file: string) => {
-      if (file === 'xcrun') throw new Error('devicectl: device not found');
+      if (file === XCRUN) throw new Error('devicectl: device not found');
       return '';
     });
     const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });

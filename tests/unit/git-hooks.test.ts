@@ -122,9 +122,29 @@ describe('the pre-push hook', () => {
       );
     // #717 added the exit-127 branch in fail() and the dependency check
     // before the first check.
+    // #1362 added the queue: the lock path, then the hand-over to zsh.
+    // #1375 (repo-template#236) put main's merge first, before the queue.
     expect(commands).toEqual([
       'set',
+      'git',
+      'if',
+      'if',
+      'echo',
+      'exit',
+      'fi',
+      'echo',
+      'exit',
+      'fi',
+      'lock="$HOME/.claude/scripts/test-lock.zsh"',
+      'if',
+      'exec',
+      'fi',
       'unset',
+      // #1361: a push that only deletes branches ends here, before any check.
+      'if',
+      'printf',
+      'exit',
+      'fi',
       'fail()',
       'code=$?',
       'if',
@@ -139,6 +159,32 @@ describe('the pre-push hook', () => {
       'npm run format',
       'npm run typecheck',
     ]);
+  });
+
+  it('takes main in by a merge before the queue and before any check (#1375)', () => {
+    // Every branch takes main in (Shyden 2026-12-06, shyden-labs/repo-template#236):
+    // a branch that lacks origin/main gets it merged, never rebased, and the
+    // push stops so every check runs on the merged code.
+    const lines = withoutCommentLines(hookSource(), '#')
+      .split('\n')
+      .map((line) => line.trim());
+    const at = (text: string) => lines.indexOf(text);
+    const fetch = at('git fetch --quiet origin main');
+    const lacks = at(
+      'if ! git merge-base --is-ancestor origin/main HEAD; then',
+    );
+    const merge = at('if ! git merge --no-edit origin/main; then');
+    const queue = lines.findIndex((line) => line.startsWith('lock='));
+    const firstCheck = lines.findIndex((line) => /^npm run /.test(line));
+    expect({ fetch, lacks, merge }).toEqual({
+      fetch: expect.any(Number),
+      lacks: fetch + 1,
+      merge: fetch + 2,
+    });
+    expect(fetch).toBeGreaterThanOrEqual(0);
+    expect(merge).toBeLessThan(queue);
+    expect(queue).toBeLessThan(firstCheck);
+    expect(withoutCommentLines(hookSource(), '#')).not.toMatch(/\brebase\b/);
   });
 
   it('refuses a checkout with no installed dependencies before any check (#717)', () => {
@@ -195,5 +241,89 @@ describe('the pre-push hook', () => {
     expect(firstCheck, 'the hook runs a check').toBeGreaterThanOrEqual(0);
     expect(cleared, 'the hook clears the variables').toBeGreaterThanOrEqual(0);
     expect(cleared).toBeLessThan(firstCheck);
+  });
+});
+
+/**
+ * Every hook waits its turn in the machine-wide queue before its checks
+ * (#1362; Shyden 2026-11-29: "only 1 sessions should have access to run these
+ * checks at a time due to memory constraints, but we mustn't break or skip any
+ * checks"). The pattern is shyden-labs/repo-template#229's: when the queue's
+ * script exists and this process does not already hold it, the hook hands
+ * itself to zsh, which takes the lock and runs the SAME hook again with the
+ * same arguments and stdin; TEST_LOCK_HELD is then set, so the second run goes
+ * straight to its checks. Nothing is skipped either way.
+ */
+const QUEUE = (label: string) => [
+  'lock="$HOME/.claude/scripts/test-lock.zsh"',
+  'if [ -z "${TEST_LOCK_HELD:-}" ] && [ -f "$lock" ]; then',
+  `exec zsh -f -c 'source "$1" heavy "${label} \${PWD:t}" terminal || exit $?; shift; exec "$@"' zsh "$lock" "$0" "$@"`,
+  'fi',
+];
+
+describe.each([
+  ['.githooks/pre-push', 'pre-push', /^npm run /],
+  ['.githooks/commit-msg', 'commit-msg', /^exec node /],
+])('%s', (hook, label, firstCheck) => {
+  const lines = () =>
+    withoutCommentLines(readFileSync(hook, 'utf8'), '#')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+
+  it('waits in the machine-wide queue, then runs itself again whole (#1362)', () => {
+    const all = lines();
+    const start = all.indexOf(QUEUE(label)[0] ?? '');
+    expect(start, 'the hook names the queue').toBeGreaterThanOrEqual(0);
+    expect(all.slice(start, start + 4)).toEqual(QUEUE(label));
+  });
+
+  it('takes the queue before its first check (#1362)', () => {
+    const all = lines();
+    const queued = all.indexOf(QUEUE(label)[2] ?? '');
+    const check = all.findIndex((line) => firstCheck.test(line));
+    expect(check, 'the hook runs a check').toBeGreaterThanOrEqual(0);
+    expect(queued, 'the hook takes the queue').toBeGreaterThanOrEqual(0);
+    expect(queued).toBeLessThan(check);
+  });
+});
+
+/**
+ * A push that only deletes branches sends no commit, so it runs no check
+ * (#1361, Shyden's ruling 2026-11-29); every other push runs them all. The
+ * decision is `onlyDeletes` (`scripts/push-updates.mjs`, unit-tested on its
+ * own), read from the refs git hands the hook on stdin.
+ */
+describe('the pre-push hook and a delete-only push (#1361)', () => {
+  const DELETE_ONLY = [
+    "if node --input-type=module -e \"import { onlyDeletes } from './scripts/push-updates.mjs'; let text = ''; for await (const chunk of process.stdin) text += chunk; process.exit(onlyDeletes(text) ? 0 : 1);\"; then",
+    "printf 'pre-push: this push only deletes branches, so it sends nothing to check (#1361)\\n'",
+    'exit 0',
+    'fi',
+  ];
+  const lines = () =>
+    withoutCommentLines(hookSource(), '#')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+
+  it('ends a delete-only push with one line, and nothing else', () => {
+    const all = lines();
+    const start = all.indexOf(DELETE_ONLY[0] ?? '');
+    expect(start, 'the hook asks onlyDeletes').toBeGreaterThanOrEqual(0);
+    expect(all.slice(start, start + 4)).toEqual(DELETE_ONLY);
+  });
+
+  it('asks after taking the queue and before any check', () => {
+    const all = lines();
+    const asked = all.indexOf(DELETE_ONLY[0] ?? '');
+    const queued = all.findIndex((line) => line.startsWith('exec zsh '));
+    const check = all.findIndex((line) =>
+      /^(\[ -d node_modules|npm run )/.test(line),
+    );
+    expect(queued, 'the hook takes the queue').toBeGreaterThanOrEqual(0);
+    expect(check, 'the hook runs a check').toBeGreaterThanOrEqual(0);
+    expect(asked).toBeGreaterThan(queued);
+    expect(asked).toBeLessThan(check);
   });
 });

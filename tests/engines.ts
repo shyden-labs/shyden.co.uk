@@ -1,13 +1,18 @@
+import type { PlaywrightTestProject } from '@playwright/test';
+import { desktopProjects } from '@shyden-labs/playwright-devices/desktop';
+
 /**
  * The three desktop engines every browser suite renders on: the e2e suite and,
  * since #350, the Functions suite. One list, so a fourth is added once. No
  * desktop browser poses as a phone (#1181): the phone group is the real
- * Android phone and the real iPhone, never an emulated profile.
+ * Android phone and the real iPhone, never an emulated profile. Their
+ * profiles are playwright-devices' desktop browsers (#1187), so every project
+ * runs the same ones.
  */
 export const ENGINES = [
-  { name: 'chromium', device: 'Desktop Chrome' },
-  { name: 'firefox', device: 'Desktop Firefox' },
-  { name: 'webkit', device: 'Desktop Safari' },
+  { name: 'chromium' },
+  { name: 'firefox' },
+  { name: 'webkit' },
 ] as const;
 
 /**
@@ -40,4 +45,20 @@ export function engineUse<D extends { defaultBrowserType: string }>(
       env: { ...Object.fromEntries(inherited), ...WEBKIT_AUDIO },
     },
   };
+}
+
+/**
+ * Each engine's Playwright project: playwright-devices' desktop browser
+ * (#1187), its `use` passed through `engineUse` so WebKit gets the silent
+ * sink. A config adds what is its own (`testIgnore`) around it.
+ */
+export function engineProjects(
+  env: Record<string, string | undefined>,
+): { name: string; use: NonNullable<PlaywrightTestProject['use']> }[] {
+  return desktopProjects(ENGINES.map((engine) => engine.name)).map(
+    ({ name = '', use = {} }) => ({
+      name,
+      use: engineUse(use as typeof use & { defaultBrowserType: string }, env),
+    }),
+  );
 }

@@ -27,6 +27,7 @@ import { argv, env } from 'node:process';
 import coreBundle from 'playwright-core/lib/coreBundle';
 import { die } from './errors.mjs';
 import { decodePng, differingPixels } from './png-pixels.mjs';
+import { GIT } from './programs.mjs';
 
 /** A git trailer line: `Co-Authored-By: ...`. */
 const TRAILER = /^[A-Za-z][A-Za-z0-9-]*: \S/;
@@ -56,7 +57,7 @@ export const BASELINE_DIR = 'tests/e2e/__screenshots__/';
 
 const BASELINE_DIR_PATTERN = BASELINE_DIR.replace(
   /[.*+?^${}()|[\]\\]/g,
-  '\\$&',
+  String.raw`\$&`,
 );
 
 /**
@@ -64,7 +65,7 @@ const BASELINE_DIR_PATTERN = BASELINE_DIR.replace(
  * quote starts with `"`, so it misses the folder and is refused as `other`.
  */
 const BASELINE = new RegExp(
-  `^( M|M |MM|\\?\\?) (${BASELINE_DIR_PATTERN}[^/\\s]+\\.png)$`,
+  String.raw`^( M|M |MM|\?\?) (${BASELINE_DIR_PATTERN}[^/\s]+\.png)$`,
 );
 
 /**
@@ -170,17 +171,23 @@ export const capturedBaselines = (files, { committed, captured }) => {
 };
 
 /**
+ * What changed in one baseline, in words.
+ *
+ * @param {Judged['differing']} differing
+ * @returns {string}
+ */
+const changeOf = (differing) => {
+  if (differing === 'new') return 'new';
+  if (differing === 'size') return 'size changed';
+  return plural(differing, 'pixel differs', 'pixels differ');
+};
+
+/**
  * @param {Judged} judged
  * @returns {string}
  */
 const judgedLine = ({ file, differing, failsGate }) =>
-  `- \`${file}\`: ${
-    differing === 'new'
-      ? 'new'
-      : differing === 'size'
-        ? 'size changed'
-        : plural(differing, 'pixel differs', 'pixels differ')
-  }${failsGate ? ', and the visual gate fails them' : ''}`;
+  `- \`${file}\`: ${changeOf(differing)}${failsGate ? ', and the visual gate fails them' : ''}`;
 
 /**
  * `count` beside the word that fits it.
@@ -222,12 +229,12 @@ export const captureSummary = ({ commit, kept }) => {
  * @param {string} file
  * @returns {Uint8Array | undefined}
  */
-const committedAtHead = (file) => {
-  const exists = spawnSync('git', ['cat-file', '-e', `HEAD:${file}`]);
+export const committedAtHead = (file) => {
+  const exists = spawnSync(GIT, ['cat-file', '-e', `HEAD:${file}`]);
   if (exists.error !== undefined)
     die(`visual-capture: git did not start: ${exists.error.message}`);
   if (exists.status !== 0) return undefined;
-  const shown = spawnSync('git', ['show', `HEAD:${file}`], {
+  const shown = spawnSync(GIT, ['show', `HEAD:${file}`], {
     maxBuffer: 1 << 28,
   });
   if (shown.error !== undefined || shown.status !== 0)
@@ -235,7 +242,7 @@ const committedAtHead = (file) => {
   return shown.stdout;
 };
 
-const main = () => {
+export const main = () => {
   const [statusPath, headMessagePath, messagePath, listPath, ...rest] =
     argv.slice(2);
   if (

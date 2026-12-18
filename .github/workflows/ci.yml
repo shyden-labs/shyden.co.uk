@@ -119,6 +119,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - uses: ./.github/actions/setup-node
+      # Every branch takes main in (#1375; shyden-labs/repo-template#236, Shyden
+      # 2026-12-06). Read from GitHub, so the shallow checkout above is enough:
+      # behind_by counts main's commits the branch's head does not hold.
+      - name: The branch contains main
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$HEAD_SHA" --jq '.behind_by')
+          if [ "$behind" != "0" ]; then
+            echo "::error title=The branch lacks main::It is $behind commit(s) behind main. Run git merge origin/main on this branch and push again; every branch takes main in (#1375)."
+            exit 1
+          fi
       - id: verdict
         run: node scripts/docs-only.mjs
 
@@ -150,7 +164,11 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # Our own `prepare` (scripts/install-hooks.mjs), which --ignore-scripts
+      # skips with every dependency's: the integration suite checks git
+      # really runs the pre-push hook (tests/integration/git-hooks.test.ts).
+      - run: npm run prepare
       # Every label `.github/dependabot.yml` asks for must exist, or Dependabot
       # drops it and posts a configuration-error comment in its place -- which
       # it did on every pull request from 2026-09-21 until #299. The claim is
@@ -195,7 +213,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -210,9 +228,8 @@ jobs:
   # failed gate is a failed required check.
   #
   # Its own job, because the token must never share one with the branch's
-  # code running: `npm ci` runs every dependency's install script and the
-  # tests run the branch's code, and either could rewrite a later step or the
-  # scan's report and send the token elsewhere (a Dependabot pull request
+  # code running: the tests run the branch's code and its dependencies, and
+  # either could rewrite a later step or the scan's report and send the token elsewhere (a Dependabot pull request
   # gets the Dependabot secret). So this job checks out afresh, runs no npm,
   # takes the lcov file alone from `coverage`, and `scripts/sonar-verdict.mjs`
   # (node built-ins only) sends the token to https://sonarcloud.io and
@@ -261,28 +278,11 @@ jobs:
           path: coverage
       - uses: ./.github/actions/setup-node
       - name: Scan
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          # Coverage is measured over what vitest.config.ts measures; the
-          # .astro pages, styles and config files are the e2e suite's, so they
-          # are left out of the coverage figure here too. The copy tables are
-          # parallel by design (every locale has the same keys, only the text
-          # differs), so duplication is not measured there (Shyden's ruling,
-          # 2026-11-20, #1032), nor in the privacy text, whose Indonesian copy
-          # has the English one's shape line for line (his ruling,
-          # 2026-11-22, #1082); every other file keeps the gate's limit.
-          args: >
-            -Dsonar.host.url=https://sonarcloud.io
-            -Dsonar.organization=shyden-labs
-            -Dsonar.projectKey=shyden-labs_shyden.co.uk
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
-            -Dsonar.sources=.
-            -Dsonar.tests=tests
-            -Dsonar.exclusions=tests/**,docs/**
-            -Dsonar.cpd.exclusions=src/lib/i18n/en.ts,src/lib/i18n/id.ts,src/lib/i18n/zh.ts,src/lib/i18n/vi.ts,src/lib/i18n/th.ts,src/lib/i18n/site.ts,src/lib/legal/privacy.ts
-            -Dsonar.coverage.exclusions=scripts/test-devices.mjs,**/*.astro,**/*.css,*.config.ts,*.config.mjs,playwright.*.ts,docker/**,public/**
+        # Its settings are sonar-project.properties, which the scan reads,
+        # shared with deploy-dev.yml's develop branch scan (#1281).
       - name: Read the quality gate of this scan
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -356,7 +356,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # No build step, on purpose: the web server builds for the run, and the
       # unfiltered `--list` each shard is held to runs first, on a tree with
       # no `dist/`. That makes every shard prove collection needs no build
@@ -380,6 +380,18 @@ jobs:
         with:
           name: e2e-account-${{ matrix.shard }}
           path: e2e-accounts
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
+      # The shard's JSON report, whatever it did: build-and-test judges every
+      # desktop browser with playwright-devices' one-suite over all of them
+      # (#1187). `overwrite`, as above, for a re-run shard.
+      - name: Keep this shard's JSON report for one-suite
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-json-${{ matrix.shard }}
+          path: e2e-report/report.json
           retention-days: 14
           overwrite: true
           if-no-files-found: error
@@ -449,7 +461,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # The selection is read into a variable first: an assignment stops the
       # step when the inventory fails, where `$(...)` inside the command would
       # hand Playwright no test ids and run the WHOLE suite under capture.
@@ -508,7 +520,7 @@ jobs:
   # 35948503612). `npm run test:sanity` builds this tree and previews it for
   # each config in turn, and leaves out the tests tagged @deployed-only, which
   # the deploy's own run still covers. It needs no credentials: nothing it
-  # reaches is behind the dev site's Basic auth.
+  # reaches is behind the dev site's DEV pass gate.
   sanity-on-build:
     needs: [image, scope]
     # Skipped on a docs-only pull request (#582).
@@ -535,7 +547,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Both sanity configs declare one project, chromium.
       - run: npm run test:sanity
       - name: Keep the failing run's Playwright traces
@@ -578,7 +590,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:functions
       - name: Keep the failing run's Playwright traces
         if: failure()
@@ -630,6 +642,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
+        with:
+          cache: npm
+      # Playwright and one-suite, from the lockfile (#1187).
+      - run: npm ci --ignore-scripts
       # No shard ran on a docs-only pull request, so there is nothing to
       # collect (#582); the verdict below holds that none was written.
       - name: Collect every shard's account
@@ -662,6 +678,32 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: node scripts/e2e-shards.mjs e2e-accounts/*.json --capture capture-accounts/*.json
+      # Each shard's report in a folder of its own (no merge-multiple: every
+      # one is named report.json), so none replaces another (#1187).
+      - name: Collect every shard's JSON report
+        if: needs.scope.outputs.docs_only != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-json-*
+          path: e2e-json
+      # What every browser should run: the whole suite, unfiltered, listed
+      # outside every folder a run empties.
+      - name: List the whole suite
+        if: needs.scope.outputs.docs_only != 'true'
+        run: node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"
+      # Every desktop browser ran every listed test, the same total as the
+      # others, with nothing skipped, failed or flaky; one total per browser
+      # is printed (playwright-devices' one-suite, #1187; it replaces #1056's
+      # own copy).
+      # `--report` names one file, so each shard's report gets its own flag. A
+      # glob that matched nothing stays the literal pattern, which one-suite
+      # refuses as a file it cannot read.
+      - name: Every desktop browser ran the same suite
+        if: needs.scope.outputs.docs_only != 'true'
+        run: |
+          reports=()
+          for report in e2e-json/*/report.json; do reports+=(--report "$report"); done
+          node_modules/.bin/one-suite --group desktop=chromium,firefox,webkit --list "$RUNNER_TEMP/e2e-list.json" "${reports[@]}"
 
   # The visual-regression suite, in the SAME pinned image the baselines are
   # captured in (#33). Not a tidiness choice: a bare `ubuntu-latest` runner
@@ -695,7 +737,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Every baseline in this repo is captured on a laptop and compared HERE,
       # and until this printed nothing had ever confirmed the two render on the
       # same architecture (#224). The repo's claim that "both sides run the
@@ -721,7 +763,7 @@ jobs:
       # the gate ran slower and pictured the promo video's loading spinner on
       # the homepage baselines (run 40634186625, and again with a networkState
       # wait in run 40636512082; #968).
-      - run: npx playwright test --project=visual
+      - run: node_modules/.bin/playwright test --project=visual
         env:
           VISUAL: '1'
       # The MEASUREMENT, never a gate (#224). The step above decides the
@@ -746,7 +788,7 @@ jobs:
         env:
           VISUAL_MEASURE: '1'
         run: |
-          npx playwright test --project=visual-measure --reporter=list \
+          node_modules/.bin/playwright test --project=visual-measure --reporter=list \
             > measure.log 2>&1 || true
           {
             echo "### Baseline drift at zero per-pixel tolerance"

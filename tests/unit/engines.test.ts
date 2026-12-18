@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { engineUse } from '../engines';
+import { desktopProjects } from '@shyden-labs/playwright-devices/desktop';
+import { engineProjects, engineUse } from '../engines';
 
 // Stand-ins for Playwright's device descriptors: the real ones are read by
 // the guards suite through every config (browser-matrix.test.ts), since
@@ -17,6 +18,7 @@ const FIREFOX = {
   defaultBrowserType: 'firefox',
 } as const;
 const ENV = { PATH: '/bin', HOME: '/home/ci' };
+const WEBKIT_AUDIO_FOR_TEST = { GST_PLUGIN_FEATURE_RANK: 'fakeaudiosink:MAX' };
 
 describe('engineUse (#919)', () => {
   it('ranks the fake audio sink first for a WebKit device, beside the environment it inherits', () => {
@@ -54,6 +56,41 @@ describe('engineUse (#919)', () => {
         .launchOptions,
     ).toStrictEqual({
       env: { GST_PLUGIN_FEATURE_RANK: 'fakeaudiosink:MAX' },
+    });
+  });
+});
+
+/**
+ * The desktop browsers come from playwright-devices (#1187; Shyden
+ * 2026-11-17: one layer, maintained once, for every project), so this repo
+ * keeps no browser profiles of its own: each engine's `use` is the package's,
+ * with only WebKit's silent sink added.
+ */
+describe('the engines are playwright-devices desktop browsers (#1187)', () => {
+  const shared = (name: string) => desktopProjects([name])[0]?.use;
+
+  it('runs chromium, firefox and webkit, in that order', () => {
+    expect(engineProjects(ENV).map((p) => p.name)).toStrictEqual([
+      'chromium',
+      'firefox',
+      'webkit',
+    ]);
+  });
+
+  it('gives chromium and firefox exactly the package profile', () => {
+    for (const name of ['chromium', 'firefox'])
+      expect(
+        engineProjects(ENV).find((p) => p.name === name)?.use,
+        name,
+      ).toStrictEqual(shared(name));
+  });
+
+  it('gives webkit the package profile with the silent sink added', () => {
+    expect(
+      engineProjects(ENV).find((p) => p.name === 'webkit')?.use,
+    ).toStrictEqual({
+      ...shared('webkit'),
+      launchOptions: { env: { ...ENV, ...WEBKIT_AUDIO_FOR_TEST } },
     });
   });
 });

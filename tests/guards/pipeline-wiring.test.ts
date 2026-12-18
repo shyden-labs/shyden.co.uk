@@ -13,6 +13,7 @@ import {
   type WorkflowJob,
 } from '../workflow-jobs';
 import { REQUIRED_CHECKS } from '../../scripts/deploy-gate.mjs';
+import { ENGINES } from '../engines';
 
 const WORKFLOWS = '.github/workflows';
 const loadParser = async () => {
@@ -70,6 +71,25 @@ const allWorkflows = () =>
     name: f,
     text: runnableText(workflow(f)),
   }));
+
+/**
+ * The one environment that holds a production credential (#1420): a live web
+ * app has `dev`, `test` and `prod` only (repo-template's CI and environments
+ * design, Shyden 2026-12-07), and a rollback is a production deploy, in `prod`.
+ */
+const PROD_ENVIRONMENTS: readonly string[] = ['prod'];
+
+/** The events that start a workflow, read parsed: `on:` as a string, a list or a map. */
+const workflowTriggers = (file: string): string[] => {
+  const parsed = parseCleanYaml(workflow(file), file) as Record<
+    string,
+    unknown
+  >;
+  const on = parsed.on ?? parsed['true'];
+  if (typeof on === 'string') return [on];
+  if (Array.isArray(on)) return on.map(String);
+  return Object.keys((on ?? {}) as object);
+};
 
 /** One job of a workflow, parsed, naming itself in the failure when missing. */
 const jobNamed = (file: string, id: string): WorkflowJob => {
@@ -241,12 +261,100 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(prod).toContain('statuses: write');
   });
 
-  // Prod must deploy from `main`, never from a branch. Deploying before the
-  // merge means production runs a commit that is on no permanent ref, and
-  // `main` stops describing what is live.
-  it('prod deploys from main, not from a dispatched branch alone', () => {
-    const prod = workflowSteps('deploy-prod.yml');
-    expect(prod).toMatch(/on:[\s\S]*?push:[\s\S]*?branches:\s*\[main\]/);
+  // A merge to main never deploys production (#1420, Shyden 2026-12-08):
+  // production starts only by hand, from a release tag. Read PARSED, so a
+  // trigger in a comment counts for nothing.
+  it('deploy-prod starts only by hand', () => {
+    const on = workflowTriggers('deploy-prod.yml');
+    expect(on).toEqual(['workflow_dispatch']);
+  });
+
+  // A dispatch names any ref, so the workflow itself refuses every ref that is
+  // not a `vX.Y.Z` tag, by name, before any production job can start.
+  const RELEASE_REF_JOB = 'release-tag-only';
+  const releaseRefPattern = (): RegExp => {
+    const script = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join('\n');
+    const found = /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script);
+    expect(
+      found,
+      `${RELEASE_REF_JOB} tests no ref against a pattern`,
+    ).not.toBeNull();
+    expect(script, `${RELEASE_REF_JOB} fails without naming the ref`).toMatch(
+      /::error::[^\n]*\$GITHUB_REF[\s\S]*exit 1/,
+    );
+    return new RegExp(found![1]);
+  };
+
+  it.each(['refs/tags/v0.1.0', 'refs/tags/v1.20.300'])(
+    'deploy-prod accepts the release tag %s',
+    (ref) => {
+      expect(releaseRefPattern().test(ref)).toBe(true);
+    },
+  );
+
+  it.each([
+    'refs/heads/main',
+    'refs/heads/develop',
+    'refs/tags/v1.2',
+    'refs/tags/v1.2.3-rc.1',
+    'refs/tags/1.2.3',
+    'refs/tags/vx.2.3',
+    'refs/heads/refs/tags/v1.2.3',
+  ])('deploy-prod refuses the ref %s', (ref) => {
+    expect(releaseRefPattern().test(ref)).toBe(false);
+  });
+
+  // Every job in a production environment, in every workflow, waits for that
+  // workflow's own release-tag check, directly or through a job that does, so
+  // a refused ref reaches no credential. A rollback is a production deploy
+  // too, dispatched from the earlier release's tag (#1420).
+  it("every production job waits for its workflow's release-tag check", () => {
+    const unguarded = workflowGraphs().flatMap(({ name, jobs }) => {
+      const byId = new Map(jobs.map((job) => [job.id, job]));
+      const reaches = (id: string, seen = new Set<string>()): boolean => {
+        if (id === RELEASE_REF_JOB) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return (byId.get(id)?.needs ?? []).some((need) => reaches(need, seen));
+      };
+      return jobs
+        .filter((job) => PROD_ENVIRONMENTS.includes(job.environment ?? ''))
+        .filter((job) => !reaches(job.id))
+        .map((job) => `${name} ${job.id}`);
+    });
+    expect(unguarded).toEqual([]);
+  });
+
+  // The check is the same in every workflow that reaches production.
+  it("every release-tag check refuses what deploy-prod's refuses", () => {
+    const checks = workflowGraphs()
+      .filter(({ jobs }) =>
+        jobs.some((job) => PROD_ENVIRONMENTS.includes(job.environment ?? '')),
+      )
+      .map(({ name }) => [
+        name,
+        workflowJobs(workflow(name), name)
+          .find((job) => job.id === RELEASE_REF_JOB)
+          ?.runs.join('\n'),
+      ]);
+    expect(checks.length).toBeGreaterThan(1);
+    const deployProd = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join(
+      '\n',
+    );
+    for (const [name, script] of checks)
+      expect(
+        script,
+        `${name} has no ${RELEASE_REF_JOB} job like deploy-prod's`,
+      ).toBe(deployProd);
+  });
+
+  it('no job names the retired prod-rollback environment', () => {
+    const named = workflowGraphs().flatMap(({ name, jobs }) =>
+      jobs
+        .filter((job) => job.environment === 'prod-rollback')
+        .map((job) => `${name} ${job.id}`),
+    );
+    expect(named).toEqual([]);
   });
 
   // Every job that deploys the prod project, with the environment it names,
@@ -277,15 +385,23 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(workflowFileNames()).not.toContain('release.yml');
   });
 
-  // …and exactly one workflow deploys prod on a PUSH, so a merge can never
-  // start two prod deployments.
-  it('only one workflow deploys prod on a push', () => {
-    const pushers = allWorkflows().filter(
-      (w) =>
-        /on:[\s\S]*?push:/.test(w.text) &&
-        w.text.includes('shyden-site --branch'),
-    );
-    expect(pushers.map((w) => w.name)).toEqual(['deploy-prod.yml']);
+  // …and no workflow that changes production, or holds a production
+  // credential, starts on a push or after another run (#1420, AC1): a merge
+  // to main never deploys production.
+  it('no production workflow runs on a push or after another run', () => {
+    const automatic = workflowGraphs()
+      .filter(
+        ({ name, jobs }) =>
+          changesProd(parsedWorkflow(name)) ||
+          jobs.some((job) => PROD_ENVIRONMENTS.includes(job.environment ?? '')),
+      )
+      .filter(({ name }) =>
+        workflowTriggers(name).some((on) =>
+          ['push', 'workflow_run'].includes(on),
+        ),
+      )
+      .map(({ name }) => name);
+    expect(automatic).toEqual([]);
   });
   type ParsedWorkflow = {
     concurrency?: string | { group?: unknown; 'cancel-in-progress'?: unknown };
@@ -304,7 +420,7 @@ describe('the deploy pipeline runs what it claims to', () => {
   //
   // A repository secret reaches a workflow on any branch that can be pushed.
   // An environment secret reaches only a job that names its environment, and
-  // `prod` and `prod-rollback` accept `main` alone. So the secrets are only as
+  // `prod` admits a release tag (`v*.*.*`) alone. So the secrets are only as
   // well placed as the jobs that read them: once the repository copies are
   // deleted, a job naming no environment reads nothing, and a job naming the
   // wrong one reads another project's token. Read PARSED, per job
@@ -373,10 +489,20 @@ describe('the deploy pipeline runs what it claims to', () => {
           scripts,
         ),
     },
+    // TEST shares the dev environment's Cloudflare token (#981, 2026-12-06).
+    {
+      does: 'deploys shyden-site-test',
+      environment: 'dev',
+      in: (scripts: string) =>
+        /--project-name[= ]+shyden-site-test(?![\w.-])/.test(scripts) ||
+        /node scripts\/pages-runtime\.mjs shyden-site-test(?![\w.-])/.test(
+          scripts,
+        ),
+    },
     { does: 'deploys shyden-site', environment: 'prod', in: deploysProd },
     {
       does: 'rolls shyden-site back',
-      environment: 'prod-rollback',
+      environment: 'prod',
       in: rollsProdBack,
     },
     {
@@ -509,8 +635,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     const prodJobs = everyJob().filter(
       ({ file, job }) =>
         changesProd(parsedWorkflow(file)) ||
-        job.environment === 'prod' ||
-        job.environment === 'prod-rollback',
+        PROD_ENVIRONMENTS.includes(job.environment ?? ''),
     );
     const leaks = prodJobs.flatMap(({ where, job }) =>
       job.secrets
@@ -739,6 +864,85 @@ describe('build-and-test stands for the whole suite, run as shards (#163)', () =
     // An env var, not an interpolation into the script: `toJSON(needs)`
     // carries job outputs, and an expression spliced into a `run:` is code.
     expect(verdict?.env?.NEEDS_JSON).toBe('${{ toJSON(needs) }}');
+  });
+});
+
+/** Where each shard's JSON report is kept, and where build-and-test reads them. */
+const E2E_JSON = 'e2e-json';
+
+/**
+ * The desktop browsers are judged by playwright-devices' `one-suite` (#1187
+ * AC4): each browser runs every listed test, the same total as the others,
+ * with nothing skipped, failed or flaky, read from each shard's own JSON
+ * report against one unfiltered `--list`. This repo's own per-browser totals
+ * check (#1056) was a copy of it and is gone.
+ */
+describe('build-and-test judges the desktop browsers with one-suite (#1187)', () => {
+  type Step = {
+    name?: string;
+    run?: string;
+    uses?: string;
+    if?: string;
+    with?: Record<string, unknown>;
+  };
+  const steps = (job: string): Step[] =>
+    (
+      parseCleanYaml(workflow('ci.yml'), 'ci.yml') as {
+        jobs: Record<string, { steps?: Step[] }>;
+      }
+    ).jobs[job]?.steps ?? [];
+  const NOT_DOCS_ONLY = "needs.scope.outputs.docs_only != 'true'";
+
+  it('keeps every e2e shard`s JSON report, whatever the shard did', () => {
+    const kept = steps('e2e').find(
+      (step) =>
+        step.uses?.startsWith('actions/upload-artifact@') &&
+        step.with?.name === `${E2E_JSON}-\${{ matrix.shard }}`,
+    );
+    expect(kept?.if).toBe('always()');
+    expect(kept?.with).toMatchObject({
+      path: 'e2e-report/report.json',
+      overwrite: true,
+      'if-no-files-found': 'error',
+    });
+  });
+
+  it('collects each shard`s report into its own folder, so no report replaces another', () => {
+    const collected = steps('build-and-test').find(
+      (step) =>
+        step.uses?.startsWith('actions/download-artifact@') &&
+        step.with?.pattern === `${E2E_JSON}-*`,
+    );
+    expect(collected?.if).toBe(NOT_DOCS_ONLY);
+    expect(collected?.with?.path).toBe(E2E_JSON);
+    expect(collected?.with?.['merge-multiple']).toBeUndefined();
+  });
+
+  it('lists the whole suite, then runs one-suite over every desktop browser`s reports', () => {
+    const all = steps('build-and-test');
+    const list = all.findIndex((step) =>
+      step.run?.includes('playwright test --list'),
+    );
+    const judge = all.findIndex((step) => step.run?.includes('one-suite'));
+    expect(list).toBeGreaterThan(-1);
+    expect(judge).toBeGreaterThan(list);
+    expect(all[list]?.run?.trim()).toBe(
+      'node_modules/.bin/playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"',
+    );
+    // `--report` names one file, so each shard's report gets its own flag.
+    expect(all[judge]?.run?.trim().split('\n')).toEqual([
+      'reports=()',
+      `for report in ${E2E_JSON}/*/report.json; do reports+=(--report "$report"); done`,
+      `node_modules/.bin/one-suite --group desktop=${ENGINES.map((e) => e.name).join(',')} --list "$RUNNER_TEMP/e2e-list.json" "\${reports[@]}"`,
+    ]);
+    expect(all[list]?.if).toBe(NOT_DOCS_ONLY);
+    expect(all[judge]?.if).toBe(NOT_DOCS_ONLY);
+    // The package and Playwright come from the lockfile, installed first.
+    const install = all.findIndex((step) =>
+      step.run?.trim().startsWith('npm ci'),
+    );
+    expect(install).toBeGreaterThan(-1);
+    expect(install).toBeLessThan(list);
   });
 });
 
@@ -1134,16 +1338,10 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
       true,
       true,
     ]);
-    const args = String(steps[scan].with?.args ?? '')
-      .split(/\s+/)
-      .filter(Boolean);
-    expect(args).toEqual(
-      expect.arrayContaining([
-        '-Dsonar.host.url=https://sonarcloud.io',
-        '-Dsonar.organization=shyden-labs',
-        '-Dsonar.projectKey=shyden-labs_shyden.co.uk',
-        '-Dsonar.javascript.lcov.reportPaths=coverage/lcov.info',
-      ]),
+    // The settings live once, in sonar-project.properties, which the scan
+    // action reads, so the branch scan (#1281) cannot drift from this one.
+    expect(steps[scan].with?.args, 'scanner settings passed as args').toBe(
+      undefined,
     );
     for (const i of [token, scan, read]) {
       expect(steps[i].env?.SONAR_TOKEN, `step ${i} reads the token`).toBe(
@@ -1238,6 +1436,145 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
     );
     expect(config).toMatch(/reporter:\s*\[[^\]]*'lcovonly'[^\]]*\]/);
   });
+
+  it('the scanner settings are one file, naming this project, its coverage and the copy tables left out of duplication', () => {
+    const settings = Object.fromEntries(
+      withoutCommentLines(readFileSync('sonar-project.properties', 'utf8'), '#')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => [
+          line.slice(0, line.indexOf('=')),
+          line.slice(line.indexOf('=') + 1),
+        ]),
+    );
+    expect(settings).toMatchObject({
+      'sonar.host.url': 'https://sonarcloud.io',
+      'sonar.organization': 'shyden-labs',
+      'sonar.projectKey': 'shyden-labs_shyden.co.uk',
+      'sonar.javascript.lcov.reportPaths': 'coverage/lcov.info',
+      'sonar.sources': '.',
+      'sonar.tests': 'tests',
+      'sonar.exclusions': 'tests/**,docs/**',
+    });
+    expect(settings['sonar.cpd.exclusions']).toContain(
+      'src/lib/legal/privacy.ts',
+    );
+  });
+});
+
+/**
+ * #1281: a push to develop reuses its pull request's scan as the gate (#851),
+ * so develop's own SonarCloud analysis went stale (2026-11-19, 24 commits
+ * behind on 2026-11-25). Each push now scans the branch, in the pull request
+ * scan's shape: coverage measured with no secret, the scan with no npm. Its
+ * failure is a failed job report-failure names.
+ */
+describe('every push to develop leaves a SonarCloud analysis of that commit (#1281)', () => {
+  type Step = {
+    uses?: string;
+    run?: string;
+    if?: unknown;
+    'continue-on-error'?: unknown;
+    with?: Record<string, unknown>;
+    env?: Record<string, unknown>;
+  };
+  type Job = {
+    needs?: string | string[];
+    if?: string;
+    permissions?: Record<string, string>;
+    steps: Step[];
+  };
+  const jobs = () =>
+    (
+      parseCleanYaml(workflow('deploy-dev.yml'), 'deploy-dev.yml') as {
+        jobs: Record<string, Job>;
+      }
+    ).jobs;
+  const PUSH = "github.event_name == 'push'";
+
+  it('dev falls back when its verify job failed, was cancelled or timed out after a deploy (#1324)', () => {
+    // GitHub reports a job that ran out of time as cancelled, and a run
+    // with one counts as cancelled, so `!cancelled()` and a `failure`-only
+    // test both skipped the fall-back on run 46052758644 and left dev
+    // serving a change nothing verified.
+    expect(jobs()['fall-back'].if).toBe(
+      "always() && needs.deploy-dev.result == 'success' && " +
+        "(needs.verify-dev.result == 'failure' || needs.verify-dev.result == 'cancelled')",
+    );
+  });
+
+  it('a push-only coverage job holds no secret and hands over the lcov file alone', () => {
+    const job = jobs()['sonar-coverage'];
+    expect(job, 'a sonar-coverage job in deploy-dev.yml').toBeDefined();
+    expect(job.if).toBe(PUSH);
+    expect(JSON.stringify(job), 'a secret in the coverage job').not.toMatch(
+      /secrets\./,
+    );
+    const runs = job.steps.map((s) => s.run?.trim());
+    // No package's install script runs: SonarCloud S6505 on PR #1282, and the
+    // coverage run measured green without them (4,798 tests, lcov written).
+    expect(runs).toEqual(
+      expect.arrayContaining([
+        'npm ci --ignore-scripts',
+        'npm run test:coverage',
+      ]),
+    );
+    expect(runs, 'an npm ci that runs install scripts').not.toContain('npm ci');
+    expect(
+      job.steps.some(
+        (s) =>
+          /^actions\/upload-artifact@[0-9a-f]{40}$/.test(s.uses ?? '') &&
+          s.with?.path === 'coverage/lcov.info',
+      ),
+      'the upload of coverage/lcov.info',
+    ).toBe(true);
+  });
+
+  it('a push-only scan job runs no npm, scans with the token, and proves the analysis is of develop', () => {
+    const job = jobs()['sonar-branch'];
+    expect(job, 'a sonar-branch job in deploy-dev.yml').toBeDefined();
+    expect(job.if).toBe(PUSH);
+    expect([job.needs ?? []].flat()).toEqual(['sonar-coverage']);
+    const steps = job.steps;
+    expect(
+      steps.filter((s) => /\bnpm\b|\bnpx\b/.test(s.run ?? '')),
+      'a step that runs npm',
+    ).toEqual([]);
+    const at = (found: (s: Step) => boolean) => steps.findIndex(found);
+    const download = at((s) =>
+      /^actions\/download-artifact@[0-9a-f]{40}$/.test(s.uses ?? ''),
+    );
+    const scan = at((s) =>
+      /^SonarSource\/sonarqube-scan-action@[0-9a-f]{40}$/.test(s.uses ?? ''),
+    );
+    const read = at(
+      (s) =>
+        s.run?.trim() ===
+        'node scripts/sonar-verdict.mjs .scannerwork/report-task.txt',
+    );
+    expect([download, scan, read].every((i) => i >= 0)).toBe(true);
+    expect([download < scan, scan < read]).toEqual([true, true]);
+    expect(steps[scan].with?.args).toBe(undefined);
+    expect(steps[scan].env?.SONAR_TOKEN).toBe('${{ secrets.SONAR_TOKEN }}');
+    expect(steps[read].env).toMatchObject({
+      SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}',
+      SONAR_BRANCH: 'develop',
+    });
+    expect(
+      steps.filter(
+        (s) => s.if !== undefined || s['continue-on-error'] !== undefined,
+      ),
+      'a step that can be skipped or swallowed',
+    ).toEqual([]);
+  });
+
+  it('report-failure needs both, so a failed branch scan opens the deploy failure issue', () => {
+    const needs = [jobs()['report-failure'].needs ?? []].flat();
+    expect(needs).toEqual(
+      expect.arrayContaining(['sonar-coverage', 'sonar-branch']),
+    );
+  });
 });
 
 // Screenshots alone: error-context.md carries the error, and a failed API
@@ -1320,4 +1657,238 @@ describe('a failing Playwright shard keeps its traces', () => {
       );
     },
   );
+});
+
+describe('a workflow calls the installed tools, never npx (SonarCloud S8543, #1276)', () => {
+  it('no workflow step runs npx, so a missing tool fails instead of downloading the newest release', () => {
+    // `npx <tool>` runs the installed binary when there is one and otherwise
+    // fetches whatever version the registry holds today: a broken install
+    // would run an unpinned tool. `node_modules/.bin/<tool>` runs the version
+    // the lockfile pinned, or fails.
+    const runs = workflowYamlNames().flatMap((file) =>
+      workflowJobs(workflow(file), file).flatMap((job) =>
+        job.runs.map((run) => ({ where: `${file} ${job.id}`, run })),
+      ),
+    );
+    const findings = runs.flatMap(({ where, run }) =>
+      run
+        .split('\n')
+        .filter((line) => /\bnpx\b/.test(line))
+        .map((line) => `${where}: ${line.trim()}`),
+    );
+    expect(
+      searched(findings, { of: runs, what: 'workflow run steps' }),
+    ).toEqual([]);
+  });
+});
+
+describe('a workflow installs with no install scripts (SonarCloud S6505, #987)', () => {
+  it('every npm ci in a workflow runs --ignore-scripts, so no dependency runs code at install', () => {
+    // No package here needs its install script on CI: esbuild's and workerd's
+    // only swap a JavaScript launcher for the binary, which the build, the
+    // tests and the deploys never start (measured on #987), and fsevents is
+    // macOS-only. Shyden ruled on 2026-11-25 that they are denied everywhere.
+    const installs = workflowYamlNames().flatMap((file) =>
+      workflowJobs(workflow(file), file).flatMap((job) =>
+        job.runs.flatMap((run) =>
+          run
+            .split('\n')
+            .filter((line) => /\bnpm (?:ci|install|i)\b/.test(line))
+            .map((line) => ({ where: `${file} ${job.id}`, line: line.trim() })),
+        ),
+      ),
+    );
+    const withScripts = installs
+      .filter(({ line }) => !/(?:^|\s)--ignore-scripts(?:\s|$)/.test(line))
+      .map(({ where, line }) => `${where}: ${line}`);
+    expect(
+      searched(withScripts, {
+        of: installs,
+        what: 'npm installs in workflows',
+      }),
+    ).toEqual([]);
+  });
+});
+
+/**
+ * Every branch takes main in, and develop keeps main's history (#1375;
+ * Shyden 2026-12-06, shyden-labs/repo-template#236). A pull request whose
+ * branch lacks main fails `scope`, which build-and-test (required) stands for;
+ * a push to develop that brings a merge commit not bringing in main fails the
+ * dev deploy's gate before anything deploys.
+ */
+describe('main inside every branch, and inside develop (#1375)', () => {
+  type Step = {
+    name?: string;
+    if?: string;
+    run?: string;
+    env?: Record<string, string>;
+  };
+  const stepsOf = (file: string, job: string): Step[] =>
+    (
+      parseCleanYaml(workflow(file), file) as {
+        jobs: Record<string, { steps: Step[] }>;
+      }
+    ).jobs[job]!.steps;
+
+  it('a pull request whose branch lacks main fails `scope`, which build-and-test stands for', () => {
+    const step = stepsOf('ci.yml', 'scope').find(
+      (s) => s.name === 'The branch contains main',
+    );
+    expect(
+      step,
+      "ci.yml's scope has no step 'The branch contains main'",
+    ).toBeDefined();
+    expect(step!.if).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(step!.env?.HEAD_SHA).toBe(
+      '${{ github.event.pull_request.head.sha }}',
+    );
+    expect(step!.run).toContain('compare/main...$HEAD_SHA');
+    expect(step!.run).toContain('behind_by');
+    expect(jobNamed('ci.yml', 'build-and-test').needs).toContain('scope');
+  });
+
+  it('a push to develop with a merge commit that does not bring in main stops the dev deploy at its gate', () => {
+    const steps = stepsOf('deploy-dev.yml', 'gate');
+    const at = steps.findIndex(
+      (s) => s.name === 'Refuse a merge commit that does not bring in main',
+    );
+    expect(
+      at,
+      "deploy-dev.yml's gate has no step 'Refuse a merge commit that does not bring in main'",
+    ).toBeGreaterThanOrEqual(0);
+    const step = steps[at]!;
+    expect(step.env).toEqual({
+      BEFORE: '${{ github.event.before }}',
+      AFTER: '${{ github.sha }}',
+    });
+    expect(step.run?.trim()).toBe(
+      'git fetch --quiet origin main\nnode scripts/develop-history.mjs "$BEFORE" "$AFTER"',
+    );
+    // #1419: main is pushed to as well now, and the last move of develop to
+    // main is exactly the merge commit this step refuses; it judges develop alone.
+    expect(step.if).toBe("${{ github.ref_name == 'develop' }}");
+    expect(jobNamed('deploy-dev.yml', 'deploy-dev').needs).toContain('gate');
+  });
+});
+
+describe('a pass for another door is proved refused by a job Shyden starts by hand (#1262)', () => {
+  const FILE = 'wrong-door.yml';
+
+  it('is started by hand alone, in the dev environment, with the sign-in service token', () => {
+    expect(workflowFileNames()).toContain(FILE);
+    const on = (
+      parseCleanYaml(workflow(FILE), FILE) as { on: Record<string, unknown> }
+    ).on;
+    expect(Object.keys(on)).toEqual(['workflow_dispatch']);
+    const job = jobNamed(FILE, 'wrong-door');
+    expect(job.environment).toBe('dev');
+    expect([...job.secrets].sort()).toEqual([
+      'DEV_SIGNIN_CLIENT_ID',
+      'DEV_SIGNIN_CLIENT_SECRET',
+    ]);
+    expect(job.runs.join('\n').trim()).toBe('node scripts/wrong-door.mjs');
+  });
+});
+
+describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#1375)', () => {
+  const FILE = 'deploy-test.yml';
+  type Step = {
+    name?: string;
+    if?: string;
+    run?: string;
+    env?: Record<string, string>;
+  };
+  const parsed = () =>
+    parseCleanYaml(workflow(FILE), FILE) as {
+      on: { push?: { tags?: string[] }; workflow_dispatch?: unknown };
+      jobs: Record<string, { steps: Step[] }>;
+    };
+  const runsOf = (job: string) => jobNamed(FILE, job).runs.join('\n');
+
+  it('a vX.Y.Z tag push deploys TEST, and so does a dispatch on any branch', () => {
+    expect(workflowFileNames()).toContain(FILE);
+    const on = parsed().on;
+    expect(on.push).toEqual({ tags: ['v*.*.*'] });
+    expect(on).toHaveProperty('workflow_dispatch');
+  });
+
+  it('a tag on neither develop nor main is refused before anything is built', () => {
+    const steps = parsed().jobs['deploy-test']!.steps;
+    const refuse = steps.findIndex(
+      (s) => s.name === 'Refuse a tag on neither develop nor main',
+    );
+    const build = steps.findIndex((s) => s.run?.trim() === 'npm run build');
+    expect(refuse, 'no refusal step').toBeGreaterThanOrEqual(0);
+    expect(build, 'no build step').toBeGreaterThan(refuse);
+    const run = steps[refuse]!.run ?? '';
+    expect(run).toContain(
+      'git merge-base --is-ancestor "$TAG^{commit}" origin/develop',
+    );
+    expect(run).toContain(
+      'git merge-base --is-ancestor "$TAG^{commit}" origin/main',
+    );
+    expect(steps[refuse]!.if).toBe("${{ github.ref_type == 'tag' }}");
+  });
+
+  it('TEST is built as production is, and deployed to its own Pages project and database', () => {
+    const job = jobNamed(FILE, 'deploy-test');
+    expect(job.environment).toBe('dev');
+    const runs = runsOf('deploy-test');
+    expect(runs).toContain('npm run build');
+    expect(runs).toContain('node scripts/placeholders.mjs dist');
+    expect(runs).toContain('node scripts/pages-runtime.mjs shyden-site-test');
+    expect(runs).toContain(
+      'node_modules/.bin/wrangler pages deploy dist --project-name shyden-site-test --branch main',
+    );
+  });
+
+  it('TEST is smoke-checked in a real browser after the deploy, at test.shyden.co.uk', () => {
+    const job = jobNamed(FILE, 'smoke-test');
+    expect(job.needs).toContain('deploy-test');
+    const step = parsed().jobs['smoke-test']!.steps.find((s) =>
+      s.run?.includes('--config=playwright.prod.config.ts'),
+    );
+    expect(step, 'no smoke step').toBeDefined();
+    expect(step!.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
+  });
+
+  it('a tag, once TEST passes its smoke, becomes a pre-release with both change logs', () => {
+    const job = jobNamed(FILE, 'pre-release');
+    expect(job.needs).toEqual(
+      expect.arrayContaining(['deploy-test', 'smoke-test']),
+    );
+    expect(job.condition).toBe("github.ref_type == 'tag'");
+    const runs = runsOf('pre-release');
+    expect(runs).toContain(
+      'node scripts/changelog.mjs pre "$TAG" release-notes.md',
+    );
+    expect(runs).toContain(
+      'gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-file release-notes.md',
+    );
+  });
+});
+
+describe('main is safe to merge into (#1419, repo-template adopting.md switch step 2)', () => {
+  it('a push to develop or to main deploys dev', () => {
+    const on = (
+      parseCleanYaml(workflow('deploy-dev.yml'), 'deploy-dev.yml') as {
+        on: { push?: { branches?: string[] } };
+      }
+    ).on;
+    expect(on.push).toEqual({ branches: ['develop', 'main'] });
+  });
+
+  it('no workflow tags or publishes a release on a push to main', () => {
+    const onPushToMain = workflowFileNames().filter((file) => {
+      const on = (
+        parseCleanYaml(workflow(file), file) as {
+          on?: { push?: { branches?: string[] } };
+        }
+      ).on;
+      return on?.push?.branches?.includes('main') ?? false;
+    });
+    expect(onPushToMain).toEqual(['deploy-dev.yml']);
+    expect(workflowFileNames()).not.toContain('release-tag.yml');
+  });
 });
