@@ -157,9 +157,14 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
       wheelMoves = true,
       landsAfterSamples = 0,
       restyleOnWheel = 0,
+      pausesMidway = null as { firstPx: number; holdSamples: number } | null,
     } = {},
   ) {
     const sent: unknown[] = [];
+    // A turn the engine scrolls in two parts with a held frame between
+    // (CI's WebKit under load, #1448: 8 px of 59, then still past the rest
+    // check): the first part lands, the rest only after `holdSamples` reads.
+    let midway = pausesMidway;
     let scrollY = startY;
     // A restyle the turn meets (a theme switch's 1 px shift, #1296): the
     // element moves this far at once, while its scroll is still pending.
@@ -177,6 +182,13 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     });
     const land = () => {
       if (pending === null || pending.samples > 0) return;
+      if (midway !== null) {
+        const { firstPx, holdSamples } = midway;
+        midway = null;
+        scrollY = Math.min(maxScroll, Math.max(0, scrollY + firstPx));
+        pending = { dy: pending.dy - firstPx, samples: holdSamples };
+        return;
+      }
       scrollY = Math.min(maxScroll, Math.max(0, scrollY + pending.dy));
       pending = null;
     };
@@ -207,9 +219,17 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         }
         const r = rect();
         if (arg === undefined)
-          return [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(
-            ',',
-          );
+          return [
+            r.x,
+            r.y,
+            r.width,
+            r.height,
+            0,
+            VIEW.height,
+            0,
+            scrollY,
+            maxScroll,
+          ].join(',');
         const point = {
           x: r.x + (arg.offset ? arg.offset.x : r.width / 2),
           y: r.y + (arg.offset ? arg.offset.y : r.height / 2),
@@ -458,6 +478,32 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     });
     await settle(scrollOver(target, 240));
     expect(centreY()).toBe(320 + 1 - 240);
+  });
+
+  it('scrollOver returns only once the page has moved the whole turn, through a held frame mid-scroll (#1448)', async () => {
+    setUp();
+    const { target, centreY } = fakeDesktop(300, {
+      pausesMidway: { firstPx: 8, holdSamples: 40 },
+    });
+    await settle(scrollOver(target, 240));
+    expect(centreY()).toBe(320 - 240);
+  });
+
+  it('scrollOver stops at the end of the page when the turn asks for more (#1448)', async () => {
+    setUp();
+    const { target, centreY } = fakeDesktop(300, { length: 1000 });
+    await settle(scrollOver(target, 600));
+    expect(centreY()).toBe(320 - (1000 - 720));
+  });
+
+  it('scrollOver fails naming the distance when the page stops short of the turn (#1448)', async () => {
+    setUp();
+    const { target } = fakeDesktop(300, {
+      pausesMidway: { firstPx: 8, holdSamples: 1_000_000 },
+    });
+    await expect(settle(scrollOver(target, 240))).rejects.toThrow(
+      /moved 8 of 240 px/,
+    );
   });
 
   it('scrollOver wheels an element below the view in first', async () => {

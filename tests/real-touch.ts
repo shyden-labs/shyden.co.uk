@@ -254,8 +254,37 @@ const shapeOf = (target: Locator): Promise<string> =>
       vv ? vv.height : window.innerHeight,
       window.scrollX,
       window.scrollY,
+      // How far the page can scroll down: where a turn past the end stops.
+      document.documentElement.scrollHeight - window.innerHeight,
     ].join(',');
   });
+
+/**
+ * How far the page has moved down since `before`, and how far a turn of `dy`
+ * from there can move it, clamped to the page's top and end (#1448).
+ */
+export function travel(
+  now: string,
+  before: string,
+  dy: number,
+): { moved: number; wanted: number } {
+  const a = now.split(',').map(Number);
+  const b = before.split(',').map(Number);
+  const startY = b[7]!;
+  const end = Math.max(0, b[8]!);
+  const wanted = Math.min(end, Math.max(0, startY + dy)) - startY;
+  return { moved: a[7]! - startY, wanted };
+}
+
+/**
+ * True once the page has covered a turn of `dy`, within STILL_PX: the end of a
+ * wheel scroll, which one still frame is not. CI's WebKit held a frame 8 px
+ * into a 59 px turn, long enough to pass for rest (#1448).
+ */
+export function travelled(now: string, before: string, dy: number): boolean {
+  const { moved, wanted } = travel(now, before, dy);
+  return Math.abs(wanted - moved) < STILL_PX;
+}
 
 /**
  * True once a wheel turn's scroll has begun: the element or the page has
@@ -765,6 +794,25 @@ export async function scrollOver(target: Locator, dy: number): Promise<void> {
       clock: ownClock,
       differs: scrolled,
     });
+    // Then for the whole turn: a smooth scroll can hold a frame part-way
+    // (#1448), so rest is the distance covered, not one still frame.
+    let last = before;
+    const { moved } = await waitUntilMoved(
+      async () => (last = await shapeOf(target)),
+      before,
+      {
+        gapMs: STILL_GAP_MS,
+        ceilingMs: MOVE_CEILING_MS,
+        clock: ownClock,
+        differs: (now) => travelled(now, before, dy),
+      },
+    );
+    if (!moved) {
+      const t = travel(last, before, dy);
+      throw new TapNotPossibleError(
+        `${String(target)}: the page moved ${t.moved} of ${t.wanted} px the wheel turn asked for within ${MOVE_CEILING_MS} ms`,
+      );
+    }
     await prepare(target, undefined);
     return;
   }
