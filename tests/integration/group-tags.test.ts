@@ -5,6 +5,7 @@ import {
 } from '@shyden-labs/playwright-devices';
 import { ENGINES } from '../engines';
 import { GROUP_ONLY } from '../group-tags';
+import { privateDocsProject } from '../sanity-on-build';
 import { listedTargets } from '../suite-listing';
 
 /**
@@ -153,7 +154,7 @@ const GROUP_ONLY_TESTS: readonly { id: string; tag: string; reason: string }[] =
 /** The phone's projects: one target, split only by whether a test installs a clock. */
 const PHONE_PROJECTS = ['android-chrome-clock', 'android-chrome'];
 
-/** The most the two listings below may take before the hook fails, naming itself. */
+/** The most the three listings below may take before the hook fails, naming itself. */
 const LISTING_CEILING_MS = 60_000;
 
 const GROUPS = {
@@ -165,9 +166,22 @@ let listed: Map<string, TargetTests>;
 
 beforeAll(() => {
   const desktop = listedTargets('playwright.config.ts');
+  // The private API docs' page checks run in the dev sanity run on a build,
+  // the build that serves that page (#1419), one project per engine.
+  const devBuild = listedTargets('playwright.dev.config.ts', {
+    SANITY_ON_BUILD: '1',
+  });
   const phone = listedTargets('playwright.device.config.ts');
   listed = new Map(
-    GROUPS.desktop.map((name) => [name, desktop.get(name) ?? { tests: [] }]),
+    GROUPS.desktop.map((name) => [
+      name,
+      {
+        tests: [
+          ...(desktop.get(name)?.tests ?? []),
+          ...(devBuild.get(privateDocsProject(name))?.tests ?? []),
+        ],
+      },
+    ]),
   );
   listed.set('android', {
     tests: PHONE_PROJECTS.flatMap((name) => phone.get(name)?.tests ?? []),

@@ -102,6 +102,11 @@ export function onDevBuild(
  * sign-in, so the e2e suite's checks of that page run in the dev sanity run on
  * a build (`onDevBuild`), on the build that
  * serves it as dev serves it. `playwright.config.ts` leaves them out, and
- * `playwright.dev.config.ts` runs them, by this one pattern.
+ * `playwright.dev.config.ts` runs them, by this one pattern, in one project
+ * per engine, named here.
  */
+export const privateDocsProject = (engine: string): string =>
+  `${engine} private docs`;
+
+/** The tests {@link privateDocsProject} runs, by title. */
 export const PRIVATE_DOCS_TITLE = /\/api\/docs\/private\//;

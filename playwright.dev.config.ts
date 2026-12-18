@@ -1,7 +1,11 @@
 import { defineConfig } from '@playwright/test';
 import { engineProjects } from './tests/engines';
 import { DESKTOP_RUN_LEAVES_OUT } from './tests/group-tags';
-import { PRIVATE_DOCS_TITLE, onDevBuild } from './tests/sanity-on-build';
+import {
+  PRIVATE_DOCS_TITLE,
+  onDevBuild,
+  privateDocsProject,
+} from './tests/sanity-on-build';
 import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
 import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
 
@@ -77,7 +81,7 @@ export default defineConfig({
         ...engineProjects(launchEnvWithoutPass()),
         ...engineProjects(launchEnvWithoutPass()).map((project) => ({
           ...project,
-          name: `${project.name} private docs`,
+          name: privateDocsProject(project.name),
           testDir: './tests/e2e',
           grep: PRIVATE_DOCS_TITLE,
           grepInvert: DESKTOP_RUN_LEAVES_OUT,
