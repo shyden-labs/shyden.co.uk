@@ -36,6 +36,7 @@
  * anything checking those version comments must read the RAW text — this is
  * for config bodies where a `#` is always commentary.
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 export const withoutYamlComments = (text: string): string =>
   text
     .split('\n')
@@ -191,7 +192,7 @@ export function withoutTsComments(source: string): string {
   };
 
   for (let i = 0; i < source.length; i += 1) {
-    const char = source[i];
+    const char = itemAt(source, i);
     const next = source[i + 1];
 
     if (quote) {
@@ -209,7 +210,8 @@ export function withoutTsComments(source: string): string {
     }
 
     const depth = substitutions.length - 1;
-    if (depth >= 0 && char === '{') substitutions[depth] += 1;
+    if (depth >= 0 && char === '{')
+      substitutions[depth] = itemAt(substitutions, depth) + 1;
     if (depth >= 0 && char === '}') {
       if (substitutions[depth] === 0) {
         substitutions.pop();
@@ -217,7 +219,7 @@ export function withoutTsComments(source: string): string {
         emit(char);
         continue;
       }
-      substitutions[depth] -= 1;
+      substitutions[depth] = itemAt(substitutions, depth) - 1;
     }
 
     if (char === "'" || char === '"' || char === '`') {
@@ -245,7 +247,7 @@ export function withoutTsComments(source: string): string {
       i += 1;
       let inClass = false;
       for (; i < source.length; i += 1) {
-        const c = source[i];
+        const c = itemAt(source, i);
         emit(c);
         if (c === '\\') {
           emit(source[i + 1] ?? '');
@@ -500,10 +502,10 @@ const bodies = (
   keep: (tag: string) => boolean = () => true,
 ): Region[] =>
   [...markup.matchAll(element)]
-    .filter((match) => keep(match[1]))
+    .filter((match) => keep(itemAt(match, 1)))
     .map((match) => {
-      const start = match.index + match[1].length;
-      return [start, start + match[2].length] as const;
+      const start = match.index + itemAt(match, 1).length;
+      return [start, start + itemAt(match, 2).length] as const;
     });
 
 /** The whole of `text` with everything outside `region` blanked. */

@@ -12,6 +12,7 @@
  * `statuses: write`. Imports nothing from `node_modules`. Exits 2 on an
  * argument, 1 on any failure.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { argv, exit } from 'node:process';
 import { messageOf } from './errors.mjs';
 import { githubJson } from './json-answer.mjs';
@@ -56,7 +57,8 @@ export const main = async (args) => {
     );
     return 2;
   }
-  const [context, description] = args;
+  const context = itemAt(args, 0);
+  const description = itemAt(args, 1);
   const server = endpoint('GITHUB_SERVER_URL');
   const repository = setting('GITHUB_REPOSITORY', /^[\w.-]+\/[\w.-]+$/);
   const run = setting('GITHUB_RUN_ID', /^\d+$/);

@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   pemToDer,
@@ -44,7 +45,7 @@ describe("the phone's certificate, checked against the pair record", () => {
 
   it('fails when one byte differs', () => {
     const forged = Buffer.from(THROWAWAY_PAIR.deviceCertificateDer);
-    forged[forged.length - 1] ^= 0x01;
+    forged[forged.length - 1] = itemAt(forged, forged.length - 1) ^ 0x01;
     expect(() => verifyPinnedPeer(forged, PAIR)).toThrow(
       "the phone's certificate is not the one in its pair record",
     );

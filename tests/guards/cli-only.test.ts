@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { codeWithoutComments } from '../unit/source-text';
@@ -53,7 +54,7 @@ function importsOf(file: string): string[] {
       /\b(?:import|export)\s+(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g,
     ),
     ...code.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g),
-  ].map(([, specifier]) => specifier);
+  ].map((found) => itemAt(found, 1));
   return specifiers
     .filter((specifier) => /^\.{1,2}\//.test(specifier))
     .map((specifier) => normalize(join(dirname(file), specifier)));

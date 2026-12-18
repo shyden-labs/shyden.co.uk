@@ -26,6 +26,7 @@
  *                                   HEAD_SHA, PR_NUMBER, GITHUB_TOKEN and
  *                                   the runner's GITHUB_* variables)
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { execFileSync } from 'node:child_process';
 import { messageOf } from './errors.mjs';
 import { GIT } from './programs.mjs';
@@ -116,7 +117,8 @@ export function releaseCutFindings({ headRef, headSha, git }) {
   for (const line of outside) {
     const [sha, ...parents] = line.split(' ');
     const cutOfDevelop =
-      parents.length === 2 && isAncestor(git, parents[1], 'origin/develop');
+      parents.length === 2 &&
+      isAncestor(git, itemAt(parents, 1), 'origin/develop');
     if (!cutOfDevelop)
       findings.push(
         `main holds ${sha}, which is not the merge of a cut of develop: main takes release cuts and nothing else`,

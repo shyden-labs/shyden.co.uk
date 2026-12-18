@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import {
   buildGroups,
   type GroupingInput,
@@ -33,7 +34,10 @@ export type ApartSweep = {
  */
 export function apartSweep(n: number, seeds: number): ApartSweep {
   const students = Array.from({ length: n }, (_, i) =>
-    student({ number: i + 1, apart: APART_LETTERS[i % APART_LETTERS.length] }),
+    student({
+      number: i + 1,
+      apart: itemAt(APART_LETTERS, i % APART_LETTERS.length),
+    }),
   );
   // Cyclic assignment balances each letter's membership to ceil(n/3) at most,
   // the largest clique the search can ever meet for this roster -- used to

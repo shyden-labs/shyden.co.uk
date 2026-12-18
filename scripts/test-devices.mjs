@@ -52,6 +52,7 @@
  *    always runs, via `finally` and a signal handler -- see `cleanup()`.
  */
 import { BUILT_SITE } from '../tests/built-site.ts';
+import { itemAt } from '../src/lib/item-at.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { desktopContainerArgv, desktopImage } from './desktop-container.mjs';
 import { constants } from 'node:os';
@@ -644,7 +645,7 @@ export async function untilReadyOrExit(child, ready, lines, describe) {
  * detached). A group already gone (ESRCH) is the outcome wanted, not a
  * failure to report (#1160); any other error is passed on.
  *
- * @param {{ pid?: number }} child
+ * @param {{ pid?: number | undefined }} child
  * @param {(pid: number, signal: NodeJS.Signals) => unknown} [kill]
  * @returns {'stopped' | 'already gone' | 'no pid'}
  */
@@ -977,7 +978,7 @@ function neverWritten(name, code, reportFile) {
  * reason: the group fails, and that reason is the one it gives.
  *
  * @param {{ name: string, code: number | null, report: unknown,
- *   reportFile: string, stoppedBecause?: string }} group
+ *   reportFile: string, stoppedBecause?: string | undefined }} group
  */
 export function playwrightVerdict(group) {
   const verdict = verdictFromReport(group);
@@ -1681,11 +1682,14 @@ function printSummaryTable(groups, totalDurationMs) {
     `${(g.durationMs / 1000).toFixed(1)}s`,
   ]);
   const widths = headers.map((h, i) =>
-    Math.max(h.length, ...rows.map((/** @type {string[]} */ r) => r[i].length)),
+    Math.max(
+      h.length,
+      ...rows.map((/** @type {string[]} */ r) => itemAt(r, i).length),
+    ),
   );
   /** @param {string[]} cells */
   const renderRow = (cells) =>
-    cells.map((c, i) => c.padEnd(widths[i])).join('  ');
+    cells.map((c, i) => c.padEnd(itemAt(widths, i))).join('  ');
 
   process.stdout.write('\n' + renderRow(headers) + '\n');
   process.stdout.write(widths.map((w) => '-'.repeat(w)).join('  ') + '\n');
@@ -2021,7 +2025,7 @@ async function main() {
     );
     const groups = await launchAndClean(
       groupNames,
-      (name) => contained(name, runners[name]),
+      (name) => contained(name, itemAt(runners, name)),
       cleanup,
     );
 

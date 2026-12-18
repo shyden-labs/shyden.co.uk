@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { itemAt } from '../../../src/lib/item-at.ts';
 import { expect } from '../fixtures';
 import { shoot } from '../evidence';
 import { tapOn } from '../../real-touch';
@@ -378,7 +379,7 @@ export const SWITCHER_OPEN_CHECKS: readonly PageCheck[] = [
     // the summary. One prefixed locale stands for all: a badge's contrast
     // does not depend on its language.
     name: 'the badge clears the WCAG AA floor for normal text',
-    routes: () => [localisePath('/', PREFIXED_LOCALES[0])],
+    routes: () => [localisePath('/', itemAt(PREFIXED_LOCALES, 0))],
     themes: THEMES,
     mutates: true,
     run: async ({ page, theme }) => {

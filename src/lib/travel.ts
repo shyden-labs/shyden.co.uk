@@ -3,6 +3,7 @@
  * and when. Pure, so the order is decided once and a seeded `random` gives
  * the same run every time; `src/scripts/board-travel.ts` does the moving.
  */
+import { itemAt } from './item-at.ts';
 import { FAST_STEP_S, NORMAL_STEP_S } from './sfx';
 
 export const FLIGHT_NORMAL_MS = 500;
@@ -53,7 +54,7 @@ export function travelSchedule(
     starts,
     flightMs,
     foldMs: FOLD_MS,
-    totalMs: starts[count - 1] + flightMs + FOLD_MS,
+    totalMs: itemAt(starts, count - 1) + flightMs + FOLD_MS,
   };
 }
 

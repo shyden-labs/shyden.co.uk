@@ -9,6 +9,7 @@
  * every caller of `pinnedTlsOptions` must call `verifyPinnedPeer` with the
  * peer's certificate before sending anything (connect.ts does).
  */
+import { itemAt } from '../../../../src/lib/item-at.ts';
 import type { ConnectionOptions } from 'node:tls';
 import type { PairRecord } from './usbmux';
 
@@ -25,7 +26,7 @@ export class PinError extends Error {
 export function pemToDer(pem: Buffer): Buffer {
   const body = CERTIFICATE.exec(pem.toString('latin1'));
   if (!body) throw new PinError('no PEM certificate in the pair record');
-  return Buffer.from(body[1].replace(/\s+/g, ''), 'base64');
+  return Buffer.from(itemAt(body, 1).replace(/\s+/g, ''), 'base64');
 }
 
 export function pinnedTlsOptions(pair: PairRecord): ConnectionOptions {

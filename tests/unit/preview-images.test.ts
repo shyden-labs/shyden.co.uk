@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,9 +21,9 @@ const distinctColours = (image: ReturnType<typeof decodePng>): number => {
   const seen = new Set<number>();
   for (let i = 0; i < image.pixels.length; i += image.channels)
     seen.add(
-      (image.pixels[i] << 16) |
-        (image.pixels[i + 1] << 8) |
-        image.pixels[i + 2],
+      (itemAt(image.pixels, i) << 16) |
+        (itemAt(image.pixels, i + 1) << 8) |
+        itemAt(image.pixels, i + 2),
     );
   return seen.size;
 };

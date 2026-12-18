@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { crc32, inflateSync } from 'node:zlib';
 import { describe, it, expect } from 'vitest';
 import { evidencePageOf } from '../evidence-fixture';
@@ -55,8 +56,8 @@ const pngVerdict = (bytes: Buffer): string => {
       header = {
         w: data.readUInt32BE(0),
         h: data.readUInt32BE(4),
-        depth: data[8],
-        type: data[9],
+        depth: itemAt(data, 8),
+        type: itemAt(data, 9),
       };
     if (last === 'IDAT') idat.push(Buffer.from(data));
     at += 12 + length;

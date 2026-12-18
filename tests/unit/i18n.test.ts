@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { nonEmpty, searched } from '../source-files';
 import { catalogueLeaves, stringLeaves } from '../../src/lib/catalogue-leaves';
@@ -286,7 +287,7 @@ describe('every engine error can be rendered in every language', () => {
         // A sentence, not a fragment: starts with a capital, ends in a stop,
         // and never opens with the space left by missing data.
         expect(msg).toMatch(/^\S.*[.!?]$/);
-        expect(msg[0]).toBe(msg[0].toUpperCase());
+        expect(msg[0]).toBe(itemAt(msg, 0).toUpperCase());
       }
     },
   );
@@ -300,7 +301,7 @@ describe('every engine error can be rendered in every language', () => {
         groupsNeeded: 5,
       },
       en,
-      (n) => names[n - 1],
+      (n) => itemAt(names, n - 1),
     );
     for (const name of names) expect(msg).toContain(name);
     expect(msg).toContain('5');
@@ -391,7 +392,7 @@ describe('every engine error can be rendered in every language', () => {
           groupsNeeded: 2,
         },
         en,
-        (n) => byNumber[n],
+        (n) => itemAt(byNumber, n),
       );
       expect(msg).toBe(
         'Ana and Budi both need to be kept apart from each other, so you would need at least 2 groups. Either make more groups or remove one of the rules.',
@@ -450,7 +451,7 @@ describe('every engine error can be rendered in every language', () => {
       const msg = renderError(
         { code: ERROR_CODES.togetherApartClash, students: [1, 2] },
         en,
-        (n) => byNumber[n],
+        (n) => itemAt(byNumber, n),
       );
       expect(msg).toBe(
         'Ana and Budi are marked to stay together and to be kept apart from each other at the same time. Remove the together letter or the apart letter from one of them.',
@@ -463,7 +464,7 @@ describe('every engine error can be rendered in every language', () => {
       const msg = renderError(
         { code: ERROR_CODES.togetherApartClash, students: [1, 2] },
         id,
-        (n) => byNumber[n],
+        (n) => itemAt(byNumber, n),
       );
       expect(msg).toBe(
         'Ana dan Budi ditandai untuk disatukan sekaligus dipisahkan satu sama lain. Hapus huruf yang menyatukan mereka, atau huruf yang memisahkan mereka.',
@@ -613,7 +614,7 @@ describe('every engine error can be rendered in every language', () => {
       const msg = renderError(
         { code: ERROR_CODES.sexSeparateSplitsUnit, students: [1, 2] },
         en,
-        (n) => byNumber[n],
+        (n) => itemAt(byNumber, n),
       );
       expect(msg).toBe(
         'Ana and Budi are marked to stay together, but are not the same sex, so they cannot form a single-sex group. Remove the together letter from one of them, or turn this mode off.',
@@ -626,7 +627,7 @@ describe('every engine error can be rendered in every language', () => {
       const msg = renderError(
         { code: ERROR_CODES.sexSeparateSplitsUnit, students: [1, 2] },
         id,
-        (n) => byNumber[n],
+        (n) => itemAt(byNumber, n),
       );
       expect(msg).toBe(
         'Ana dan Budi ditandai untuk disatukan, tetapi tidak berjenis kelamin sama, sehingga tidak bisa membentuk kelompok satu jenis kelamin. Hapus huruf yang menyatukan mereka, atau matikan mode ini.',
@@ -939,7 +940,7 @@ describe('every engine warning can be rendered in every language', () => {
         const msg = renderWarning(warning, strings);
         expect(msg).not.toContain(code); // no raw code leaking through
         expect(msg).toMatch(/^\S.*[.!?]$/);
-        expect(msg[0]).toBe(msg[0].toUpperCase());
+        expect(msg[0]).toBe(itemAt(msg, 0).toUpperCase());
       }
     },
   );

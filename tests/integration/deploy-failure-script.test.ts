@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -114,7 +115,7 @@ beforeAll(async () => {
       // `null` is a route that never answers, so presence is read with `in`.
       const reply =
         key in routes
-          ? routes[key]
+          ? itemAt(routes, key)
           : { status: 404, body: { message: 'Not Found' } };
       if (reply === null) return; // never answer: the script must time out
       response.writeHead(reply.status, {
@@ -177,7 +178,7 @@ const posted = (method: string, url: string) => {
     (request) => request.method === method && request.url === url,
   );
   expect(matching.length, `requests at ${method} ${url}`).toBe(1);
-  return JSON.parse(matching[0].body) as Record<string, unknown>;
+  return JSON.parse(itemAt(matching, 0).body) as Record<string, unknown>;
 };
 
 describe('a failed deploy with no open notice', () => {
@@ -211,7 +212,7 @@ describe('a failed deploy with no open notice', () => {
 
   it('asks GitHub with the workflow token', async () => {
     await run();
-    expect(received[0].auth).toBe('Bearer gh-token');
+    expect(itemAt(received, 0).auth).toBe('Bearer gh-token');
   });
 });
 

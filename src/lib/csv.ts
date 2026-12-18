@@ -1,3 +1,4 @@
+import { itemAt } from './item-at.ts';
 import type { Student } from './grouping';
 import type { Strings } from './i18n';
 import { MAX_ROSTER } from './roster';
@@ -656,7 +657,7 @@ export function detectLocale(text: string): Locale | null {
   const scores = LOCALES.map((locale) => ({ locale, score: score(locale) }));
   const best = Math.max(...scores.map(({ score }) => score));
   const leaders = scores.filter(({ score }) => score === best);
-  return best > 0 && leaders.length === 1 ? leaders[0].locale : null;
+  return best > 0 && leaders.length === 1 ? itemAt(leaders, 0).locale : null;
 }
 
 /**

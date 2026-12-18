@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   centreOf,
@@ -28,11 +29,11 @@ describe('parseUiDump', () => {
       checked: false,
       bounds: { left: 48, top: 300, right: 400, bottom: 360 },
     });
-    expect(nodes[1].checked).toBe(true);
+    expect(itemAt(nodes, 1).checked).toBe(true);
   });
 
   it('decodes XML entities in text', () => {
-    expect(parseUiDump(DUMP)[2].text).toBe('Allowed & recommended');
+    expect(itemAt(parseUiDump(DUMP), 2).text).toBe('Allowed & recommended');
   });
 
   it('refuses a dump with no nodes, naming why', () => {
@@ -99,13 +100,13 @@ describe("the walk finds Chrome's menu button in any language", () => {
 describe('centreOf and switchIsOn', () => {
   const nodes = parseUiDump(DUMP);
   it('taps the middle of the bounds', () => {
-    expect(centreOf(nodes[0])).toEqual({ x: 224, y: 330 });
+    expect(centreOf(itemAt(nodes, 0))).toEqual({ x: 224, y: 330 });
   });
   it('reads a switch as on when checked', () => {
-    expect(switchIsOn(nodes[1])).toBe(true);
+    expect(switchIsOn(itemAt(nodes, 1))).toBe(true);
   });
   it('refuses to read a node that is not a switch', () => {
-    expect(() => switchIsOn(nodes[0])).toThrow(/not a switch/);
+    expect(() => switchIsOn(itemAt(nodes, 0))).toThrow(/not a switch/);
   });
 });
 

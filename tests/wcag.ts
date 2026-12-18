@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 /**
  * WCAG relative luminance and contrast, in one place.
  *
@@ -59,10 +60,10 @@ export const parseColour = (value: string): RGBA | null => {
 
   const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (hex !== null) {
-    const h = hex[1];
+    const h = itemAt(hex, 1);
     const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
-    const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-    return { rgb: [r, g, b], alpha: 1 };
+    const channel = (i: number) => parseInt(full.slice(i, i + 2), 16);
+    return { rgb: [channel(0), channel(2), channel(4)], alpha: 1 };
   }
 
   const fn = text.match(
@@ -70,21 +71,22 @@ export const parseColour = (value: string): RGBA | null => {
   );
   if (fn === null) return null;
 
-  const [r, g, b] = [fn[1], fn[2], fn[3]].map(Number);
   const alpha =
     fn[4] === undefined
       ? 1
       : fn[5] === '%'
         ? Number(fn[4]) / 100
         : Number(fn[4]);
-  return { rgb: [r, g, b], alpha };
+  const channel = (group: number) => Number(itemAt(fn, group));
+  return { rgb: [channel(1), channel(2), channel(3)], alpha };
 };
 
 /** Source-over compositing, which is what a browser does with an alpha. */
-export const over = (fg: RGBA, ground: RGB): RGB =>
-  [0, 1, 2].map((i) =>
-    Math.round(fg.alpha * fg.rgb[i] + (1 - fg.alpha) * ground[i]),
-  ) as unknown as RGB;
+export const over = (fg: RGBA, ground: RGB): RGB => {
+  const channel = (i: 0 | 1 | 2) =>
+    Math.round(fg.alpha * fg.rgb[i] + (1 - fg.alpha) * ground[i]);
+  return [channel(0), channel(1), channel(2)];
+};
 
 /**
  * The ground text is actually painted on. `grounds` is every background from

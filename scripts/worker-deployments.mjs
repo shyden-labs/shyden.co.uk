@@ -125,13 +125,15 @@ const USAGE =
 /**
  * The command line, or undefined when it is not one of the three forms.
  * @param {string[]} args
+ * @returns {{ command: 'live' | 'previous', worker: string } | { command: 'restore', worker: string, version: string } | undefined}
  */
 const parse = (args) => {
-  const [command, worker, version] = args;
-  if ((command === 'live' || command === 'previous') && args.length === 2)
+  const [command, worker, version, ...rest] = args;
+  if (worker === undefined || rest.length > 0) return undefined;
+  if (command === 'restore')
+    return version === undefined ? undefined : { command, worker, version };
+  if ((command === 'live' || command === 'previous') && version === undefined)
     return { command, worker };
-  if (command === 'restore' && args.length === 3)
-    return { command, worker, version };
   return undefined;
 };
 
@@ -148,15 +150,12 @@ const main = async () => {
     timeoutMs: timeoutSetting('WORKERS_TIMEOUT_MS', 30_000),
   });
   try {
-    if (line.command === 'live') console.log(await api.live(line.worker));
-    else if (line.command === 'previous')
-      console.log(await api.previous(line.worker));
-    else {
-      // parse() hands on a version with `restore` alone.
-      const version = /** @type {string} */ (line.version);
-      await api.restore(line.worker, version);
-      console.log(`${line.worker} serves ${version} again.`);
-    }
+    if (line.command === 'restore') {
+      await api.restore(line.worker, line.version);
+      console.log(`${line.worker} serves ${line.version} again.`);
+    } else if (line.command === 'live')
+      console.log(await api.live(line.worker));
+    else console.log(await api.previous(line.worker));
   } catch (error) {
     die(`${line.worker}: ${messageOf(error)}`);
   }

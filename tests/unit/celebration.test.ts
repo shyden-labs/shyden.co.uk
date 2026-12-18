@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { startCelebration } from '../../src/scripts/celebration';
 import { createPrng } from '../../src/lib/sfx';
 
@@ -102,7 +103,7 @@ const setUp = () => {
       reduceMotion,
       rng: createPrng(1339),
     });
-  const canvas = () => appended[0];
+  const canvas = () => itemAt(appended, 0);
   /** Runs the newest requested frame, as the browser would. */
   const runFrame = () => frames.at(-1)?.(performance.now() + 2000);
   return { host, groups, marks, canvas, context, frames, begin, runFrame };

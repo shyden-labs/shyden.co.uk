@@ -37,7 +37,7 @@ const b64url = (bytes: Buffer): string => bytes.toString('base64url');
 
 /** Splits a token and checks its signature with node's own HMAC, not the code's. */
 const read = (token: string, secret: string) => {
-  const [payload, signature, ...rest] = token.split('.');
+  const [payload = '', signature, ...rest] = token.split('.');
   const expected = b64url(
     createHmac('sha256', secret).update(payload).digest(),
   );

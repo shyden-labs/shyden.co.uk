@@ -9,6 +9,7 @@
  * site-safe: it must never import a CLI-only module (`cli-only.test.ts`),
  * and it runs on workerd, so no Node API either.
  */
+import { itemAt } from './item-at.ts';
 import { catalogueLeaves } from './catalogue-leaves';
 import { PRIVACY, legalTexts, type LegalDocument } from './legal/privacy';
 import {
@@ -362,7 +363,7 @@ function hasTwoCharacters(text: string, locale: Locale): boolean {
 
 /** Rule 3 as an anchored literal scan: each slot a non-empty wildcard, no backtracking. */
 function wholeMessage(quote: string, runs: readonly string[]): boolean {
-  const first = runs[0];
+  const first = itemAt(runs, 0);
   const last = runs.at(-1) ?? first;
   if (!quote.startsWith(first) || !quote.endsWith(last)) return false;
   let at = first.length;
@@ -580,8 +581,7 @@ export async function handleReport(
   const origin = request.headers.get('Origin');
   if (origin === null || origin !== new URL(request.url).origin)
     return plain(403);
-  const type = (request.headers.get('Content-Type') ?? '')
-    .split(';')[0]
+  const type = itemAt((request.headers.get('Content-Type') ?? '').split(';'), 0)
     .trim()
     .toLowerCase();
   if (type !== FORM_TYPE) return plain(415);

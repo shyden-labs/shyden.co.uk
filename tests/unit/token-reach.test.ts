@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { main, reachVerdict } from '../../scripts/token-reach.mjs';
 
 /**
@@ -169,7 +170,7 @@ describe('the dev deploy step that runs the check (#501)', () => {
     answers(listing([DEV]));
     expect(await main()).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = fetch.mock.calls[0];
+    const [url, init] = itemAt(fetch.mock.calls, 0);
     expect(url).toBe(
       'https://api.cloudflare.com/client/v4/accounts?per_page=50',
     );

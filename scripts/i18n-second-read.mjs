@@ -38,6 +38,7 @@
  * so a stopped run resumes where it stopped. The decisions live in
  * `src/lib/i18n/readers.ts`; this file is wiring: read, fetch, write.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { parseArgs } from 'node:util';
@@ -249,7 +250,7 @@ async function main() {
         store,
         locale,
         READERS[reader],
-        batch.map((text, i) => ({ text, english: english[i] })),
+        batch.map((text, i) => ({ text, english: itemAt(english, i) })),
         units[locale],
         drafts,
       );

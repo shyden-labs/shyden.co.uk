@@ -4,6 +4,7 @@
  * suggestion. The decisions are pure (`src/lib/report-review.ts`); the engine
  * client is exercised against a real local HTTP server, not a stub.
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -69,7 +70,9 @@ describe('the one command it builds only reads (AC5)', () => {
       expect(args[2]).toMatch(/^[0-9a-f-]{36}$/);
       expect(env.CLOUDFLARE_ACCOUNT_ID).toMatch(/^[0-9a-f]{32}$/);
     }
-    const [dev, prod] = REVIEW_DATABASES.map(cfQuery);
+    const commands = REVIEW_DATABASES.map(cfQuery);
+    const dev = itemAt(commands, 0);
+    const prod = itemAt(commands, 1);
     expect(dev.args[2]).not.toBe(prod.args[2]);
     expect(dev.env.CLOUDFLARE_ACCOUNT_ID).not.toBe(
       prod.env.CLOUDFLARE_ACCOUNT_ID,
@@ -340,7 +343,7 @@ describe('the engine client has one home (AC4)', () => {
       ['/translate', 25],
       ['/translate', 5],
     ]);
-    expect(requests[0].body).toMatchObject({
+    expect(itemAt(requests, 0).body).toMatchObject({
       source: 'vi',
       target: 'en',
       api_key: 'k',
