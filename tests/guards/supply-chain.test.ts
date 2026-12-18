@@ -558,8 +558,8 @@ const atLeast = (version: string, floor: string): boolean => {
  * Every copy of sharp the lockfile installs is 0.35.5 or later (#595).
  *
  * Dependabot alert 15, CVE-2026-96889: sharp below 0.35.5 bundles a
- * vulnerable librsvg. Astro accepts the fixed release; miniflare (then under
- * wrangler, now under cf and the Cloudflare Vite plugin, #1419) pinned sharp
+ * vulnerable librsvg. Astro accepts the fixed release; miniflare (now under cf
+ * and the Cloudflare Vite plugin, #1419) pinned sharp
  * EXACTLY at 0.35.4, so `package.json`'s `overrides` holds it at 0.35.5
  * (operator, 2026-10-07).
  * Read from the lockfile, which is what `npm ci` installs, and derived: every

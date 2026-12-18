@@ -32,7 +32,7 @@ export const stored = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** `cf d1 query`'s answer around some rows, as measured on the dev database (2026-12-18, the shape wrangler's `--json` gave). */
+/** `cf d1 query`'s answer around some rows, as measured on the dev database (2026-12-18). */
 export const answer = (results: unknown[]) => [
   { results, success: true, meta: { changes: 0, rows_read: results.length } },
 ];

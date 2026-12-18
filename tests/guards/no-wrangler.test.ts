@@ -18,6 +18,18 @@ const LEFT_OUT = new Set([
   'tests/guards/no-wrangler.test.ts',
 ]);
 
+/**
+ * The one allowance: cf and Cloudflare's Vite plugin keep their build cache
+ * in a `.wrangler/` folder, whatever they are configured with (measured
+ * 2026-12-19, #1419), so `.gitignore` ignores it. Ignoring a tool's cache is
+ * not using Wrangler; that exact line alone is left out.
+ */
+export const withoutToolCacheLine = (text: string) =>
+  text
+    .split('\n')
+    .filter((line) => line.trim() !== '.wrangler/')
+    .join('\n');
+
 const files = committableFiles(
   (path) =>
     !RECORDS.test(path) &&
@@ -25,7 +37,13 @@ const files = committableFiles(
     /\.(ts|mts|mjs|js|jsonc?|toml|ya?ml|md|astro|sh)$|^\.gitignore$|(^|\/)\.githooks\//.test(
       path,
     ),
-).map((path) => ({ path, text: readFileSync(path, 'utf8') }));
+).map((path) => ({
+  path,
+  text:
+    path === '.gitignore'
+      ? withoutToolCacheLine(readFileSync(path, 'utf8'))
+      : readFileSync(path, 'utf8'),
+}));
 
 describe('Cloudflare work uses cf', () => {
   it('no workflow, script, test, config or doc names wrangler', () => {
@@ -37,5 +55,15 @@ describe('Cloudflare work uses cf', () => {
         .filter(({ text }) => /wrangler/i.test(text))
         .map(({ path }) => path),
     ).toEqual([]);
+  });
+});
+
+describe('the tool cache allowance', () => {
+  it('leaves out the exact cache line and nothing else', () => {
+    expect(withoutToolCacheLine('a\n.wrangler/\nb')).toBe('a\nb');
+    expect(withoutToolCacheLine('# wrangler state\n.wrangler/')).toBe(
+      '# wrangler state',
+    );
+    expect(withoutToolCacheLine('.wrangler/tmp/')).toBe('.wrangler/tmp/');
   });
 });

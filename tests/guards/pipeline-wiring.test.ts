@@ -748,7 +748,7 @@ const runsTheE2eSuite = (script: string): boolean =>
 describe('every job runs under a budget of its own (#157)', () => {
   it('no checkout in any workflow leaves the job token in .git/config (#395)', () => {
     // No step pushes or fetches with it, and every later step -- npm ci, the
-    // build, Playwright, wrangler -- could read it, in jobs that hold
+    // build, Playwright, cf -- could read it, in jobs that hold
     // statuses: write and contents: write.
     const checkouts = workflowYamlNames().flatMap((name) =>
       checkoutSteps(workflow(name), name),

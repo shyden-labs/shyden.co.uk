@@ -97,7 +97,7 @@ describe('the one command it builds only reads (AC5)', () => {
 });
 
 describe('a stored row is checked before it is printed (AC2)', () => {
-  it('reads the rows wrangler prints, keys decoded', () => {
+  it('reads the rows cf prints, keys decoded', () => {
     expect(row({ keys: '["site.report.open","greet"]' })).toEqual({
       ...stored(),
       keys: ['site.report.open', 'greet'],

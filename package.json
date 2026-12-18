@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "workers/*"
+  ],
   "engines": {
     "node": "^24.16.0 || >=26.3.0"
   },

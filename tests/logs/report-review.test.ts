@@ -35,7 +35,7 @@ describe('the one command it builds only reads (AC5)', () => {
   });
 
   // `cf d1 query` takes a database by id, never by name, and answers in
-  // the JSON wrangler's `--json` gave (measured on the dev database,
+  // the JSON the earlier CLI's `--json` gave (measured on the dev database,
   // 2026-12-18). Each database lives in its own account (#1419).
   it('is cf d1 query on the dev database, in the non-prod account, with that SELECT and nothing else', () => {
     expect(cfQuery('shyden-reports-dev')).toEqual({
