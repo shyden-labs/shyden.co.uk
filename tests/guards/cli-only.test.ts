@@ -61,10 +61,9 @@ function importsOf(file: string): string[] {
 
 describe('a CLI-only module stays out of everything the site ships', () => {
   const shipped = () =>
-    [
-      ...filesUnder('src', (path) => CODE.test(path)),
-      ...filesUnder('functions', (path) => CODE.test(path)),
-    ].filter((file) => !CLI_ONLY.includes(file));
+    [...filesUnder('src', (path) => CODE.test(path))].filter(
+      (file) => !CLI_ONLY.includes(file),
+    );
 
   it('names modules that exist', () => {
     for (const module of CLI_ONLY)
@@ -79,13 +78,11 @@ describe('a CLI-only module stays out of everything the site ships', () => {
     );
   });
 
-  it('walks the Pages Functions too', () => {
-    // #97 put site code behind a Function. functions/ was already in the
-    // walk; this proves the new one is reached, not merely listed.
-    expect(shipped()).toContain('functions/api/report/index.js');
-    expect(importsOf('functions/api/report/index.js').map(stem)).toContain(
-      'src/lib/report',
-    );
+  it('walks the Worker too', () => {
+    // #97 put site code behind a Function, and #1419 moved it into the
+    // Worker: this proves the entry is reached, not merely listed.
+    expect(shipped()).toContain('src/worker.ts');
+    expect(importsOf('src/worker.ts').map(stem)).toContain('src/lib/report');
   });
 
   it('is imported by nothing the site ships', () => {

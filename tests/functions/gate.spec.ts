@@ -7,7 +7,7 @@ import { SIGNIN_ORIGIN } from '../../scripts/dev-pass/door.ts';
 import { mintPass } from '../../scripts/dev-pass/pass.ts';
 import { BASE_URL, DEV_PASS_SECRET_YAWELO } from './local.mjs';
 
-// The non-prod gate, `functions/_middleware.js`, proven before the merge
+// The non-prod gate, `src/lib/edge/gate.ts`, proven before the merge
 // (#394). `astro preview` serves the dev build with the real Worker on
 // 127.0.0.1, which is not the prod host, so the gate runs here exactly as it
 // does on dev.shyden.co.uk. dev-sanity checks the deployed site's own gate.

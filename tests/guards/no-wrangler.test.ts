@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { committableFiles, searched } from '../source-files';
+import { DOCS_ONLY_FILES } from '../../scripts/docs-only.mjs';
 
 /**
  * Cloudflare work uses `cf`, never Wrangler again (global rule 2026-12-17;
  * #1419 Phase 4). Every file that runs, configures, tests or documents the
  * site today is read, case ignored. Left out: dated records of what was true
- * then (`docs/superpowers/`, `docs/reviews/`), the session handover, the
- * lockfile (a dependency's own metadata), and this file, which must name the
+ * then (`docs/superpowers/`, `docs/reviews/`), the documentation-only files
+ * outside docs/ (the session handover, `DOCS_ONLY_FILES`), the lockfile (a dependency's own metadata), and this file, which must name the
  * tool to look for it.
  */
 const RECORDS = /^(docs\/superpowers\/|docs\/reviews\/)/;
 const LEFT_OUT = new Set([
-  'HANDOVER.md',
+  ...DOCS_ONLY_FILES,
   'package-lock.json',
   'tests/guards/no-wrangler.test.ts',
 ]);

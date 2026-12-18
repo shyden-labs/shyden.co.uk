@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * The site's Worker (`src/worker.ts`, #1419 Phase 4; Shyden's ruling of
  * 2026-12-18: `@astrojs/cloudflare` with our own entry). It runs the gate on
- * every request and, behind it, sends the report endpoints and the dev passes
- * to their handlers and everything else to Astro's `handle()`, which serves
- * the prerendered pages. The
- * handlers are mocks here, so each call proves where a request went; what
- * each handler answers is its own unit's test.
+ * every request and hands everything past it to Astro's `handle()`, which
+ * serves the prerendered pages and the on-demand endpoints (the report
+ * endpoints and the dev passes, `edge-endpoints.test.ts`). `handle` is a mock
+ * here, so each call proves where a request went.
  */
 
-const handleReport = vi.fn(async () => new Response('report'));
-const reportHealth = vi.fn(async () => new Response('health'));
-const onGoRequest = vi.fn(async () => new Response('go'));
-vi.mock('../../src/lib/report', () => ({ handleReport, reportHealth }));
-vi.mock('../../src/lib/edge/dev-pass.js', () => ({ onGoRequest }));
+// Production's private paths (the health check) need an Access sign-in,
+// proven in access.test.ts; here it is signed, so the route is what is seen.
+vi.mock('../../src/lib/edge/access.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/edge/access.js')>()),
+  accessOk: vi.fn(async () => true),
+}));
 const handle = vi.fn(async () => new Response('astro'));
 vi.mock('@astrojs/cloudflare/handler', () => ({ handle }));
 
@@ -34,41 +34,28 @@ const get = (path: string, method = 'GET') =>
     ctx,
   );
 
-describe('the Worker routes a request past the gate', () => {
-  it('a report is handed to handleReport with the bindings', async () => {
-    const response = await get('/api/report', 'POST');
-    expect(await response.text()).toBe('report');
-    expect(handleReport).toHaveBeenCalledTimes(1);
-    const [request, bindings] = handleReport.mock.calls[0] as unknown as [
-      Request,
-      ReturnType<typeof env>,
-    ];
-    expect(request.method).toBe('POST');
-    expect(bindings.REPORTS).toBeDefined();
-    expect(handle).not.toHaveBeenCalled();
-  });
-
-  it('the health check is handed to reportHealth', async () => {
-    expect(await (await get('/api/report/health')).text()).toBe('health');
-    expect(reportHealth).toHaveBeenCalledTimes(1);
-    expect(handleReport).not.toHaveBeenCalled();
-  });
-
-  it.each(['/go/shytalk', '/go/yawelo'])(
-    '%s is handed to the dev pass',
-    async (path) => {
-      expect(await (await get(path)).text()).toBe('go');
-      expect(onGoRequest).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it.each(['/', '/yeetalk-calculators/', '/_astro/app.css', '/go/other'])(
-    '%s is handed to Astro, which serves the built pages',
-    async (path) => {
-      expect(await (await get(path)).text()).toBe('astro');
+describe('the Worker hands a request past the gate to Astro', () => {
+  it.each([
+    ['/', 'GET'],
+    ['/yeetalk-calculators/', 'GET'],
+    ['/_astro/app.css', 'GET'],
+    ['/api/report', 'POST'],
+    ['/api/report/health', 'GET'],
+    ['/go/yawelo', 'GET'],
+  ])(
+    '%s (%s) goes to handle() with the request, bindings and context',
+    async (path, method) => {
+      expect(await (await get(path, method)).text()).toBe('astro');
       expect(handle).toHaveBeenCalledTimes(1);
-      expect(handleReport).not.toHaveBeenCalled();
-      expect(onGoRequest).not.toHaveBeenCalled();
+      const [request, bindings, context] = handle.mock.calls[0] as unknown as [
+        Request,
+        ReturnType<typeof env>,
+        typeof ctx,
+      ];
+      expect(new URL(request.url).pathname).toBe(path);
+      expect(request.method).toBe(method);
+      expect(bindings.REPORTS).toBeDefined();
+      expect(context).toBe(ctx);
     },
   );
 
@@ -82,7 +69,6 @@ describe('the Worker routes a request past the gate', () => {
     expect(response.headers.get('Location')).toBe(
       'https://shyden.co.uk/api/report',
     );
-    expect(handleReport).not.toHaveBeenCalled();
     expect(handle).not.toHaveBeenCalled();
   });
 
@@ -93,7 +79,6 @@ describe('the Worker routes a request past the gate', () => {
       ctx,
     );
     expect(response.status).toBeGreaterThanOrEqual(300);
-    expect(reportHealth).not.toHaveBeenCalled();
     expect(handle).not.toHaveBeenCalled();
   });
 });

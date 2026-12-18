@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { DEV_DOOR_HOST } from './functions/_lib/dev-door.ts';
+import { DEV_DOOR_HOST } from './src/lib/edge/dev-door.ts';
 import { mintPass } from './scripts/dev-pass/pass.ts';
 import {
   BASE_URL,

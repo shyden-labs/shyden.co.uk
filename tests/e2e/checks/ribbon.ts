@@ -1,3 +1,4 @@
+import { BUILT_SITE } from '../../built-site';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { visibleLinesReaderScript } from '../../visible-text';
@@ -31,10 +32,10 @@ export const RIBBON_WIDTHS = [390, 1280] as const;
 
 /** Every built page as a path the preview serves; the 404 by a miss. */
 export const builtPaths = (): string[] =>
-  filesUnder('dist', (path) => path.endsWith('.html')).map((file) =>
-    file === 'dist/404.html'
+  filesUnder(BUILT_SITE, (path) => path.endsWith('.html')).map((file) =>
+    file === `${BUILT_SITE}/404.html`
       ? NOT_FOUND_PATH
-      : file.replace(/^dist/, '').replace(/index\.html$/, ''),
+      : file.slice(BUILT_SITE.length).replace(/index\.html$/, ''),
   );
 
 interface Run {

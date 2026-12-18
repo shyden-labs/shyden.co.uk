@@ -15,7 +15,7 @@ import { bindings, defineConfig, type WorkerConfig } from 'cf/config';
  *   (global rule, DEV behind Cloudflare Access).
  * - `previewUrls` is on for dev only: its pull-request previews.
  * - Every mode runs the Worker before static assets, as Pages ran
- *   `_middleware.js` on every request: dev's sign-in, the www redirect and
+ *   its middleware on every request: dev's sign-in, the www redirect and
  *   production's private API docs check (`/api/docs/private` is a static
  *   page) must stand in front of every file, in every spelling of its path.
  */
@@ -51,11 +51,17 @@ export function cloudflareConfig(mode: string | undefined): WorkerConfig {
   const environment = ENVIRONMENTS[mode];
   return {
     name: environment.worker,
+    // Our own entry in front of Astro's handler (Shyden, 2026-12-18): the
+    // gate, then the report and dev-pass handlers, then the built pages.
+    entrypoint: './src/worker.ts',
     compatibilityDate: '2026-10-20',
     workersDev: mode !== 'production',
     previewUrls: mode === 'dev',
     assets: { runWorkerFirst: true },
     env: {
+      // The environment, told rather than guessed from a hostname
+      // (Twelve-Factor App, III. Config): the gate reads it (#1419).
+      ENVIRONMENT: bindings.text(mode),
       REPORTS: bindings.d1({
         name: environment.database,
         id: environment.databaseId,

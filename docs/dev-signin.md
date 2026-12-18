@@ -76,7 +76,7 @@ door relies on it.
 
 ## dev.shyden.co.uk's own door (#1262 AC2)
 
-`functions/_middleware.js` runs the shared door (`functions/_lib/dev-door.ts`) on every
+The Worker's gate (`src/lib/edge/gate.ts`) runs the shared door (`src/lib/edge/dev-door.ts`) on every
 non-prod host before anything is served: a page visitor with no pass is sent to sign
 in, anything else gets `401`. The shared Basic Auth password is gone. The gate trusts
 the live public key in `DEV_PASS_KEYS` (the constant) unless the Pages setting

@@ -50,7 +50,7 @@ describe('the release inventory (#362)', () => {
     sha.squash = commit('feat(i18n): serve zh (#22) (#46)');
     // A pull request merged with a merge commit...
     git(['switch', '-q', '-c', '97-report']);
-    write('functions/api/report.js', 'report\n');
+    write('src/worker.ts', 'report\n');
     commit('the report function');
     git(['switch', '-q', 'develop']);
     // ...while develop moves on beside it, so its branch falls behind.
@@ -98,7 +98,7 @@ describe('the release inventory (#362)', () => {
 
   it("credits a merge with its own pull request's files, never develop's", () => {
     const merge = commits().find((c) => c.sha === sha.merge);
-    expect(merge?.files).toEqual(['functions/api/report.js']);
+    expect(merge?.files).toEqual(['src/worker.ts']);
   });
 
   it('credits a squash with its own diff', () => {
@@ -131,13 +131,8 @@ describe('the release inventory (#362)', () => {
     expect(entries[0]?.areas).toEqual(['src', 'tests']);
   });
 
-  it('covers exactly the four directories a visitor receives', () => {
-    expect([...VISITOR_PREFIXES]).toEqual([
-      'src/',
-      'functions/',
-      'migrations/',
-      'public/',
-    ]);
+  it('covers exactly the three directories a visitor receives', () => {
+    expect([...VISITOR_PREFIXES]).toEqual(['src/', 'migrations/', 'public/']);
     for (const prefix of VISITOR_PREFIXES) {
       const [entry] = inventoryOf([
         { sha: 'x', parents: ['p'], subject: 's', files: [`${prefix}a`] },

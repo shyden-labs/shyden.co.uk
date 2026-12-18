@@ -560,8 +560,8 @@ jobs:
           # `warn`, never `ignore`, as for the shards above (#131).
           if-no-files-found: warn
 
-  # The real Pages Functions on workerd (#97): `wrangler pages dev` serves
-  # this tree's dist/ over a local D1 with the real migration applied, and a
+  # The real Worker on workerd (#97, #1419): `astro preview` serves this
+  # tree's dev build over a local D1 with every migration applied, and a
   # browser submits real reports to it. build-and-test needs it, so it gates
   # with no change to branch protection.
   functions:

@@ -82,8 +82,10 @@ step('npx', ['astro', 'build', '--mode', MODE]);
 migrate();
 
 const server = spawn(
-  'npx',
-  ['astro', 'preview', '--host', '127.0.0.1', '--port', String(PORT)],
+  // `npm run preview` keeps it in the foreground, where Playwright owns it:
+  // Astro moves a preview it thinks an agent started to the background.
+  'npm',
+  ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(PORT)],
   {
     stdio: 'inherit',
     // The preview otherwise loads .env and .env.local unasked, which on a

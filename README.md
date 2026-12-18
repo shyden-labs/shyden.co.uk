@@ -95,7 +95,7 @@ Two further Playwright suites verify the **deployed** sites:
 
 Every pull request also runs both against its own build first
 (`npm run test:sanity`, the `sanity-on-build` job, #335). Only the tests tagged
-`@deployed-only`, which need a Pages Function or a real database, wait for the
+`@deployed-only`, which need a deployed host or its real database, wait for the
 deploy.
 
 The device gauntlet does **not** run in CI (no phones there), and does not cover
