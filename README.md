@@ -1,6 +1,6 @@
 # shyden.co.uk
 
-[![Shyden's coding progress](https://shyden-labs.github.io/hands-on/card.svg)](https://progress.shyden.co.uk)
+[![Shyden's coding progress](https://progress.shyden.co.uk/card.svg)](https://progress.shyden.co.uk)
 
 The **Shyden Labs** website, plus two free tools it hosts.
 
