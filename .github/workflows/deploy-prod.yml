@@ -79,38 +79,34 @@ jobs:
       # can fall back to it (#748). Read first: if it cannot be read, nothing
       # is deployed, because there would be nothing to fall back to. The
       # assignment, not the echo, carries the command's exit status.
-      - name: Record the live deployment, to fall back to
+      - name: Record the live version, to fall back to
         id: before
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          id="$(node scripts/pages.mjs live shyden-site)"
+          id="$(node scripts/worker-deployments.mjs live shyden-site)"
           echo "id=${id}" >> "$GITHUB_OUTPUT"
           echo "Production serves ${id} before this release."
       - run: npm ci --ignore-scripts
+      # The build records its mode, and with it the Worker and database
+      # cloudflare.config.ts gives production (#1419).
       - name: Build (prod defaults — outbound ShyTalk and Yawelo Idle links → PROD)
-        run: npm run build
+        run: npm run build -- --mode production
       - name: Guard — fail if a [[placeholder]] leaked into shipped text
         # scripts/placeholders.mjs (#1040): the `[[…]]` shape in every text
-        # file under dist/, skipping binaries and vendored Swagger UI, whose
+        # file the site serves, skipping binaries and vendored Swagger UI, whose
         # minified arrays (`[[e,r]]`) stopped the 2026-11-05 release. Its unit
         # test pins both what it catches and what it passes.
-        run: node scripts/placeholders.mjs dist
-      # The Workers runtime this project runs is set to the date the
-      # functions suite tests, and read back, before anything deploys (#907;
-      # Shyden's ruling 2026-11-07). It fails naming both dates, or naming any
-      # setting the update changed besides the runtime.
-      - name: The prod project runs the Workers date the functions suite tests
+        run: node scripts/placeholders.mjs .cloudflare/output/v1/workers/default/assets
+      # Uploads exactly the build above to the production Worker,
+      # shyden-site (#1419). Its runtime date travels with it from
+      # cloudflare.config.ts, the file the functions suite runs on too.
+      - name: Deploy the build to the production Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/pages-runtime.mjs shyden-site
-      - name: Deploy dist/ to Cloudflare Pages (prod project)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node_modules/.bin/wrangler pages deploy dist --project-name shyden-site --branch main
+        run: node_modules/.bin/cf deploy --prebuilt --mode production
 
   # ---- Post-prod smoke + prod-verified -----------------------------------
   # Smokes the PUBLIC production domain — the host real visitors get.
@@ -227,7 +223,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BEFORE: ${{ needs.deploy-prod.outputs.before }}
-        run: node scripts/pages.mjs restore shyden-site "${BEFORE}"
+        run: node scripts/worker-deployments.mjs restore shyden-site "${BEFORE}"
 
   # ---- Every failed production run tells Shyden at once (#748) -------------
   # One issue, the same script as the dev deploy's (#725): the failing job,

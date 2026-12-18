@@ -79,10 +79,17 @@ describe('a CLI-only module stays out of everything the site ships', () => {
   });
 
   it('walks the Worker too', () => {
-    // #97 put site code behind a Function, and #1419 moved it into the
-    // Worker: this proves the entry is reached, not merely listed.
-    expect(shipped()).toContain('src/worker.ts');
-    expect(importsOf('src/worker.ts').map(stem)).toContain('src/lib/report');
+    // #97 put site code behind a Function; #1419 moved it into the Worker,
+    // which runs the gate, and into the endpoints Astro answers on request,
+    // which run the report handler. This proves both are reached, not merely
+    // listed.
+    const files = shipped();
+    expect(files).toContain('src/worker.ts');
+    expect(importsOf('src/worker.ts').map(stem)).toContain('src/lib/edge/gate');
+    expect(files).toContain('src/pages/api/report/index.ts');
+    expect(importsOf('src/pages/api/report/index.ts').map(stem)).toContain(
+      'src/lib/report',
+    );
   });
 
   it('is imported by nothing the site ships', () => {

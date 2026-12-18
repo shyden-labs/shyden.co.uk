@@ -1,47 +1,10 @@
 import { defineConfig } from '@playwright/test';
-import { DEV_DOOR_HOST } from './src/lib/edge/dev-door.ts';
-import { mintPass } from './scripts/dev-pass/pass.ts';
-import {
-  BASE_URL,
-  TEST_PASS_ENV,
-  TEST_PASS_KEYS_ENV,
-} from './tests/functions/local.mjs';
+import { BASE_URL } from './tests/functions/local.mjs';
+import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
 import { engineProjects } from './tests/engines';
 
-/**
- * The run's key and pass are made once, in the first process to load this
- * config, and carried in the environment: the server and every worker inherit
- * it, so all of them agree on one key (#1262 AC2). A machine pass lasts an hour.
- */
-async function runPass(): Promise<string> {
-  const made = process.env[TEST_PASS_ENV];
-  if (made) return made;
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
-  const { x } = await crypto.subtle.exportKey('jwk', pair.publicKey);
-  process.env[TEST_PASS_KEYS_ENV] = JSON.stringify({ 'functions-local': x });
-  const pass = await mintPass(
-    { aud: DEV_DOOR_HOST, sub: 'functions-suite', kind: 'machine' },
-    { kid: 'functions-local', privateKey: pair.privateKey },
-    Math.floor(Date.now() / 1000),
-  );
-  process.env[TEST_PASS_ENV] = pass;
-  return pass;
-}
-
-const pass = await runPass();
-
-/**
- * The environment a browser is launched with: everything but the run's key and
- * pass, which belong to the server and the request headers, never a browser.
- */
-const launchEnv = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => name !== TEST_PASS_ENV && name !== TEST_PASS_KEYS_ENV,
-  ),
-);
+const pass = await localRunPass();
+const launchEnv = launchEnvWithoutPass();
 
 /**
  * The Functions-runtime suite (#97, spec 10): real submissions to the real

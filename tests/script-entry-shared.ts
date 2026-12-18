@@ -54,7 +54,7 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     status: 2,
     says: 'usage: node scripts/deploy-failure.mjs',
   },
-  // Without a command and a project it prints its usage and refuses (#748).
+  // Without a command and a Worker it prints its usage and refuses (#748).
   'worker-deployments.mjs': {
     args: [],
     status: 2,
@@ -177,12 +177,6 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     args: [],
     status: 2,
     says: 'usage: npm run reports:review <shyden-reports-dev|shyden-reports>',
-  },
-  // Refuses before it reads a file, so no Pages API answer is needed (#406).
-  'rollback-target.mjs': {
-    args: [],
-    status: 1,
-    says: 'usage: node scripts/rollback-target.mjs',
   },
   'i18n-back-translate.mjs': {
     args: [],

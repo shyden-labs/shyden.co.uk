@@ -3,6 +3,7 @@ import {
   NO_DEPLOYMENT,
   confirmServes,
   liveVersionOf,
+  previousVersionOf,
 } from '../../src/lib/worker-deployments';
 import { workersApi } from '../../scripts/worker-deployments.mjs';
 
@@ -69,6 +70,49 @@ describe('liveVersionOf reads the version a Worker serves', () => {
   it('refuses an answer that is not a deployment list', () => {
     expect(() => liveVersionOf({ success: true, result: {} })).toThrow(
       'the answer is not a list of Worker deployments',
+    );
+  });
+});
+
+describe('previousVersionOf finds the version to roll back to (#406)', () => {
+  const W = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const at = (id: string) => [{ version_id: id, percentage: 100 }];
+
+  it('with no rollback yet, takes the version deployed before the live one', () => {
+    expect(
+      previousVersionOf(deployments(at(VERSION), at(EARLIER), at(W))),
+    ).toBe(EARLIER);
+  });
+
+  it('after one rollback, steps back from what is LIVE, not from the newest entry', () => {
+    // A rollback to EARLIER is a new deployment: newest first, the list is
+    // EARLIER (the rollback), VERSION (the bad build), EARLIER, W.
+    expect(
+      previousVersionOf(
+        deployments(at(EARLIER), at(VERSION), at(EARLIER), at(W)),
+      ),
+    ).toBe(W);
+  });
+
+  it('steps over an older split deployment it does not need', () => {
+    const split = [
+      { version_id: W, percentage: 50 },
+      { version_id: EARLIER, percentage: 50 },
+    ];
+    expect(
+      previousVersionOf(deployments(at(VERSION), at(EARLIER), split)),
+    ).toBe(EARLIER);
+  });
+
+  it('refuses when nothing was deployed before the live version', () => {
+    expect(() => previousVersionOf(deployments(at(VERSION)))).toThrow(
+      'no version was deployed before the live one',
+    );
+  });
+
+  it('refuses a Worker with no deployment at all', () => {
+    expect(() => previousVersionOf(deployments())).toThrow(
+      'the Worker has no deployment to roll back from',
     );
   });
 });

@@ -6,13 +6,19 @@
  *   node scripts/worker-deployments.mjs live <worker>
  *     prints the live version id, or `none` for a Worker Cloudflare does not
  *     have yet (its first deploy): one read of its deployment list.
+ *   node scripts/worker-deployments.mjs previous <worker>
+ *     prints the version to roll back to when none is named (#406): the one
+ *     deployed before the live version was first deployed. One read.
  *   node scripts/worker-deployments.mjs restore <worker> <version>
  *     deploys that version to 100% of traffic, then confirms it is live: one
  *     deployment and one read, no retry.
  *
  * Reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as `cf deploy` does.
  */
+import { argv } from 'node:process';
+import { die, messageOf } from './errors.mjs';
 import { answerOf } from './json-answer.mjs';
+import { endpoint, setting, timeoutSetting } from './settings.mjs';
 import { errorsIn } from '../src/lib/cloudflare-envelope.ts';
 import { isRecord } from '../src/lib/is-record.ts';
 import {
@@ -21,7 +27,10 @@ import {
   WORKER_NAME,
   confirmServes,
   liveVersionOf,
+  previousVersionOf,
 } from '../src/lib/worker-deployments.ts';
+
+const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
 
 /** Cloudflare's error code for a Worker that does not exist. */
 const NO_SUCH_WORKER = 10007;
@@ -97,5 +106,61 @@ export const workersApi = ({ base, account, token, timeoutMs }) => {
       id,
     );
   };
-  return { live, restore };
+  /** @param {string} worker */
+  const previous = async (worker) =>
+    previousVersionOf(
+      await answerOf(
+        'Cloudflare',
+        deploymentsUrl(worker),
+        { headers },
+        timeoutMs,
+      ),
+    );
+  return { live, previous, restore };
 };
+
+const USAGE =
+  'usage: node scripts/worker-deployments.mjs live <worker> | previous <worker> | restore <worker> <version>';
+
+/**
+ * The command line, or undefined when it is not one of the three forms.
+ * @param {string[]} args
+ */
+const parse = (args) => {
+  const [command, worker, version, ...extra] = args;
+  if (extra.length > 0 || worker === undefined) return undefined;
+  if ((command === 'live' || command === 'previous') && version === undefined)
+    return { command, worker };
+  if (command === 'restore' && version !== undefined)
+    return { command, worker, version };
+  return undefined;
+};
+
+const main = async () => {
+  const line = parse(argv.slice(2));
+  if (line === undefined) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  const api = workersApi({
+    base: endpoint('CLOUDFLARE_API_BASE', CLOUDFLARE_API),
+    account: setting('CLOUDFLARE_ACCOUNT_ID', /^[0-9a-f]{32}$/),
+    token: setting('CLOUDFLARE_API_TOKEN', /^\S+$/),
+    timeoutMs: timeoutSetting('WORKERS_TIMEOUT_MS', 30_000),
+  });
+  try {
+    if (line.command === 'live') console.log(await api.live(line.worker));
+    else if (line.command === 'previous')
+      console.log(await api.previous(line.worker));
+    else {
+      // parse() hands on a version with `restore` alone.
+      const version = /** @type {string} */ (line.version);
+      await api.restore(line.worker, version);
+      console.log(`${line.worker} serves ${version} again.`);
+    }
+  } catch (error) {
+    die(`${line.worker}: ${messageOf(error)}`);
+  }
+};
+
+if (import.meta.main) await main();

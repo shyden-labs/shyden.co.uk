@@ -101,7 +101,7 @@ test.describe('every locale the site claims to serve is deployed', () => {
         await expect(page.locator('h1')).not.toHaveText(englishHeading);
       }
 
-      // #102. `dev-verified` proved the marker was BUILT and that wrangler did
+      // #102. `dev-verified` proved the marker was BUILT and that the deploy did
       // not error -- not that the deployed site serves it. Asserted on THIS
       // page load rather than in a loop of its own, so full locale x page
       // coverage costs no extra navigation.

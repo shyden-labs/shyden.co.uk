@@ -22,8 +22,6 @@ playwright/.cache/
 # destroy files written there by anything meant to survive the whole run.
 dashboard-state/
 
-# Cloudflare / wrangler local state
-.wrangler/
 
 # Env / secrets
 .env
