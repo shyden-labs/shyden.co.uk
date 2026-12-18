@@ -109,8 +109,9 @@ describe('choosing from the picker reads the window, not the whole screen (#1086
       },
     }));
     vi.doMock('../real-touch', () => ({
-      tapOn: async () => {
+      tapOn: () => {
         if (opens) window = 'dialog';
+        return Promise.resolve();
       },
       TapNotPossibleError: Error,
     }));

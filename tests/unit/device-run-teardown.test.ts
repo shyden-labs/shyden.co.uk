@@ -15,8 +15,9 @@ type Group = { name: string; status: 'passed' | 'failed' };
 
 const recorder = () => {
   const events: string[] = [];
-  const cleanup = async () => {
+  const cleanup = () => {
     events.push('cleanup');
+    return Promise.resolve();
   };
   return { events, cleanup };
 };

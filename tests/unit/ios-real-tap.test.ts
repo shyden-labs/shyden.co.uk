@@ -128,9 +128,10 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
       log.push('keys');
       keys.push(text);
     },
-    async swipe(from: Point, to: Point) {
+    swipe(from: Point, to: Point) {
       log.push('swipe');
       swipes.push([from, to]);
+      return Promise.resolve();
     },
     async buttonsLabelled(label: string) {
       log.push(`menu:${label}`);
@@ -439,9 +440,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('taps the field, types on the keyboard, waits for the keyboard to settle, and checks the value', async () => {
     let value = '';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       f.log.push('keys');
       value += text;
+      return Promise.resolve();
     };
     await interaction(f).type(element('#cg-count'), '12');
     expect(f.log).toEqual([
@@ -487,9 +489,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('clear sends one backspace per character and checks the field is empty', async () => {
     let value = '20';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       f.keys.push(text);
       value = '';
+      return Promise.resolve();
     };
     await interaction(f).clear(element('#cg-count'));
     expect(f.keys).toEqual(['\b\b']);

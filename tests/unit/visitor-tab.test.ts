@@ -97,8 +97,9 @@ describe('openVisitorTab', () => {
     });
     const { context } = phoneContext({ tab }, order);
     const pacer = {
-      beforeIntent: vi.fn(async () => {
+      beforeIntent: vi.fn(() => {
         order.push('pacer');
+        return Promise.resolve();
       }),
     } as unknown as IntentPacer;
     await openVisitorTab(context, pacer);
@@ -171,9 +172,10 @@ describe('IntentPacer', () => {
     const waits: number[] = [];
     const pacer = new IntentPacer(
       () => now,
-      async (ms) => {
+      (ms) => {
         waits.push(ms);
         now += ms;
+        return Promise.resolve();
       },
     );
     const start = now;

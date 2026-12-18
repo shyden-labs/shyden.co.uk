@@ -23,12 +23,13 @@ const phone = (names: string[]) => {
       name,
       closed: false,
       isClosed: () => t.closed,
-      close: async () => {
+      close: () => {
         t.closed = true;
         open.splice(open.indexOf(t), 1);
         log.push(`close ${name}`);
         // What the phone does: a close that leaves no tab shows the Launcher.
         if (open.length === 0) log.push('LAUNCHER');
+        return Promise.resolve();
       },
     };
     open.push(t);

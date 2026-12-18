@@ -84,10 +84,11 @@ function fakeClock(
   const said: string[] = [];
   const clock: LockClock = {
     now: () => at,
-    wait: async (ms) => {
+    wait: (ms) => {
       at += ms;
       waits += 1;
       onWait(waits);
+      return Promise.resolve();
     },
     alive: (pid) => alive.has(pid),
     say: (line) => said.push(line),

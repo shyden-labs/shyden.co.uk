@@ -927,8 +927,9 @@ describe('stopStarted: an interrupted run still stops what it started (#1326)', 
         },
       },
       {
-        stop: async () => {
+        stop: () => {
           stopped.push('second');
+          return Promise.resolve();
         },
       },
     ]);

@@ -19,8 +19,9 @@ class StandInClock {
   async runFor(ticks: number) {
     this.calls.push(`runFor ${ticks}`);
   }
-  async pauseAt(time: number) {
+  pauseAt(time: number) {
     this.calls.push(`pauseAt ${time}`);
+    return Promise.resolve();
   }
 }
 

@@ -197,11 +197,12 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         move: async (x: number, y: number) => {
           sent.push(['move', x, y]);
         },
-        wheel: async (dx: number, dy: number) => {
+        wheel: (dx: number, dy: number) => {
           sent.push(['wheel', dx, dy]);
           shift += restyleOnWheel;
           if (wheelMoves) pending = { dy, samples: landsAfterSamples };
           land();
+          return Promise.resolve();
         },
       },
     };
@@ -251,8 +252,9 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
       hover: async () => {
         sent.push(['hover']);
       },
-      scrollIntoViewIfNeeded: async () => {
+      scrollIntoViewIfNeeded: () => {
         sent.push(['scrollIntoViewIfNeeded']);
+        return Promise.resolve();
       },
       toString: () => 'locator(#far)',
     };
@@ -665,15 +667,17 @@ describe('scrollOver', () => {
     const page = {
       context: () => ({ newCDPSession: async () => cdp }),
       mouse: {
-        wheel: async (dx: number, dy: number) => {
+        wheel: (dx: number, dy: number) => {
           sent.push(['wheel', dx, dy]);
+          return Promise.resolve();
         },
       },
     };
     const target = {
       page: () => page,
-      hover: async () => {
+      hover: () => {
         sent.push(['hover']);
+        return Promise.resolve();
       },
       boundingBox: async () => ({ x: 100, y: 300, width: 80, height: 40 }),
       toString: () => 'locator(#cg-count)',
@@ -701,7 +705,7 @@ describe('scrollOver', () => {
     let base = startY;
     const maxScroll = length - VIEW.height;
     const cdp = {
-      send: async (
+      send: (
         method: string,
         params: { type: string; touchPoints: { x: number; y: number }[] },
       ) => {
@@ -720,6 +724,7 @@ describe('scrollOver', () => {
           scrollY = Math.min(maxScroll, Math.max(0, base + past));
         }
         if (params.type === 'touchEnd') last = null;
+        return Promise.resolve();
       },
     };
     const page = {
