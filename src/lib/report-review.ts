@@ -75,16 +75,16 @@ export function databaseFrom(args: readonly string[]): ReviewDatabase {
   return known;
 }
 
-/** `wrangler`'s arguments: run `REVIEW_SELECT` remotely and answer in JSON. */
-export const wranglerArgs = (database: ReviewDatabase): string[] => [
-  'd1',
-  'execute',
-  database,
-  '--remote',
-  '--json',
-  '--command',
-  REVIEW_SELECT,
-];
+/** STUB (#1419, red first): the logs suite's pins fail on these values. */
+export const cfQuery = (
+  database: ReviewDatabase,
+): { args: string[]; env: { CLOUDFLARE_ACCOUNT_ID: string } } => {
+  const n = REVIEW_DATABASES.indexOf(database);
+  return {
+    args: ['d1', 'query', `0000000${n}-0000-0000-0000-000000000000`],
+    env: { CLOUDFLARE_ACCOUNT_ID: `${n}`.repeat(32) },
+  };
+};
 
 const isLocale = (value: string): value is Locale =>
   (LOCALES as readonly string[]).includes(value);

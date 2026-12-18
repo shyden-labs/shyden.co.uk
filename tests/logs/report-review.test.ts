@@ -12,7 +12,7 @@ import {
   escaped,
   reportRows,
   reviewBlock,
-  wranglerArgs,
+  cfQuery,
 } from '../../src/lib/report-review';
 import { searched } from '../source-files';
 import {
@@ -34,16 +34,37 @@ describe('the one command it builds only reads (AC5)', () => {
     );
   });
 
-  it('is d1 execute, remote, as JSON, with that SELECT and nothing else', () => {
-    expect(wranglerArgs('shyden-reports-dev')).toEqual([
-      'd1',
-      'execute',
-      'shyden-reports-dev',
-      '--remote',
-      '--json',
-      '--command',
-      REVIEW_SELECT,
-    ]);
+  // `cf d1 query` takes a database by id, never by name, and answers in
+  // the JSON wrangler's `--json` gave (measured on the dev database,
+  // 2026-12-18). Each database lives in its own account (#1419).
+  it('is cf d1 query on the dev database, in the non-prod account, with that SELECT and nothing else', () => {
+    expect(cfQuery('shyden-reports-dev')).toEqual({
+      args: [
+        'd1',
+        'query',
+        'a39e3310-fb92-4147-8239-71feb613ab18',
+        '--sql',
+        REVIEW_SELECT,
+        '--mode',
+        'dev',
+      ],
+      env: { CLOUDFLARE_ACCOUNT_ID: 'ed8dcf3e1ce9159757f7492bc2d4930d' },
+    });
+  });
+
+  it('is cf d1 query on the production database, in the production account', () => {
+    expect(cfQuery('shyden-reports')).toEqual({
+      args: [
+        'd1',
+        'query',
+        '7173b328-44fc-4fee-930a-846e784e12d5',
+        '--sql',
+        REVIEW_SELECT,
+        '--mode',
+        'production',
+      ],
+      env: { CLOUDFLARE_ACCOUNT_ID: '9315582c39b627dca58dfa83602db385' },
+    });
   });
 });
 

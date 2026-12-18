@@ -5,17 +5,25 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
 /**
- * `scripts/pages.mjs` as the deploy and fall-back jobs run it (#748), against
- * a stand-in Cloudflare API: what it asks, what it prints, how it exits.
+ * `scripts/worker-deployments.mjs` as the deploy and fall-back jobs run it
+ * (#748, moved from Pages to Workers in #1419), against a stand-in Cloudflare
+ * API: what it asks, what it prints, how it exits.
  */
 
-const SCRIPT = join(process.cwd(), 'scripts/pages.mjs');
+const SCRIPT = join(process.cwd(), 'scripts/worker-deployments.mjs');
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
-const PROJECT = `/accounts/${ACCOUNT}/pages/projects/shyden-site`;
-const ROLLBACK = `${PROJECT}/deployments/d-prev/rollback`;
+const DEPLOYMENTS = `/accounts/${ACCOUNT}/workers/scripts/shyden-site/deployments`;
+const LIVE = '023e105f-2a42-4f8b-a1c1-73f6a2a30c0f';
+const EARLIER = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+const FAILED = 'f00dbabe-0000-4000-8000-000000000000';
 
 type Reply = { status: number; body: unknown };
-const received: { method: string; url: string; auth: string }[] = [];
+const received: {
+  method: string;
+  url: string;
+  auth: string;
+  body: string;
+}[] = [];
 let routes: Record<string, Reply[]>;
 let server: Server;
 let api = '';
@@ -24,17 +32,28 @@ const serving = (id: string): Reply => ({
   status: 200,
   body: {
     success: true,
-    result: { name: 'shyden-site', canonical_deployment: { id } },
+    result: {
+      deployments: [
+        {
+          id: 'dep-1',
+          strategy: 'percentage',
+          versions: [{ version_id: id, percentage: 100 }],
+        },
+      ],
+    },
   },
 });
 
 beforeAll(async () => {
-  server = createServer((request, response) => {
+  server = createServer(async (request, response) => {
     const key = `${request.method} ${request.url}`;
+    let body = '';
+    for await (const chunk of request) body += chunk;
     received.push({
       method: request.method ?? '',
       url: request.url ?? '',
       auth: request.headers.authorization ?? '',
+      body,
     });
     const reply = routes[key]?.shift() ?? {
       status: 404,
@@ -83,18 +102,33 @@ const run = (
 
 const asked = () => received.map(({ method, url }) => `${method} ${url}`);
 
-describe('live: the deployment a project serves', () => {
+describe('live: the version a Worker serves', () => {
   it('prints the live id alone, from one read with the token', async () => {
-    routes[`GET ${PROJECT}`] = [serving('d-live')];
+    routes[`GET ${DEPLOYMENTS}`] = [serving(LIVE)];
     const { code, out } = await run(['live', 'shyden-site']);
     expect(code, out).toBe(0);
-    expect(out).toBe('d-live\n');
-    expect(asked()).toEqual([`GET ${PROJECT}`]);
+    expect(out).toBe(`${LIVE}\n`);
+    expect(asked()).toEqual([`GET ${DEPLOYMENTS}`]);
     expect(received[0].auth).toBe('Bearer cf-token');
   });
 
+  it('prints none for a Worker Cloudflare does not have yet', async () => {
+    routes[`GET ${DEPLOYMENTS}`] = [
+      {
+        status: 404,
+        body: {
+          success: false,
+          errors: [{ code: 10007, message: 'This Worker does not exist' }],
+        },
+      },
+    ];
+    const { code, out } = await run(['live', 'shyden-site']);
+    expect(code, out).toBe(0);
+    expect(out).toBe('none\n');
+  });
+
   it('a refused read exits 1 naming the status, and prints no id', async () => {
-    routes[`GET ${PROJECT}`] = [
+    routes[`GET ${DEPLOYMENTS}`] = [
       {
         status: 403,
         body: {
@@ -109,35 +143,46 @@ describe('live: the deployment a project serves', () => {
   });
 });
 
-describe('restore: fall back to an earlier deployment', () => {
-  it('asks for the rollback once, confirms with one read, and says so', async () => {
-    routes[`POST ${ROLLBACK}`] = [
-      { status: 200, body: { success: true, result: { id: 'd-prev' } } },
+describe('restore: fall back to an earlier version', () => {
+  it('deploys the version at 100% once, confirms with one read, and says so', async () => {
+    routes[`POST ${DEPLOYMENTS}`] = [
+      { status: 200, body: { success: true, result: { id: 'dep-2' } } },
     ];
-    routes[`GET ${PROJECT}`] = [serving('d-prev')];
-    const { code, out } = await run(['restore', 'shyden-site', 'd-prev']);
+    routes[`GET ${DEPLOYMENTS}`] = [serving(EARLIER)];
+    const { code, out } = await run(['restore', 'shyden-site', EARLIER]);
     expect(code, out).toBe(0);
-    expect(asked()).toEqual([`POST ${ROLLBACK}`, `GET ${PROJECT}`]);
-    expect(out).toBe('shyden-site serves d-prev again.\n');
+    expect(asked()).toEqual([`POST ${DEPLOYMENTS}`, `GET ${DEPLOYMENTS}`]);
+    expect(JSON.parse(received[0].body)).toEqual({
+      strategy: 'percentage',
+      versions: [{ version_id: EARLIER, percentage: 100 }],
+    });
+    expect(out).toBe(`shyden-site serves ${EARLIER} again.\n`);
   });
 
-  it('a project still serving the failed release exits 1, naming both', async () => {
-    routes[`POST ${ROLLBACK}`] = [
-      { status: 200, body: { success: true, result: { id: 'd-prev' } } },
+  it('a Worker still serving the failed release exits 1, naming both', async () => {
+    routes[`POST ${DEPLOYMENTS}`] = [
+      { status: 200, body: { success: true, result: { id: 'dep-2' } } },
     ];
-    routes[`GET ${PROJECT}`] = [serving('d-bad')];
-    const { code, out } = await run(['restore', 'shyden-site', 'd-prev']);
+    routes[`GET ${DEPLOYMENTS}`] = [serving(FAILED)];
+    const { code, out } = await run(['restore', 'shyden-site', EARLIER]);
     expect(code).toBe(1);
-    expect(out).toContain('the project serves d-bad, not d-prev');
+    expect(out).toContain(`the Worker serves ${FAILED}, not ${EARLIER}`);
   });
 
-  it('a refused rollback exits 1 without the confirming read', async () => {
-    routes[`POST ${ROLLBACK}`] = [
+  it('restoring none exits 1 before any request, naming why', async () => {
+    const { code, out } = await run(['restore', 'shyden-site', 'none']);
+    expect(code).toBe(1);
+    expect(asked()).toEqual([]);
+    expect(out).toContain('nothing to fall back to');
+  });
+
+  it('a refused deployment exits 1 without the confirming read', async () => {
+    routes[`POST ${DEPLOYMENTS}`] = [
       { status: 409, body: { success: false, errors: [] } },
     ];
-    const { code, out } = await run(['restore', 'shyden-site', 'd-prev']);
+    const { code, out } = await run(['restore', 'shyden-site', EARLIER]);
     expect(code).toBe(1);
-    expect(asked()).toEqual([`POST ${ROLLBACK}`]);
+    expect(asked()).toEqual([`POST ${DEPLOYMENTS}`]);
     expect(out).toContain('Cloudflare answered HTTP 409');
   });
 });
@@ -155,7 +200,7 @@ describe('what the script is given', () => {
   it('a wrong command is refused with the usage line and exit 2', async () => {
     const { code, out } = await run(['promote', 'shyden-site']);
     expect(code).toBe(2);
-    expect(out).toContain('usage: node scripts/pages.mjs');
+    expect(out).toContain('usage: node scripts/worker-deployments.mjs');
     expect(asked()).toEqual([]);
   });
 });

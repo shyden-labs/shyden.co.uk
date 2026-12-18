@@ -12,7 +12,7 @@ import {
 } from './recorders';
 import type { Page } from '@playwright/test';
 
-import { join, relative, sep, basename } from 'node:path';
+import { relative, sep, basename } from 'node:path';
 import { filesUnder, searched } from '../source-files';
 import {
   DEFAULT_LOCALE,

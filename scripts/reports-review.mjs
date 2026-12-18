@@ -10,9 +10,9 @@
  * `BACK_TRANSLATE_URL` every other field still prints, and each report says
  * no back-translation was made.
  *
- * READ-ONLY. The one command it runs is `wrangler d1 execute <db> --remote
- * --json --command "SELECT …"`, built by `wranglerArgs`; dealing with a
- * report stays the runbook's `DELETE`, typed by the operator.
+ * READ-ONLY. The one command it runs is `cf d1 query <database id> --sql
+ * "SELECT …" --mode <mode>` in that database's account, built by `cfQuery`;
+ * dealing with a report stays the runbook's `DELETE`, typed by the operator.
  *
  * Exits 2 on a wrong argument, 1 when the rows cannot be read or any
  * back-translation failed (the failure is printed in its report's block).
@@ -28,11 +28,11 @@ import {
   engineSource,
 } from '../src/lib/i18n/back-translate.ts';
 import {
+  cfQuery,
   databaseFrom,
   needsBackTranslation,
   reportRows,
   reviewBlock,
-  wranglerArgs,
 } from '../src/lib/report-review.ts';
 
 /**
@@ -93,11 +93,11 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const WRANGLER = fileURLToPath(
-    new URL('../node_modules/.bin/wrangler', import.meta.url),
-  );
-  // wrangler's own errors go straight to the terminal; only its JSON is read.
-  const output = execFileSync(WRANGLER, wranglerArgs(database), {
+  const CF = fileURLToPath(new URL('../node_modules/.bin/cf', import.meta.url));
+  const query = cfQuery(database);
+  // cf's own errors go straight to the terminal; only its JSON is read.
+  const output = execFileSync(CF, query.args, {
+    env: { ...process.env, ...query.env },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
     maxBuffer: 64 * 1024 * 1024,
