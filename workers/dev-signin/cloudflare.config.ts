@@ -2,7 +2,7 @@ import { bindings, defineConfig } from 'cf/config';
 
 /**
  * The DEV sign-in Worker (#1262; #1419 Phase 4 Step 4: moved from its
- * wrangler.jsonc, which deployed exactly this), in the non-prod account and
+ * former config file, which deployed exactly this), in the non-prod account and
  * reached through the door in the production zone (`../dev-signin-door`).
  * Its two secrets are set outside this file (docs/dev-signin.md).
  */

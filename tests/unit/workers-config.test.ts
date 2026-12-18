@@ -4,9 +4,9 @@ import devSignin from '../../workers/dev-signin/cloudflare.config';
 import devSigninDoor from '../../workers/dev-signin-door/cloudflare.config';
 
 /**
- * The three helper Workers move from Wrangler to `cf` (#1419 Phase 4 Step 4;
+ * The three helper Workers move to `cf` (#1419 Phase 4 Step 4;
  * global rule 2026-12-17). Each `cloudflare.config.ts` keeps exactly what its
- * `wrangler.jsonc` deployed (read 2026-12-19): the account, name, entry,
+ * former config file deployed (read 2026-12-19): the account, name, entry,
  * runtime date, addresses and bindings. A route or domain lost here would
  * take a live address offline on the next deploy.
  */

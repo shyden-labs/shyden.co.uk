@@ -2,7 +2,7 @@ import { defineConfig, triggers } from 'cf/config';
 
 /**
  * The old Yawelo Idle hosts' Worker (#1419 Phase 4 Step 4: moved from its
- * wrangler.jsonc, which deployed exactly this). It answers the game's old
+ * former config file, which deployed exactly this). It answers the game's old
  * addresses in the production zone with permanent redirects, so the custom
  * domain and the three routes must never be dropped.
  */
