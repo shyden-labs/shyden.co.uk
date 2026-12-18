@@ -209,11 +209,8 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     };
     const target = {
       page: () => page,
-      waitFor: async () => undefined,
-      evaluate: async (
-        _fn: unknown,
-        arg?: { offset?: { x: number; y: number } },
-      ) => {
+      waitFor: () => Promise.resolve(undefined),
+      evaluate: (_fn: unknown, arg?: { offset?: { x: number; y: number } }) => {
         if (arg === undefined) shapeSamples++;
         if (arg === undefined && pending !== null) {
           pending.samples--;
@@ -221,22 +218,24 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         }
         const r = rect();
         if (arg === undefined)
-          return [
-            r.x,
-            r.y,
-            r.width,
-            r.height,
-            0,
-            VIEW.height,
-            0,
-            scrollY,
-            maxScroll,
-          ].join(',');
+          return Promise.resolve(
+            [
+              r.x,
+              r.y,
+              r.width,
+              r.height,
+              0,
+              VIEW.height,
+              0,
+              scrollY,
+              maxScroll,
+            ].join(','),
+          );
         const point = {
           x: r.x + (arg.offset ? arg.offset.x : r.width / 2),
           y: r.y + (arg.offset ? arg.offset.y : r.height / 2),
         };
-        return {
+        return Promise.resolve({
           point,
           viewTop: 0,
           viewHeight: VIEW.height,
@@ -245,7 +244,7 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
           boxInView: r.y >= 0 && r.y + r.height <= VIEW.height,
           hit: null,
           keyboard: false,
-        };
+        });
       },
       click: (options: unknown) => {
         sent.push(['click', options]);
@@ -526,8 +525,10 @@ const testClock = () => {
   let t = 0;
   return {
     now: () => t,
-    sleep: async (ms: number) => {
+    sleep: (ms: number) => {
       t += ms;
+
+      return Promise.resolve();
     },
   };
 };
@@ -675,8 +676,10 @@ describe('scrollOver', () => {
   function fakeTarget() {
     const sent: unknown[] = [];
     const cdp = {
-      send: async (method: string, params: unknown) => {
+      send: (method: string, params: unknown) => {
         sent.push([method, params]);
+
+        return Promise.resolve();
       },
     };
     const page = {
@@ -744,21 +747,21 @@ describe('scrollOver', () => {
       },
     };
     const page = {
-      context: () => ({ newCDPSession: async () => cdp }),
+      context: () => ({ newCDPSession: () => Promise.resolve(cdp) }),
       evaluate: () => Promise.resolve(scrollY),
     };
     const rect = () => ({ x: 100, y: top - scrollY, width: 80, height: 40 });
     const target = {
       page: () => page,
       boundingBox: () => Promise.resolve(rect()),
-      evaluate: async (_fn: unknown, arg?: { offset?: unknown }) => {
+      evaluate: (_fn: unknown, arg?: { offset?: unknown }) => {
         const r = rect();
         if (arg === undefined)
-          return [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(
-            ',',
+          return Promise.resolve(
+            [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(','),
           );
         const point = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        return {
+        return Promise.resolve({
           point,
           viewTop: 0,
           viewHeight: VIEW.height,
@@ -767,7 +770,7 @@ describe('scrollOver', () => {
           boxInView: r.y >= 0 && r.y + r.height <= VIEW.height,
           hit: null,
           keyboard: false,
-        };
+        });
       },
       toString: () => 'locator(h1)',
     };
@@ -917,9 +920,9 @@ describe('backOn', () => {
   const fakePage = () => {
     const sent: unknown[] = [];
     const page = {
-      goBack: async (options: unknown) => {
+      goBack: (options: unknown) => {
         sent.push(['goBack', options]);
-        return null;
+        return Promise.resolve(null);
       },
     };
     return { page: page as unknown as Page, sent };

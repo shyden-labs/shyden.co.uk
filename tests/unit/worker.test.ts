@@ -13,9 +13,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // proven in access.test.ts; here it is signed, so the route is what is seen.
 vi.mock('../../src/lib/edge/access.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/edge/access.js')>()),
-  accessOk: vi.fn(async () => true),
+  accessOk: vi.fn(() => Promise.resolve(true)),
 }));
-const handle = vi.fn(async () => new Response('astro'));
+const handle = vi.fn(() => Promise.resolve(new Response('astro')));
 vi.mock('@astrojs/cloudflare/handler', () => ({ handle }));
 
 const { default: worker } = await import('../../src/worker.ts');

@@ -36,7 +36,7 @@ export function listedTargets(
   );
   if (run.status !== 0)
     throw new Error(
-      `playwright --list -c ${config} exited ${run.status}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
+      `playwright --list -c ${config} exited ${String(run.status)}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
     );
   const report = JSON.parse(run.stdout) as JSONReport;
   const targets = testsByTarget(

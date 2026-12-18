@@ -22,15 +22,17 @@ describe('draftAll', () => {
     let calls = 0;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => {
+      vi.fn(() => {
         calls += 1;
-        return calls === 1
-          ? Response.json({
-              translations: sources
-                .slice(0, 50)
-                .map((s) => ({ text: `草 ${s}` })),
-            })
-          : new Response('quota', { status: 456 });
+        return Promise.resolve(
+          calls === 1
+            ? Response.json({
+                translations: sources
+                  .slice(0, 50)
+                  .map((s) => ({ text: `草 ${s}` })),
+              })
+            : new Response('quota', { status: 456 }),
+        );
       }),
     );
     const landed: [string[], string[]][] = [];

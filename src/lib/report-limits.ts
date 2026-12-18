@@ -69,12 +69,12 @@ export function connectionOf(address: string | null): string | null {
     return octets.every((octet) => octet <= 255) ? octets.join('.') : null;
   }
   const mapped = MAPPED.exec(address);
-  if (mapped) return connectionOf(mapped[1]!);
+  if (mapped) return connectionOf(mapped[1]);
   const halves = address.toLowerCase().split('::');
   if (halves.length > 2) return null;
   const groups = (text: string) => (text === '' ? [] : text.split(':'));
-  const head = groups(halves[0]!);
-  const tail = halves.length === 2 ? groups(halves[1]!) : [];
+  const head = groups(halves[0]);
+  const tail = halves.length === 2 ? groups(halves[1]) : [];
   const missing = 8 - head.length - tail.length;
   if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
   const full = [

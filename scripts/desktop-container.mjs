@@ -67,7 +67,7 @@ export function pinnedImageRef(lockText, dockerfileText) {
 export function dockerAnswer({ status, stdout }) {
   if (status === 0 && stdout.trim() !== '') return;
   throw new Error(
-    `Docker did not answer (docker version exited ${status}); the desktop group runs in a Linux container, ` +
+    `Docker did not answer (docker version exited ${String(status)}); the desktop group runs in a Linux container, ` +
       'so claim Colima first: ~/.claude/scripts/colima-use.zsh claim "<session>" shyden.co.uk',
   );
 }
@@ -140,7 +140,9 @@ export async function inside(
     stdio: 'inherit',
   });
   if (install.status !== 0) {
-    console.error(`npm ci exited ${install.status} inside the container`);
+    console.error(
+      `npm ci exited ${String(install.status)} inside the container`,
+    );
     exit(1);
   }
   const forward = await forwardWith({

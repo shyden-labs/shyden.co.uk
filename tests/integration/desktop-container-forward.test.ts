@@ -19,7 +19,7 @@ afterEach(async () => {
 /** A server on a free port that answers each connection with `reply`. */
 async function answering(reply: string): Promise<number> {
   const server = createServer((socket) => {
-    socket.once('data', (data) => socket.end(`${reply}:${data}`));
+    socket.once('data', (data) => socket.end(`${reply}:${String(data)}`));
   });
   open.push(server);
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));

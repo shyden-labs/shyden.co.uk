@@ -356,7 +356,7 @@ describe('the Node running this suite reads the plural rules CI reads (#953)', (
     const { cldr, icu } = versions;
     if (cldr === '48.0' && icu?.split('.')[0] === '78') return undefined;
     return (
-      `this Node reads CLDR ${cldr} on ICU ${icu}, and the plural tests are written for CLDR 48 on ICU 78. ` +
+      `this Node reads CLDR ${String(cldr)} on ICU ${String(icu)}, and the plural tests are written for CLDR 48 on ICU 78. ` +
       `If CI reads it too, a Node release moved its language data: the fix is prepared in #955, on branch 955-cldr-49. ` +
       `If only this Mac does, run the official nodejs.org build (~/.local/share/node/current/bin), as CI does.`
     );

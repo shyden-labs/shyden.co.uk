@@ -27,9 +27,9 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const { events, cleanup } = recorder();
     const groups = await launchAndClean(
       ['desktop', 'android'],
-      async (name: string): Promise<Group> => {
+      (name: string): Promise<Group> => {
         events.push(`ran ${name}`);
-        return { name, status: 'passed' };
+        return Promise.resolve({ name, status: 'passed' });
       },
       cleanup,
     );
@@ -41,9 +41,12 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const { events, cleanup } = recorder();
     const groups = await launchAndClean(
       ['desktop', 'android'],
-      async (name: string): Promise<Group> => {
+      (name: string): Promise<Group> => {
         events.push(`ran ${name}`);
-        return { name, status: name === 'android' ? 'failed' : 'passed' };
+        return Promise.resolve({
+          name,
+          status: name === 'android' ? 'failed' : 'passed',
+        });
       },
       cleanup,
     );
@@ -56,9 +59,9 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const broken = new Error('the android group could not start');
     const outcome = await launchAndClean(
       ['android'],
-      async () => {
+      () => {
         events.push('ran android');
-        throw broken;
+        return Promise.reject(broken);
       },
       cleanup,
     ).catch((error: unknown) => error);

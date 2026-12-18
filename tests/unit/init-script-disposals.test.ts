@@ -10,8 +10,10 @@ import {
  * fixture swallowed a refused removal, which is that leak made silent (#390 F125).
  */
 const removes = (log: string[], name: string): InitScriptDisposable => ({
-  dispose: async () => {
+  dispose: () => {
     log.push(name);
+
+    return Promise.resolve();
   },
 });
 const refuses = (
@@ -19,9 +21,9 @@ const refuses = (
   name: string,
   error: Error,
 ): InitScriptDisposable => ({
-  dispose: async () => {
+  dispose: () => {
     log.push(name);
-    throw error;
+    return Promise.reject(error);
   },
 });
 

@@ -1673,7 +1673,7 @@ test.describe('site-wide language switching', () => {
         'id_ID',
       ],
     ] as const) {
-      test(`${path}`, async ({ page }) => {
+      test(path, async ({ page }) => {
         await page.goto(path);
         const isId = locale === 'id_ID';
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

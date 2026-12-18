@@ -51,15 +51,17 @@ export function refuseUndeclaredClock(
     const original = (
       (prototype as Guardable)[name] as (...args: unknown[]) => unknown
     ).bind(clock);
-    target[name] = async (...args: unknown[]) => {
+    target[name] = (...args: unknown[]) => {
       if (!declared())
-        throw new Error(
-          `clock.${name}() was called by a test not tagged ${CLOCK_TAG}. On the phone a ` +
-            "clock cannot be removed from the run's one shared context, so it would outlive " +
-            `this test, #854. Tag the test { tag: '${CLOCK_TAG}' }: it then runs in the ` +
-            "phone's android-chrome-clock project, a worker no untagged test shares.",
+        return Promise.reject(
+          new Error(
+            `clock.${name}() was called by a test not tagged ${CLOCK_TAG}. On the phone a ` +
+              "clock cannot be removed from the run's one shared context, so it would outlive " +
+              `this test, #854. Tag the test { tag: '${CLOCK_TAG}' }: it then runs in the ` +
+              "phone's android-chrome-clock project, a worker no untagged test shares.",
+          ),
         );
-      return original(...args);
+      return Promise.resolve(original(...args));
     };
   }
   target[GUARDED] = methods;

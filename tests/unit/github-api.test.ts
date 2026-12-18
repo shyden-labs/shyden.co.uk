@@ -6,15 +6,12 @@ function fetchAnswering(
   pages: Record<string, { status?: number; body: unknown; next?: string }>,
 ) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
-  const fetch = (async (
-    url: string,
-    init: { headers: Record<string, string> },
-  ) => {
+  const fetch = ((url: string, init: { headers: Record<string, string> }) => {
     calls.push({ url, headers: init.headers });
     const page = pages[url];
-    if (!page) throw new Error(`no page for ${url}`);
+    if (!page) return Promise.reject(new Error(`no page for ${url}`));
     const status = page.status ?? 200;
-    return {
+    return Promise.resolve({
       ok: status >= 200 && status < 300,
       status,
       headers: {
@@ -23,9 +20,9 @@ function fetchAnswering(
             ? `<${page.next}>; rel="next", <https://x/last>; rel="last"`
             : null,
       },
-      json: async () => page.body,
+      json: () => Promise.resolve(page.body),
       text: () => Promise.resolve(JSON.stringify(page.body)),
-    };
+    });
   }) as unknown as typeof globalThis.fetch;
   return { fetch, calls };
 }

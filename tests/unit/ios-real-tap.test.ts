@@ -111,12 +111,14 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
   ]);
   for (const [name, handler] of Object.entries(handlers))
     if (handler) answers.set(name, handler);
-  const run = async <T>(script: string, args: unknown[] = []): Promise<T> => {
+  const run = <T>(script: string, args: unknown[] = []): Promise<T> => {
     const name = NAMES.get(script);
     if (name === undefined)
-      throw new Error(`unexpected script: ${script.slice(0, 60)}`);
+      return Promise.reject(
+        new Error(`unexpected script: ${script.slice(0, 60)}`),
+      );
     log.push(name);
-    return (answers.get(name) as Handler)(args) as T;
+    return Promise.resolve((answers.get(name) as Handler)(args) as T);
   };
   const page: ScriptPort = { executeScript: run, executeAsyncScript: run };
   const wda = {
@@ -135,13 +137,13 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
       swipes.push([from, to]);
       return Promise.resolve();
     },
-    async buttonsLabelled(label: string) {
+    buttonsLabelled(label: string) {
       log.push(`menu:${label}`);
-      return menu;
+      return Promise.resolve(menu);
     },
-    async source() {
+    source() {
       log.push('source');
-      return (answers.get('source') as Handler)([]) as string;
+      return Promise.resolve((answers.get('source') as Handler)([]) as string);
     },
   };
   return {
@@ -462,8 +464,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('does not tap a field it is already typing in', async () => {
     let value = '';
     const f = fakes({ field: () => ({ value, focused: true }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       value += text;
+
+      return Promise.resolve();
     };
     await interaction(f).type(element('#cg-count'), '12');
     expect(f.taps).toEqual([]);

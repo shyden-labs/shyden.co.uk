@@ -577,7 +577,7 @@ describe('no installed sharp carries CVE-2026-96889', () => {
     );
     const vulnerable = sharps
       .filter(([, { version }]) => !atLeast(version ?? '', '0.35.5'))
-      .map(([path, { version }]) => `${path} = ${version}`);
+      .map(([path, { version }]) => `${path} = ${String(version)}`);
     expect(
       searched(vulnerable, { of: sharps, what: 'locked copies of sharp' }),
       'a sharp below 0.35.5 bundles the librsvg of CVE-2026-96889 (#595)',
@@ -625,7 +625,7 @@ describe('no installed ws carries GHSA-37g9-w4hg-h9qr', () => {
     );
     const vulnerable = copies
       .filter(([, { version }]) => !atLeast(version ?? '', '8.23.0'))
-      .map(([path, { version }]) => `${path} = ${version}`);
+      .map(([path, { version }]) => `${path} = ${String(version)}`);
     expect(
       searched(vulnerable, { of: copies, what: 'locked copies of ws' }),
       'a ws below 8.23.0 has the unbounded pong of GHSA-37g9-w4hg-h9qr (#1392)',

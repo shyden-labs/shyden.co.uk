@@ -303,9 +303,9 @@ describe('the release-cut status', () => {
         targetUrl: 'https://github.com/shyden-labs/shyden.co.uk/actions/runs/1',
         status: { state: 'success', description: 'sound' },
       },
-      async (url, init) => {
+      (url, init) => {
         calls.push({ url: String(url), init: init ?? {} });
-        return new Response('{}', { status: 201 });
+        return Promise.resolve(new Response('{}', { status: 201 }));
       },
     );
     expect(

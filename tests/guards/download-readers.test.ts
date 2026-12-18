@@ -68,7 +68,7 @@ function read(file: string, text: string): Reading {
     .filter((call) => !insideHome(call))
     .map(
       (call) =>
-        `${file}:${lineOf(sf, call)} reads a download's bytes with \`${calleeName(call)}\` ` +
+        `${file}:${lineOf(sf, call)} reads a download's bytes with \`${String(calleeName(call))}\` ` +
         `instead of \`${HOME}\`, the only reader that works on the real phone (#308)`,
     );
   const judged = reads.map((call) => `${file}:${lineOf(sf, call)}`);

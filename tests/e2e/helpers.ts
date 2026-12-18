@@ -162,7 +162,7 @@ export const expectStudentsBoxReports = async (
   const shipped = await box.getAttribute('value');
   expect(
     String(expected),
-    `the box ships value="${shipped}", so expecting ${expected} cannot tell a ` +
+    `the box ships value="${String(shipped)}", so expecting ${expected} cannot tell a ` +
       'value written from the roster from the untouched markup',
   ).not.toBe(shipped);
   await expect(box).toHaveValue(String(expected));

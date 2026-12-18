@@ -39,20 +39,20 @@ async function run(
   }: { config?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
   const urls: string[] = [];
-  const fetch = (async (url: string) => {
+  const fetch = ((url: string) => {
     urls.push(url);
     const page = pages[url];
-    if (!page) throw new Error(`no page for ${url}`);
+    if (!page) return Promise.reject(new Error(`no page for ${url}`));
     const status = page.status ?? 200;
-    return {
+    return Promise.resolve({
       ok: status < 300,
       status,
       headers: {
         get: () => (page.next ? `<${page.next}>; rel="next"` : null),
       },
-      json: async () => page.body,
+      json: () => Promise.resolve(page.body),
       text: () => Promise.resolve(JSON.stringify(page.body)),
-    };
+    });
   }) as unknown as typeof globalThis.fetch;
   const err = vi.spyOn(console, 'error').mockImplementation(() => {});
   const out = vi.spyOn(console, 'log').mockImplementation(() => {});

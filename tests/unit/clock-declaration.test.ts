@@ -12,9 +12,9 @@ import { CLOCK_TAG, refuseUndeclaredClock } from '../device/clock-declaration';
 /** A stand-in for Playwright's client `Clock`: its methods live on the class, as Playwright's do. */
 class StandInClock {
   calls: string[] = [];
-  async install(options?: unknown) {
+  install(options?: unknown) {
     this.calls.push(`install ${JSON.stringify(options)}`);
-    return 'installed';
+    return Promise.resolve('installed');
   }
   runFor(ticks: number) {
     this.calls.push(`runFor ${ticks}`);

@@ -43,7 +43,8 @@ describe('the desktop container runs npm and Playwright by path (#1275)', () => 
     const closed: string[] = [];
 
     await inside(['--project=chromium'], {
-      forward: async () => ({ close: () => closed.push('forward') }) as never,
+      forward: () =>
+        Promise.resolve({ close: () => closed.push('forward') } as never),
     });
 
     expect(calls).toEqual([

@@ -100,7 +100,9 @@ describe('the device leg writes the same evidence every other leg does', () => {
         ext: 'png',
       }),
     );
-    expect(existsSync(join(dir, file!)), `${file} was written`).toBe(true);
+    expect(existsSync(join(dir, file!)), `${String(file)} was written`).toBe(
+      true,
+    );
 
     const rows = rowsIn(dir);
     expect(rows).toEqual([

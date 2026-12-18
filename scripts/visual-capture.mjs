@@ -238,7 +238,9 @@ export const committedAtHead = (file) => {
     maxBuffer: 1 << 28,
   });
   if (shown.error !== undefined || shown.status !== 0)
-    die(`visual-capture: could not read HEAD:${file} (exit ${shown.status})`);
+    die(
+      `visual-capture: could not read HEAD:${file} (exit ${String(shown.status)})`,
+    );
   return shown.stdout;
 };
 
@@ -277,7 +279,10 @@ export const main = () => {
   if (env.GITHUB_STEP_SUMMARY)
     appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
   if (env.GITHUB_OUTPUT)
-    appendFileSync(env.GITHUB_OUTPUT, `changed=${committed.length > 0}\n`);
+    appendFileSync(
+      env.GITHUB_OUTPUT,
+      `changed=${String(committed.length > 0)}\n`,
+    );
 };
 
 if (import.meta.main) main();

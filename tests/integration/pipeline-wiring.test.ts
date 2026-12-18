@@ -59,7 +59,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     cloudflareApi?: string,
   ) => {
     const script = String(step.run ?? '');
-    expect(script, `${step.name} runs no script`).not.toBe('');
+    expect(script, `${String(step.name)} runs no script`).not.toBe('');
     expect(script, 'an expression reaches a script through env').not.toMatch(
       /\$\{\{/,
     );
@@ -110,7 +110,9 @@ describe('the deploy pipeline runs what it claims to', () => {
        server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
     ]);
     const port = await new Promise<string>((resolve, reject) => {
-      child.stdout.once('data', (chunk) => resolve(String(chunk).trim()));
+      child.stdout.once('data', (chunk) => {
+        resolve(String(chunk).trim());
+      });
       child.once('error', reject);
     });
     return {

@@ -993,16 +993,16 @@ describe.each(LOCALES)(
         expect(
           grant.boardShown,
           `the board is showing on a real iPhone (${locale}); fullscreen API ` +
-            `offered: ${grant.apiOffered}`,
+            `offered: ${String(grant.apiOffered)}`,
         ).toBe(true);
         expect(
           grant.inFullscreen,
           `this is the REFUSED-grant path, refused by the phone rather than by ` +
-            `a stub (${locale}); fullscreen API offered: ${grant.apiOffered}`,
+            `a stub (${locale}); fullscreen API offered: ${String(grant.apiOffered)}`,
         ).toBe(false);
         await shootDevice(session.driver, {
           project,
-          label: `the board open on a refused grant -- API offered: ${grant.apiOffered}`,
+          label: `the board open on a refused grant -- API offered: ${String(grant.apiOffered)}`,
         });
 
         const seen =
@@ -1022,7 +1022,7 @@ describe.each(LOCALES)(
 
         console.log(
           `  [Journey 14 board, locale ${locale}] ${where}; cards=${seen.cards.length} ` +
-            `unreachable=${seen.unreachable.length} scrollable=${seen.scrollable} ` +
+            `unreachable=${seen.unreachable.length} scrollable=${String(seen.scrollable)} ` +
             `floor=${FLOOR_PX}px`,
         );
 

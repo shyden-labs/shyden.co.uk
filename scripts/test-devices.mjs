@@ -221,11 +221,15 @@ export async function waitUntil(
       predicate(),
       new Promise((_, reject) => {
         timer = setTimeout(
-          () => reject(timedOut()),
+          () => {
+            reject(timedOut());
+          },
           Math.max(0, deadline - Date.now()),
         );
       }),
-    ]).finally(() => clearTimeout(timer));
+    ]).finally(() => {
+      clearTimeout(timer);
+    });
     if (result) return result;
     if (Date.now() >= deadline) throw timedOut();
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
@@ -295,7 +299,7 @@ function spawnTagged(
  */
 function waitForClose(child, command, args) {
   return new Promise((resolve, reject) => {
-    child.once('error', (/** @type {unknown} */ err) =>
+    child.once('error', (/** @type {unknown} */ err) => {
       reject(
         new Error(
           `failed to start \`${command} ${args.join(' ')}\`: ${messageOf(err)}`,
@@ -303,14 +307,16 @@ function waitForClose(child, command, args) {
             cause: err,
           },
         ),
-      ),
-    );
+      );
+    });
     child.once(
       'close',
       (
         /** @type {number | null} */ code,
         /** @type {NodeJS.Signals | null} */ signal,
-      ) => resolve({ code, signal }),
+      ) => {
+        resolve({ code, signal });
+      },
     );
   });
 }
@@ -376,7 +382,9 @@ export async function stopGroupRuns(
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer;
       const timedOut = new Promise((resolve) => {
-        timer = setTimeout(() => resolve(true), ceilingMs);
+        timer = setTimeout(() => {
+          resolve(true);
+        }, ceilingMs);
       });
       const late = await Promise.race([run.exited.then(() => false), timedOut]);
       clearTimeout(timer);
@@ -621,7 +629,7 @@ export async function untilReadyOrExit(child, ready, lines, describe) {
   /** @type {Promise<never>} */
   const exited = new Promise((_, reject) => {
     onExit = (code, signal) => {
-      const how = code === null ? `signal ${signal}` : `code ${code}`;
+      const how = code === null ? `signal ${String(signal)}` : `code ${code}`;
       const said =
         lines.length > 0
           ? `Its last lines:\n${lines.join('\n')}`
@@ -758,7 +766,7 @@ async function startDashboard() {
   child.once('exit', (code, signal) => {
     if (!exitedEarly)
       exitedEarly = {
-        message: `exited early (code ${code}, signal ${signal})`,
+        message: `exited early (code ${String(code)}, signal ${String(signal)})`,
       };
   });
 
@@ -933,10 +941,10 @@ function judged({
   const processSaysOk = code === 0;
   const reason =
     reportSaysOk !== processSaysOk
-      ? `disagreement: process exit code ${code} but the report says ${reportSays} -- treated ` +
+      ? `disagreement: process exit code ${String(code)} but the report says ${reportSays} -- treated ` +
         'as failed either way, since these should never disagree'
       : !processSaysOk
-        ? `${failures} (process exit code ${code})`
+        ? `${failures} (process exit code ${String(code)})`
         : retried > 0
           ? `${retried} test(s) passed only on a retry -- a retry is not a fix, so this group is failed${retriedNote}`
           : passed === 0
@@ -965,7 +973,7 @@ function neverWritten(name, code, reportFile) {
     failed: null,
     skippedByDesign: null,
     reason:
-      `the process exited with code ${code} but its report (${reportFile}) was never written -- ` +
+      `the process exited with code ${String(code)} but its report (${reportFile}) was never written -- ` +
       'cannot verify real counts, so this cannot be reported as anything other than failed.',
   };
 }
@@ -985,7 +993,7 @@ export function playwrightVerdict(group) {
   return {
     ...verdict,
     status: 'failed',
-    reason: `${group.stoppedBecause} (process exit code ${group.code})`,
+    reason: `${group.stoppedBecause} (process exit code ${String(group.code)})`,
   };
 }
 
@@ -1109,7 +1117,7 @@ export function vitestVerdict({ name, code, report, reportFile }) {
     failed,
     skippedByDesign,
     reportSaysOk: failed === 0 && success,
-    reportSays: `${failed} failed and success ${success}`,
+    reportSays: `${failed} failed and success ${String(success)}`,
     failures: `${failed} test(s) and ${failedFiles} file(s) failed`,
   });
 }
@@ -2039,7 +2047,8 @@ async function main() {
     process.stdout.write(
       `Totals per target:\n${totals.lines.map((l) => `  ${l}`).join('\n')}\n`,
     );
-    if (!totals.ok) process.stdout.write(`\nFAILED: ${totals.reason}\n\n`);
+    if (!totals.ok)
+      process.stdout.write(`\nFAILED: ${String(totals.reason)}\n\n`);
     const anyBad = groups.some((g) => g.status !== 'passed') || !totals.ok;
     process.exitCode = anyBad ? 1 : 0;
   } catch (error_) {

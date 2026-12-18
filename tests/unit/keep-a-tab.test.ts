@@ -39,9 +39,9 @@ const phone = (names: string[]) => {
   let made = 0;
   const context = {
     pages: () => [...open],
-    newPage: async () => {
+    newPage: () => {
       log.push('open keeper');
-      return tab(`blank${++made}`);
+      return Promise.resolve(tab(`blank${++made}`));
     },
   };
   return { context, log, open };

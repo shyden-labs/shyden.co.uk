@@ -164,7 +164,7 @@ describe('no desktop browser poses as a phone (#1181)', () => {
           ? `a ${use.viewport.width}px-wide default view`
           : '',
       ].filter(Boolean);
-      return why.length ? [`${p.name}: ${why.join(', ')}`] : [];
+      return why.length ? [`${String(p.name)}: ${why.join(', ')}`] : [];
     });
   }
 
@@ -771,7 +771,7 @@ describe('no test run retries (#445)', () => {
         for (const project of loaded.projects ?? [])
           if ((project.retries ?? 0) !== 0)
             retrying.push(
-              `${file} › ${project.name}: retries ${String(project.retries)}`,
+              `${file} › ${String(project.name)}: retries ${String(project.retries)}`,
             );
       }
       expect(

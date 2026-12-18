@@ -581,7 +581,9 @@ describe('readingPlan: what is read, in what order', () => {
   it('sends a text both a blocking and a pending line say once, as blocking (#784)', () => {
     const plan = readingPlan(units, pendingAll({ zh: ['a', 'c'] }), new Set());
     expect(
-      plan.map(({ locale, text, blocks }) => `${locale}:${text}:${blocks}`),
+      plan.map(
+        ({ locale, text, blocks }) => `${locale}:${text}:${String(blocks)}`,
+      ),
     ).toEqual([
       'zh:东西:true',
       'zh:完成:false',

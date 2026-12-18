@@ -316,7 +316,14 @@ describe('the engine client has one home (AC4)', () => {
     await call(`${url}/languages`);
     requests.length = 0;
   });
-  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  afterAll(
+    () =>
+      new Promise<void>((resolve) =>
+        server.close(() => {
+          resolve();
+        }),
+      ),
+  );
 
   /**
    * Send a sentinel, and split what the stand-in recorded into the requests
@@ -382,7 +389,11 @@ describe('the engine client has one home (AC4)', () => {
     const closed = createServer();
     await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done));
     const { port } = closed.address() as AddressInfo;
-    await new Promise<void>((done) => closed.close(() => done()));
+    await new Promise<void>((done) =>
+      closed.close(() => {
+        done();
+      }),
+    );
     await expect(
       call(`http://127.0.0.1:${port}/languages`),
     ).rejects.toMatchObject({

@@ -71,7 +71,7 @@ function packagesWithInstallScripts(): string[] {
     .filter(([, meta]) => meta.hasInstallScript)
     .map(
       ([path, meta]) =>
-        `${path.replace(/^.*node_modules\//, '')}@${meta.version}`,
+        `${path.replace(/^.*node_modules\//, '')}@${String(meta.version)}`,
     );
   // One allowlist entry covers every copy of a version, so a version npm
   // installs at two paths (cf's workerd sits at the root and nested under

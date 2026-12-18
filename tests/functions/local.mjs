@@ -166,7 +166,7 @@ export function migrate() {
   );
   if (run.status !== 0)
     throw new Error(
-      `cf d1 migrations apply failed (${run.status}): ${run.stderr || run.stdout}`,
+      `cf d1 migrations apply failed (${String(run.status)}): ${run.stderr || run.stdout}`,
     );
   return run.stdout;
 }

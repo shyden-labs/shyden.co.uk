@@ -18,8 +18,10 @@ const fakePage = (emulated: Size | null, real: Size) => {
   let current = emulated;
   const page = {
     viewportSize: () => current,
-    setViewportSize: async (size: Size) => {
+    setViewportSize: (size: Size) => {
       current = size;
+
+      return Promise.resolve();
     },
     evaluate: () =>
       Promise.resolve({
@@ -71,9 +73,14 @@ describe('eachWidth', () => {
     const page = fakePage(null, { width: 411, height: 759 });
     const { titles, step } = steps();
     const seen: number[] = [];
-    await eachWidth(page, WIDTHS, async (took) => void seen.push(took.width), {
-      step,
-    });
+    await eachWidth(
+      page,
+      WIDTHS,
+      (took) => Promise.resolve(void seen.push(took.width)),
+      {
+        step,
+      },
+    );
     expect(seen).toEqual([411]);
     expect(titles).toEqual(['at 411px']);
   });

@@ -46,7 +46,7 @@ const serving = (id: string): Reply => ({
 
 beforeAll(async () => {
   server = createServer(async (request, response) => {
-    const key = `${request.method} ${request.url}`;
+    const key = `${String(request.method)} ${String(request.url)}`;
     let body = '';
     for await (const chunk of request) body += chunk;
     received.push({
@@ -72,7 +72,9 @@ afterAll(
   () =>
     new Promise<void>((resolve) => {
       server.closeAllConnections();
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     }),
 );
 beforeEach(() => {
@@ -97,7 +99,9 @@ const run = (
     let out = '';
     child.stdout.on('data', (chunk) => (out += chunk));
     child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('close', (code) => resolve({ code, out }));
+    child.on('close', (code) => {
+      resolve({ code, out });
+    });
   });
 
 const asked = () => received.map(({ method, url }) => `${method} ${url}`);

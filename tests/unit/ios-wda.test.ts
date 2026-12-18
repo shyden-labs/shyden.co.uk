@@ -53,13 +53,13 @@ describe('toScreenPoint', () => {
 
 function recorder(answers: Record<string, unknown> = {}) {
   const calls: [string, string, unknown][] = [];
-  const http: Http = async (method, path, body) => {
+  const http: Http = (method, path, body) => {
     calls.push([method, path, body]);
     const key = `${method} ${path}`;
-    if (key in answers) return answers[key];
+    if (key in answers) return Promise.resolve(answers[key]);
     if (method === 'POST' && path === '/session')
-      return { sessionId: 'S1', capabilities: {} };
-    return null;
+      return Promise.resolve({ sessionId: 'S1', capabilities: {} });
+    return Promise.resolve(null);
   };
   return { calls, http };
 }

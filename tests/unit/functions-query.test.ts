@@ -33,11 +33,11 @@ const ROWS = {
 /** A dev server that answers every statement with `body` and `status`, keeping what it was sent. */
 const answering = (body: unknown, status = 200) => {
   const sent: Array<{ url: string; body: unknown }> = [];
-  const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+  const fetch = (url: string | URL | Request, init?: RequestInit) => {
     sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-    return new Response(JSON.stringify(body), { status });
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
   };
-  return { fetch: fetch as typeof globalThis.fetch, sent };
+  return { fetch: fetch, sent };
 };
 
 /** A clock that reads each of `readings` in turn. */
@@ -111,9 +111,9 @@ describe('query: the functions tests reach D1 through the dev server (#737)', ()
   it('fails at its ceiling naming the dev server it was queued on', async () => {
     const silent = ((_: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) =>
-        init?.signal?.addEventListener('abort', () =>
-          reject(init.signal?.reason),
-        ),
+        init?.signal?.addEventListener('abort', () => {
+          reject(init.signal?.reason);
+        }),
       )) as typeof globalThis.fetch;
     await expect(
       query('SELECT note FROM reports', [], {

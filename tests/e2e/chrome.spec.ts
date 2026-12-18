@@ -210,7 +210,7 @@ test.describe('header + footer', () => {
       .evaluateAll((els) =>
         els.map(
           (e) =>
-            `${e.className || e.textContent?.trim()}=${e.getAttribute('tabindex')}`,
+            `${e.className || e.textContent?.trim()}=${String(e.getAttribute('tabindex'))}`,
         ),
       );
     expect(
@@ -290,7 +290,7 @@ test.describe('the header and its menu, at every width', () => {
             await expect.soft(links).toHaveCount(labels.length);
             await expect.soft(links).toHaveText(labels);
             for (const a of await links.all())
-              await atLeast44(a, `"${await a.textContent()}"`);
+              await atLeast44(a, `"${String(await a.textContent())}"`);
             if (locale === 'en') {
               // Opened by a tap: the nav is revealed, with no JS involved.
               await expect.soft(details).toHaveJSProperty('open', true);
@@ -312,7 +312,7 @@ test.describe('the header and its menu, at every width', () => {
               // wrapper made these links render off-screen / non-visible on
               // every engine.
               await expect.soft(a).toBeVisible();
-              await atLeast44(a, `"${await a.textContent()}"`);
+              await atLeast44(a, `"${String(await a.textContent())}"`);
             }
             // The last link (Contact) previously overflowed past the edge.
             const lastBox = await links.last().boundingBox();

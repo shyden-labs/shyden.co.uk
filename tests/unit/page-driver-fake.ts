@@ -44,18 +44,22 @@ export function fakePage(answers: Record<string, unknown[]>): FakePage {
   const sent: { method: string; params: unknown }[] = [];
   return {
     sent,
-    async command<T>(method: string, params: object = {}): Promise<T> {
+    command<T>(method: string, params: object = {}): Promise<T> {
       sent.push({ method, params });
       const next = queues.get(method)?.shift();
       if (next === undefined)
-        throw new Error(`the fake page has no answer queued for ${method}`);
-      if (next instanceof Refusal)
-        throw new InspectorError(
-          `${method} failed on the page: ${next.message}`,
-          method,
-          params,
+        return Promise.reject(
+          new Error(`the fake page has no answer queued for ${method}`),
         );
-      return next as T;
+      if (next instanceof Refusal)
+        return Promise.reject(
+          new InspectorError(
+            `${method} failed on the page: ${next.message}`,
+            method,
+            params,
+          ),
+        );
+      return Promise.resolve(next as T);
     },
   };
 }

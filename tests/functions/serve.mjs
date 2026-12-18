@@ -48,7 +48,7 @@ const step = (command, args, env = {}) => {
     env: { ...process.env, ...env },
   });
   if (run.status !== 0) {
-    console.error(`${command} ${args.join(' ')} exited ${run.status}`);
+    console.error(`${command} ${args.join(' ')} exited ${String(run.status)}`);
     process.exit(run.status ?? 1);
   }
 };
@@ -66,7 +66,9 @@ if (existsSync(DEV_VARS)) {
   );
   process.exit(1);
 }
-const removeDevVars = () => rmSync(DEV_VARS, { force: true });
+const removeDevVars = () => {
+  rmSync(DEV_VARS, { force: true });
+};
 /** The settings only this suite gives the Worker; the build declares them. */
 const LOCAL_SETTINGS = {
   DEV_PASS_KEYS: testPassKeys(),

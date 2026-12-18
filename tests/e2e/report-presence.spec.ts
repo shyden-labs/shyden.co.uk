@@ -34,7 +34,9 @@ test('a built page with a footer carries the form exactly when its locale is bet
     const lang = langOf(html);
     const want = isLocale(lang) && isBetaLocale(lang);
     const has = footerOf(html).includes('data-report-form');
-    return has === want ? [] : [`${file}: lang=${lang} form=${has}`];
+    return has === want
+      ? []
+      : [`${file}: lang=${String(lang)} form=${String(has)}`];
   });
   expect(
     searched(findings, {

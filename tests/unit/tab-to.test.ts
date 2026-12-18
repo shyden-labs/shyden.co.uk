@@ -16,9 +16,11 @@ const walk = (
   let presses = 0;
   const page = {
     keyboard: {
-      press: async (k: string) => {
+      press: (k: string) => {
         pressed.push(k);
         if (k === key) presses += 1;
+
+        return Promise.resolve();
       },
     },
     evaluate: () => Promise.resolve(`button#step-${presses}`),

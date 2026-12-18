@@ -10,8 +10,10 @@ import { CAPTURE_REFUSED, captureAfterPaint } from '../e2e/painted';
 const recorder = () => {
   const order: string[] = [];
   const page = {
-    evaluate: async () => {
+    evaluate: () => {
       order.push('painted');
+
+      return Promise.resolve();
     },
   };
   return { order, page };
@@ -20,16 +22,18 @@ const recorder = () => {
 describe('captureAfterPaint (#676)', () => {
   it('awaits a painted frame before it takes the capture', async () => {
     const { order, page } = recorder();
-    await captureAfterPaint(page, async () => {
+    await captureAfterPaint(page, () => {
       order.push('taken');
-      return Buffer.from('png');
+      return Promise.resolve(Buffer.from('png'));
     });
     expect(order).toEqual(['painted', 'taken']);
   });
 
   it('returns the capture it took', async () => {
     const { page } = recorder();
-    const shot = await captureAfterPaint(page, async () => Buffer.from('png'));
+    const shot = await captureAfterPaint(page, () =>
+      Promise.resolve(Buffer.from('png')),
+    );
     expect(shot.toString()).toBe('png');
   });
 

@@ -202,9 +202,11 @@ function google(answers: readonly Answer[] = []) {
   const asked: string[] = [];
   return {
     asked,
-    ask: async (batch: { id: string; chars: number }) => {
+    ask: (batch: { id: string; chars: number }) => {
       asked.push(batch.id);
-      return answers[asked.length - 1] ?? { ok: true as const, body: 'read' };
+      return Promise.resolve(
+        answers[asked.length - 1] ?? { ok: true as const, body: 'read' },
+      );
     },
   };
 }

@@ -31,7 +31,7 @@ const runAs = (script: string, ...args: string[]) => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(process, 'exit').mockImplementation((code) => {
-    throw new Error(`exit ${code}`);
+    throw new Error(`exit ${String(code)}`);
   });
 };
 
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('the release scripts read git by its full path (#1275)', () => {
-  it("release-inventory --tests lists git's tracked specs", async () => {
+  it("release-inventory --tests lists git's tracked specs", () => {
     runAs('release-inventory.mjs', '--tests');
     expect(() => {
       releaseInventory();
@@ -51,6 +51,8 @@ describe('the release scripts read git by its full path (#1275)', () => {
       args: ['ls-files', '-z', '--', 'tests/e2e/*.spec.ts'],
       options: READS_LARGE_OUTPUT,
     });
+
+    return Promise.resolve();
   });
 
   it("build-release-content reads the release's commits through git", async () => {

@@ -49,10 +49,10 @@ function harness({
   const spawns: string[][] = [];
   let aliveNow = alive;
   const deps = {
-    run: vi.fn(async (file: string, args: string[]): Promise<string> => {
+    run: vi.fn((file: string, args: string[]): Promise<string> => {
       runs.push([file, ...args]);
-      if (file === XCRUN) return DETAILS;
-      return '';
+      if (file === XCRUN) return Promise.resolve(DETAILS);
+      return Promise.resolve('');
     }),
     spawn: vi.fn((file: string, args: string[]) => {
       spawns.push([file, ...args]);
@@ -375,9 +375,10 @@ describe('startWda', () => {
 
   it('stops WDA when the tunnel cannot be read after the ready line', async () => {
     const h = harness();
-    h.deps.run.mockImplementation(async (file: string) => {
-      if (file === XCRUN) throw new Error('devicectl: device not found');
-      return '';
+    h.deps.run.mockImplementation((file: string) => {
+      if (file === XCRUN)
+        return Promise.reject(new Error('devicectl: device not found'));
+      return Promise.resolve('');
     });
     const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
     await flush();

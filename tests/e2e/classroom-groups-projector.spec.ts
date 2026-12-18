@@ -1378,7 +1378,7 @@ test.describe('the projector board never hides a name', () => {
 
     const seen = await boardGeometry(page);
     const where =
-      `${await grant.jsonValue()} grant, ${seen.rows} row(s) at ${seen.font}: ` +
+      `${String(await grant.jsonValue())} grant, ${seen.rows} row(s) at ${seen.font}: ` +
       `a ${seen.scrollHeight}px sheet in a ${seen.clientHeight}px stage, overflow-y: ${seen.overflowY}`;
     expect(
       searched(seen.unreachable, { of: seen.cards, what: 'group cards' }),
@@ -1390,7 +1390,7 @@ test.describe('the projector board never hides a name', () => {
     ).toBe(seen.scrollHeight > seen.clientHeight);
     await shoot(
       page,
-      `a settled ${await grant.jsonValue()} board: nothing out of reach, scrolls only if it overflows`,
+      `a settled ${String(await grant.jsonValue())} board: nothing out of reach, scrolls only if it overflows`,
       page.locator('#cg-board'),
     );
   });

@@ -287,8 +287,8 @@ for (const { order, when } of ORDERS) {
             (part) => part === undefined || Object.isFrozen(part),
           );
           seen.push(
-            `${snap.exists ? 'exists' : 'absent'}, pending ${snap.metadata.hasPendingWrites}, ` +
-              `frozen ${frozen}, same body ${body !== undefined && body === last}`,
+            `${snap.exists ? 'exists' : 'absent'}, pending ${String(snap.metadata.hasPendingWrites)}, ` +
+              `frozen ${String(frozen)}, same body ${String(body !== undefined && body === last)}`,
           );
           last = body;
         });
@@ -784,7 +784,7 @@ test.describe('evidence page sign-off ticks, when the store is slower than the s
         );
       ref.onSnapshot((snap) => {
         seen.push(
-          `snapshot ${JSON.stringify(snap.data()?.['n'] ?? null)}, pending ${snap.metadata.hasPendingWrites}`,
+          `snapshot ${JSON.stringify(snap.data()?.['n'] ?? null)}, pending ${String(snap.metadata.hasPendingWrites)}`,
         );
       });
       await turn();

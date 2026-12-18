@@ -103,7 +103,7 @@ describe('scripts/i18n-back-translate.mjs', () => {
           reply(200, { translatedText: q.map((text) => answer(text, source)) });
           return;
         }
-        log.push(`unexpected ${request.method} ${request.url}`);
+        log.push(`unexpected ${String(request.method)} ${String(request.url)}`);
         reply(404, { error: 'Not Found' });
       });
     });

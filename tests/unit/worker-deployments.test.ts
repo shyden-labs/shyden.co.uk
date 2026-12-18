@@ -119,13 +119,15 @@ describe('previousVersionOf finds the version to roll back to (#406)', () => {
 
 describe('confirmServes says whether the fall-back took', () => {
   it('passes when the Worker now serves the version asked for', () => {
-    expect(() => confirmServes(serving(EARLIER), EARLIER)).not.toThrow();
+    expect(() => {
+      confirmServes(serving(EARLIER), EARLIER);
+    }).not.toThrow();
   });
 
   it('fails naming both when the Worker serves another', () => {
-    expect(() => confirmServes(serving(FAILED), EARLIER)).toThrow(
-      `the Worker serves ${FAILED}, not ${EARLIER}`,
-    );
+    expect(() => {
+      confirmServes(serving(FAILED), EARLIER);
+    }).toThrow(`the Worker serves ${FAILED}, not ${EARLIER}`);
   });
 });
 
@@ -140,7 +142,7 @@ describe('workersApi makes one request per read, and two for a fall-back', () =>
   const stub = () =>
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
+      vi.fn((url: string, init: RequestInit) => {
         calls.push({
           method: init.method ?? 'GET',
           url,
@@ -149,7 +151,9 @@ describe('workersApi makes one request per read, and two for a fall-back', () =>
             init.body === undefined ? undefined : JSON.parse(String(init.body)),
         });
         const next = answers.shift() ?? { status: 500, body: {} };
-        return new Response(JSON.stringify(next.body), { status: next.status });
+        return Promise.resolve(
+          new Response(JSON.stringify(next.body), { status: next.status }),
+        );
       }),
     );
   const ok = (body: unknown) => answers.push({ status: 200, body });

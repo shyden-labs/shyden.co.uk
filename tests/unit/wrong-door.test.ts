@@ -23,12 +23,12 @@ function deps(mint: Answer, accept: Answer) {
       get: (name: string) =>
         name.toLowerCase() === 'set-cookie' ? (cookie ?? null) : null,
     },
-    json: async () => body,
+    json: () => Promise.resolve(body),
   });
   const d: Deps = {
-    fetch: (async (url: string, init: RequestInit) => {
+    fetch: ((url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return answer(url.includes('/machine') ? mint : accept);
+      return Promise.resolve(answer(url.includes('/machine') ? mint : accept));
     }) as unknown as typeof globalThis.fetch,
     log: (line) => lines.push(line),
   };

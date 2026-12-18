@@ -369,7 +369,7 @@ describe('check 9 stored: the row keeps the form and nothing of the visitor (#83
     const response = await handleReport(request, { REPORTS: table.db });
     expect(response.headers.get('Location')).toBe('/vi/#report-sent');
     expect(table.rows).toHaveLength(1);
-    return table.rows[0]!;
+    return table.rows[0];
   };
 
   // Stand-in: one fixed request, one planted header. Every header, every
@@ -613,7 +613,7 @@ describe('the daily limits (#872)', () => {
     );
     expect(response.status).toBe(200);
     expect(await outcomeOf(response)).toBe('sent');
-    expect(batches[0]![3]!.values).toEqual([
+    expect(batches[0][3].values).toEqual([
       '2026-10-19',
       '245a1b83ed3a0c41bb3ba3f6beb7fef1811168275c045a8af6a8ac0452dc803b',
       expect.any(String),
@@ -659,7 +659,7 @@ describe('the daily limits (#872)', () => {
     // No count is written: the batch prunes, inserts and retires (#1140), and
     // nothing in it counts.
     expect(
-      batches[0]!.filter(({ query }) =>
+      batches[0].filter(({ query }) =>
         query.startsWith('INSERT INTO report_counts'),
       ),
     ).toEqual([]);
@@ -697,7 +697,7 @@ describe('the daily limits (#872)', () => {
       NOW,
     );
     // HMAC-SHA-256(SECRET, '2026-10-19 2001:0db8:0001:0002::/64'), node:crypto 2026-10-19.
-    expect(batches[0]![3]!.values[1]).toBe(
+    expect(batches[0][3].values[1]).toBe(
       '314a3b541e2cf3c62d6af6c2c44671ab471b44098a11e991b63e30e6c493f733',
     );
   });

@@ -660,7 +660,7 @@ async function armLanding(target: Locator): Promise<void> {
           labels.some((l) => l === t || l.contains(t));
         if (mine && e.isTrusted && e.pointerType === 'touch') record.at = 'ok';
         else
-          record.stray = `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''} (${e.pointerType}, trusted ${e.isTrusted})`;
+          record.stray = `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''} (${e.pointerType}, trusted ${String(e.isTrusted)})`;
       },
       { capture: true, once: true },
     );

@@ -577,7 +577,8 @@ test.describe('nothing moves when the theme changes (#386)', () => {
                     d.box.some((v, k) => Math.abs(v - o.box[k]) > 0.5)),
               )
               .map(
-                ({ d, o }) => `${d.what} dark ${d.box} -> ${label} ${o.box}`,
+                ({ d, o }) =>
+                  `${d.what} dark ${String(d.box)} -> ${label} ${String(o.box)}`,
               );
             expect(
               searched(moved, {

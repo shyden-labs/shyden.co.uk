@@ -164,14 +164,16 @@ describe('createSampleCache', () => {
     const buffer = { name: 'decoded' } as unknown as AudioBuffer;
     const sample = createSampleCache({
       urls: { bell: '/_astro/bell.m4a' },
-      bytes: async (url) => {
+      bytes: (url) => {
         fetched.push(url);
-        return options.bytes === undefined ? new ArrayBuffer(8) : options.bytes;
+        return Promise.resolve(
+          options.bytes === undefined ? new ArrayBuffer(8) : options.bytes,
+        );
       },
-      decode: async () => {
+      decode: () => {
         decodes += 1;
-        if (options.decodeFails) throw new Error('no AAC');
-        return buffer;
+        if (options.decodeFails) return Promise.reject(new Error('no AAC'));
+        return Promise.resolve(buffer);
       },
     });
     return { sample, fetched, decodes: () => decodes, buffer };

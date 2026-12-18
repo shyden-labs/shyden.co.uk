@@ -118,7 +118,10 @@ const visibleWords = (page: Page) =>
 const expectBadgesClearAA = async (badges: Locator): Promise<void> => {
   for (const badge of await badges.all())
     expect
-      .soft(await contrastRatio(badge), `"${await badge.textContent()}"`)
+      .soft(
+        await contrastRatio(badge),
+        `"${String(await badge.textContent())}"`,
+      )
       .toBeGreaterThanOrEqual(4.5);
 };
 
@@ -1596,7 +1599,11 @@ test.describe('the Yawelo Idle preview video', () => {
       .info()
       .annotations.push({ type: 'source played', description: chosen });
     expect.soft(PROMO_SOURCES.map(([src]) => src)).toContain(chosen);
-    await shoot(page, `the preview plays (${chosen.split('/').pop()})`, video);
+    await shoot(
+      page,
+      `the preview plays (${String(chosen.split('/').pop())})`,
+      video,
+    );
   });
 
   test('every request the homepage makes is ours or the media host', async ({

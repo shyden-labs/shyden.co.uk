@@ -75,7 +75,7 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
       });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: RequestInit = {}) => {
+      vi.fn((url: string, init: RequestInit = {}) => {
         const at = `${init.method ?? 'GET'} ${url}`;
         const headers = init.headers as Record<string, string>;
         asked.push({
@@ -85,12 +85,15 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
           auth: headers.authorization,
         });
         const reply = routes[at];
-        if (reply === undefined) return new Response('', { status: 404 });
-        return new Response(
-          typeof reply.body === 'string'
-            ? reply.body
-            : JSON.stringify(reply.body),
-          { status: reply.status },
+        if (reply === undefined)
+          return Promise.resolve(new Response('', { status: 404 }));
+        return Promise.resolve(
+          new Response(
+            typeof reply.body === 'string'
+              ? reply.body
+              : JSON.stringify(reply.body),
+            { status: reply.status },
+          ),
         );
       }),
     );

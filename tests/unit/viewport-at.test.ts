@@ -18,9 +18,11 @@ const fakePage = (emulated: Size | null, real: Size) => {
   let current = emulated;
   const page = {
     viewportSize: () => current,
-    setViewportSize: async (size: Size) => {
+    setViewportSize: (size: Size) => {
       calls.push(size);
       current = size;
+
+      return Promise.resolve();
     },
     evaluate: () =>
       Promise.resolve({
@@ -108,8 +110,10 @@ describe('measuredViewport', () => {
     const calls: unknown[] = [];
     const page = {
       viewportSize: () => ({ width: 740, height: 360 }),
-      setViewportSize: async (size: unknown) => {
+      setViewportSize: (size: unknown) => {
         calls.push(size);
+
+        return Promise.resolve();
       },
       evaluate: () =>
         Promise.resolve({ vvWidth: 1366, vvHeight: 768, vvScale: 1 }),

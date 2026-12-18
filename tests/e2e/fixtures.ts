@@ -509,7 +509,7 @@ const realDeviceTest = base.extend<
       throw new Error(
         `${unfinished.length} download(s) this test caused did not complete on the phone: ` +
           unfinished
-            .map(({ name, failure }) => `"${name}" (${failure})`)
+            .map(({ name, failure }) => `"${name}" (${String(failure)})`)
             .join(', '),
       );
   },

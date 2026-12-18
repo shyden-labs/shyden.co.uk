@@ -403,7 +403,7 @@ test.describe('the board deals by moving students into their cards', () => {
         `from the first flight on, ${flightGap.ms} ms ` +
         `(frames at ${flightGap.before} and ${flightGap.after} ms); ` +
         `the sampler's slowest frame of its own work took ${slowestTick} ms; ` +
-        `click at ${timeline.click} ms, first flight at ${timeline.firstFlight} ms, ` +
+        `click at ${String(timeline.click)} ms, first flight at ${String(timeline.firstFlight)} ms, ` +
         `long tasks [${timeline.longTasks.join(', ') || 'none reported'}]`;
       test.info().annotations.push({
         type: 'largest frame gap',

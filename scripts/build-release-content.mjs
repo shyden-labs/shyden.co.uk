@@ -281,7 +281,7 @@ export const main = async () => {
         check: true,
       });
       console.log(
-        `build-release-content: ${values.release} holds for ${inventory.head}, as a listing: ${LISTING_CAVEAT}`,
+        `build-release-content: ${String(values.release)} holds for ${inventory.head}, as a listing: ${LISTING_CAVEAT}`,
       );
       return;
     }
@@ -298,7 +298,7 @@ export const main = async () => {
         check: true,
       });
       console.log(
-        `build-release-content: ${values.release} holds for ${inventory.head}: every cited journey captured in ${values.manifest}`,
+        `build-release-content: ${String(values.release)} holds for ${inventory.head}: every cited journey captured in ${String(values.manifest)}`,
       );
       return;
     }
@@ -311,7 +311,7 @@ export const main = async () => {
       devVerified: await devVerifiedOf(inventory.head),
     });
     writeFileSync(outPath, `${JSON.stringify(content, null, 2)}\n`);
-    console.log(`build-release-content: wrote ${values.out}`);
+    console.log(`build-release-content: wrote ${String(values.out)}`);
   } catch (error) {
     console.error(messageOf(error));
     process.exit(1);

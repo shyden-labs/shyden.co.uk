@@ -135,7 +135,9 @@ afterAll(
   () =>
     new Promise<void>((resolve) => {
       server.closeAllConnections();
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     }),
 );
 beforeEach(() => {
@@ -166,7 +168,9 @@ const run = (
     let out = '';
     child.stdout.on('data', (chunk) => (out += chunk));
     child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('close', (code) => resolve({ code, out }));
+    child.on('close', (code) => {
+      resolve({ code, out });
+    });
   });
 
 const asked = () => received.map(({ method, url }) => `${method} ${url}`);

@@ -385,7 +385,7 @@ export function engineSource(
         .map(({ code }) => code)
         .join(
           ', ',
-        )} for ${locale} in the ${script} script, and the gate will not guess which`,
+        )} for ${locale} in the ${String(script)} script, and the gate will not guess which`,
     );
   if (candidates.length === 0)
     throw new Error(

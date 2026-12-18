@@ -57,7 +57,7 @@ export const PRIVACY_PAGE_CHECKS: readonly PageCheck[] = [
         const ratio = await contrastRatio(block);
         if (ratio < 4.5)
           low.push(
-            `${(await block.textContent())?.slice(0, 40)}: ${ratio.toFixed(2)}`,
+            `${String((await block.textContent())?.slice(0, 40))}: ${ratio.toFixed(2)}`,
           );
       }
       expect.soft(low, `${at}: text under AA (4.5:1)`).toEqual([]);
@@ -69,7 +69,7 @@ export const PRIVACY_PAGE_CHECKS: readonly PageCheck[] = [
         // measured a declared 44px link at 43.9998 at 375px (#1082).
         rectAtLeast44Soft(
           (await link.boundingBox()) ?? { width: 0, height: 0 },
-          `${at}: ${await link.textContent()}`,
+          `${at}: ${String(await link.textContent())}`,
         );
       }
     },

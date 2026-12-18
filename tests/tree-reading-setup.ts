@@ -36,7 +36,7 @@ const listed = (args: readonly string[]): string[] => {
   const run = git(args);
   if (run.status !== 0)
     throw new Error(
-      `git ${args.join(' ')} failed (${run.status}): ${run.stderr}`,
+      `git ${args.join(' ')} failed (${String(run.status)}): ${run.stderr}`,
     );
   return run.stdout.split('\0').filter((path) => path !== '');
 };
@@ -45,7 +45,9 @@ const listed = (args: readonly string[]): string[] => {
 function ignoredAnswers(paths: readonly string[]): Record<string, boolean> {
   const run = git(['check-ignore', '--stdin'], paths.join('\n'));
   if (run.status !== 0 && run.status !== 1)
-    throw new Error(`git check-ignore failed (${run.status}): ${run.stderr}`);
+    throw new Error(
+      `git check-ignore failed (${String(run.status)}): ${run.stderr}`,
+    );
   const ignored = new Set(run.stdout.split('\n').filter((line) => line !== ''));
   return Object.fromEntries(paths.map((path) => [path, ignored.has(path)]));
 }
@@ -53,7 +55,7 @@ function ignoredAnswers(paths: readonly string[]): Record<string, boolean> {
 export function buildTreeReading(): TreeReading {
   const grep = git(docsNamingArgs());
   if (grep.status !== 0)
-    throw new Error(`git grep failed (${grep.status}): ${grep.stderr}`);
+    throw new Error(`git grep failed (${String(grep.status)}): ${grep.stderr}`);
   return {
     tracked: listed(['ls-files', '-z']),
     committable: listed([

@@ -29,9 +29,9 @@ async function privateJwk(): Promise<string> {
 }
 
 const codes: CodeStore = {
-  get: async () => null,
-  put: async () => undefined,
-  delete: async () => undefined,
+  get: () => Promise.resolve(null),
+  put: () => Promise.resolve(undefined),
+  delete: () => Promise.resolve(undefined),
 };
 
 async function env(): Promise<SigninEnv> {

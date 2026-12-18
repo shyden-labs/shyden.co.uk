@@ -45,7 +45,7 @@ async function serving(
 ): Promise<{ server: Server; port: number; seen: string[] }> {
   const seen: string[] = [];
   const server = createServer((request, response) => {
-    seen.push(`${request.method} ${request.url}`);
+    seen.push(`${String(request.method)} ${String(request.url)}`);
     const { status, body } = answer(request.method ?? '', request.url ?? '');
     response.writeHead(status, { 'content-type': 'text/html' });
     response.end(body);
@@ -87,7 +87,10 @@ describe('waitUntil: the timeout bounds the whole wait', () => {
   it('answers the predicate’s own value, not a boolean', async () => {
     const answer = { ok: true };
     expect(
-      await waitUntil(async () => answer, { timeoutMs: 50, describe: 'x' }),
+      await waitUntil(() => Promise.resolve(answer), {
+        timeoutMs: 50,
+        describe: 'x',
+      }),
     ).toBe(answer);
   });
 
@@ -625,8 +628,10 @@ describe('contained: one group that cannot report does not take the others with 
   it('turns a group that threw into a failed row naming why, and keeps its sibling', async () => {
     const sibling = { name: 'desktop', status: 'passed' };
     const [ios, desktop] = await Promise.all([
-      contained('ios', async () => {
-        throw new Error('expected the iOS report to be valid JSON');
+      contained('ios', () => {
+        return Promise.reject(
+          new Error('expected the iOS report to be valid JSON'),
+        );
       }),
       contained('desktop', () => Promise.resolve(sibling)),
     ]);
@@ -870,7 +875,7 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
     expect(
       await readTabsBefore({
         chromeState: () => 'running',
-        list: async () => [page('a'), page('b')],
+        list: () => Promise.resolve([page('a'), page('b')]),
       }),
     ).toEqual({ ids: ['a', 'b'] });
   });
@@ -921,9 +926,9 @@ describe('stopStarted: an interrupted run still stops what it started (#1326)', 
     const written: string[] = [];
     const running = new Set([
       {
-        stop: async () => {
+        stop: () => {
           stopped.push('first');
-          throw new Error('xcodebuild would not exit');
+          return Promise.reject(new Error('xcodebuild would not exit'));
         },
       },
       {

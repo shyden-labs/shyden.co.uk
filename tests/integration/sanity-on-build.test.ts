@@ -114,7 +114,7 @@ const listings = new Map<string, Listing>();
  * switch is on, by design.
  */
 function listing(config: SanityConfig, onBuild: boolean): Listing {
-  const key = `${config}:${onBuild}`;
+  const key = `${config}:${String(onBuild)}`;
   const cached = listings.get(key);
   if (cached) return cached;
 
@@ -143,7 +143,7 @@ function listing(config: SanityConfig, onBuild: boolean): Listing {
   if (json === undefined || (run.status !== 0 && !emptySelection))
     throw new Error(
       `playwright --list -c ${config} (SANITY_ON_BUILD=${onBuild ? 1 : 0}) ` +
-        `exited ${run.status}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
+        `exited ${String(run.status)}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
     );
 
   const tests: ListedTest[] = [];

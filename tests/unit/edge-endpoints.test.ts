@@ -11,10 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const bindings = { REPORTS: { name: 'reports' } };
 vi.mock('cloudflare:workers', () => ({ env: bindings }));
-const handleReport = vi.fn(async () => new Response('report'));
-const reportHealth = vi.fn(async () => new Response('health'));
+const handleReport = vi.fn(() => Promise.resolve(new Response('report')));
+const reportHealth = vi.fn(() => Promise.resolve(new Response('health')));
 vi.mock('../../src/lib/report', () => ({ handleReport, reportHealth }));
-const onGoRequest = vi.fn(async () => new Response('go'));
+const onGoRequest = vi.fn(() => Promise.resolve(new Response('go')));
 vi.mock('../../src/lib/edge/dev-pass.js', () => ({ onGoRequest }));
 
 const report = await import('../../src/pages/api/report/index.ts');

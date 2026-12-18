@@ -891,9 +891,11 @@ describe('every refusal names the check it failed (#1307)', () => {
   const pass = (token: string | null) =>
     call(`/pass${query({ for: HOST })}`, { token });
 
-  const refused = async (response: Response, reason: string) => {
+  const refused = (response: Response, reason: string) => {
     expectStatus(response, 401);
     expect(response.headers.get(REASON)).toBe(reason);
+
+    return Promise.resolve();
   };
 
   it('names a missing or wrong door secret', async () => {

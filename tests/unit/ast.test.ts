@@ -255,7 +255,9 @@ describe('an import resolves to the declaration its own file makes', () => {
       'tests/e2e/review.spec.ts',
     );
     if (!declaration || !ts.isVariableDeclaration(declaration))
-      throw new Error(`reached ${declaration?.getText()}, not the const`);
+      throw new Error(
+        `reached ${String(declaration?.getText())}, not the const`,
+      );
     expect([
       declaration.getSourceFile().fileName,
       declaration.initializer?.getText(),

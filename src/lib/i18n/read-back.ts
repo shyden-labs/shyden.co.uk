@@ -614,7 +614,7 @@ export function applyVerdicts(
       throw new Error(`${locale} ${key}: Google has not read this line`);
     if (!VERDICTS.includes(verdict as Verdict))
       throw new Error(
-        `${locale} ${key}: ${JSON.stringify(verdict)} is not ${VERDICTS.slice(0, -1).join(', ')} or ${VERDICTS.at(-1)}`,
+        `${locale} ${key}: ${JSON.stringify(verdict)} is not ${VERDICTS.slice(0, -1).join(', ')} or ${String(VERDICTS.at(-1))}`,
       );
     if (verdict !== 'agrees' && !note?.trim())
       throw new Error(
