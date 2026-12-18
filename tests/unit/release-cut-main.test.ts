@@ -46,7 +46,7 @@ describe('release-cut fetches through git by its full path (#1275)', () => {
     const posted: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       posted.push(url);
-      return { ok: true, status: 201, text: async () => '' };
+      return { ok: true, status: 201, text: () => Promise.resolve('') };
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation((code) => {

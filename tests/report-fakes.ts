@@ -76,8 +76,8 @@ export function recordingTable(): {
 export const failingWith = (message: string): ReportsDatabase => {
   const statement = {
     bind: () => statement,
-    all: async <T>(): Promise<{ results: T[] }> => {
-      throw new Error(message);
+    all: <T>(): Promise<{ results: T[] }> => {
+      return Promise.reject(new Error(message));
     },
   };
   return {

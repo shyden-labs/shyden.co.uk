@@ -14,7 +14,7 @@ function answering(statuses: unknown) {
       status: 200,
       headers: { get: () => null },
       json: async () => statuses,
-      text: async () => JSON.stringify(statuses),
+      text: () => Promise.resolve(JSON.stringify(statuses)),
     };
   }) as unknown as typeof globalThis.fetch;
   return { fetch, urls };

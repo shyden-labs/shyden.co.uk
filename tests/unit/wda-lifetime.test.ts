@@ -394,8 +394,8 @@ describe('startWda', () => {
     };
 
     it('asks the tunnel URL for /status and hands WDA on at 200', async () => {
-      const fetch = vi.fn(
-        async (_url: string) => new Response('{}', { status: 200 }),
+      const fetch = vi.fn((_url: string) =>
+        Promise.resolve(new Response('{}', { status: 200 })),
       );
       vi.stubGlobal('fetch', fetch);
       const h = harness();
@@ -439,7 +439,7 @@ describe('startWda', () => {
     it('refuses an answer that is not 200', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => new Response('', { status: 503 })),
+        vi.fn(() => Promise.resolve(new Response('', { status: 503 }))),
       );
       const h = harness();
       const started = startWda({

@@ -346,10 +346,12 @@ describe('the release-cut status', () => {
           targetUrl: 'https://github.com/x',
           status: { state: 'success', description: 'sound' },
         },
-        async () =>
-          new Response('Resource not accessible by integration', {
-            status: 403,
-          }),
+        () =>
+          Promise.resolve(
+            new Response('Resource not accessible by integration', {
+              status: 403,
+            }),
+          ),
       ),
     ).rejects.toThrow(
       `release-cut: GitHub answered 403 to the status on ${CUT}: Resource not accessible by integration`,

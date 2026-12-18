@@ -24,7 +24,7 @@ function fetchAnswering(
             : null,
       },
       json: async () => page.body,
-      text: async () => JSON.stringify(page.body),
+      text: () => Promise.resolve(JSON.stringify(page.body)),
     };
   }) as unknown as typeof globalThis.fetch;
   return { fetch, calls };

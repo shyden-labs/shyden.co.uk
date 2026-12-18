@@ -19,7 +19,7 @@ function forwarded(forward: ReturnType<typeof vi.fn>): Request {
 
 describe('the dev-signin door', () => {
   it('forwards the path and query to the sign-in Worker with the door secret', async () => {
-    const forward = vi.fn(async () => new Response('ok'));
+    const forward = vi.fn(() => Promise.resolve(new Response('ok')));
     await forwardToSignin(
       new Request(
         'https://dev-signin.shyden.co.uk/pass?for=dev.shyden.co.uk&back=%2F',
@@ -35,7 +35,7 @@ describe('the dev-signin door', () => {
   });
 
   it('sends a path that looks like another host to the sign-in Worker, never to that host', async () => {
-    const forward = vi.fn(async () => new Response('ok'));
+    const forward = vi.fn(() => Promise.resolve(new Response('ok')));
     await forwardToSignin(
       new Request('https://dev-signin.shyden.co.uk//evil.example/steal?x=1'),
       env,
@@ -47,7 +47,7 @@ describe('the dev-signin door', () => {
   });
 
   it("replaces a visitor's own door-secret header", async () => {
-    const forward = vi.fn(async () => new Response('ok'));
+    const forward = vi.fn(() => Promise.resolve(new Response('ok')));
     const request = new Request('https://dev-signin.shyden.co.uk/pass', {
       headers: { [DOOR_SECRET_HEADER]: 'guess' },
     });
@@ -58,7 +58,7 @@ describe('the dev-signin door', () => {
   });
 
   it("keeps the method, the body and Access's token", async () => {
-    const forward = vi.fn(async () => new Response('ok'));
+    const forward = vi.fn(() => Promise.resolve(new Response('ok')));
     const request = new Request(
       'https://dev-signin.shyden.co.uk/app/exchange',
       {
@@ -78,12 +78,13 @@ describe('the dev-signin door', () => {
   });
 
   it("hands back the sign-in Worker's redirects instead of following them", async () => {
-    const forward = vi.fn(
-      async () =>
+    const forward = vi.fn(() =>
+      Promise.resolve(
         new Response(null, {
           status: 302,
           headers: { Location: 'https://dev.shyden.co.uk/' },
         }),
+      ),
     );
     const answer = await forwardToSignin(
       new Request('https://dev-signin.shyden.co.uk/signout'),

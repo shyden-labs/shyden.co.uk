@@ -159,7 +159,7 @@ describe('waitFor, polled past its deadline', () => {
       // not the test clock: the warning is Node's own, and a fake timer never
       // raises it (#1205 kept this wait as short as it can be).
       await expect(
-        waitFor(async () => false, {
+        waitFor(() => Promise.resolve(false), {
           timeout: 5,
           interval: 30,
           describe: 'a condition that never holds',

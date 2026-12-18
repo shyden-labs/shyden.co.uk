@@ -120,9 +120,10 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
   };
   const page: ScriptPort = { executeScript: run, executeAsyncScript: run };
   const wda = {
-    async tap(point: Point) {
+    tap(point: Point) {
       log.push('tap');
       taps.push(point);
+      return Promise.resolve();
     },
     keys(text: string) {
       log.push('keys');

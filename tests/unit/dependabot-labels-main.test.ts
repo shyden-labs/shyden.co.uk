@@ -51,7 +51,7 @@ async function run(
         get: () => (page.next ? `<${page.next}>; rel="next"` : null),
       },
       json: async () => page.body,
-      text: async () => JSON.stringify(page.body),
+      text: () => Promise.resolve(JSON.stringify(page.body)),
     };
   }) as unknown as typeof globalThis.fetch;
   const err = vi.spyOn(console, 'error').mockImplementation(() => {});

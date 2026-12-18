@@ -45,7 +45,7 @@ const standIn = (routes: Record<string, Answer>) => {
     asked,
     github: {
       json: async (path: string, body?: unknown) => answer(path, body),
-      text: async (path: string) => String(answer(path)),
+      text: (path: string) => Promise.resolve(String(answer(path))),
     },
   };
 };

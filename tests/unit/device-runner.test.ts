@@ -628,7 +628,7 @@ describe('contained: one group that cannot report does not take the others with 
       contained('ios', async () => {
         throw new Error('expected the iOS report to be valid JSON');
       }),
-      contained('desktop', async () => sibling),
+      contained('desktop', () => Promise.resolve(sibling)),
     ]);
     expect(desktop).toBe(sibling);
     expect(ios).toMatchObject({
@@ -892,7 +892,7 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
         chromeState: () => {
           throw new Error('adb shell gave no answer');
         },
-        list: async () => [],
+        list: () => Promise.resolve([]),
       }),
     ).toEqual({ unknown: 'adb shell gave no answer' });
   });

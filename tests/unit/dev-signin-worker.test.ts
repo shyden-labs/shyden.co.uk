@@ -139,7 +139,7 @@ describe('the embed audiences (#1263 AC2)', () => {
         secret: 'door-secret',
         issuer: TEAM,
         audience: 'aud-tag',
-        fetchCerts: async () => [],
+        fetchCerts: () => Promise.resolve([]),
         hosts: HOSTS,
         signing,
         codes,
@@ -173,7 +173,7 @@ describe('the embed audiences (#1263 AC2)', () => {
 describe('the sign-in entry', () => {
   it('serves the embed swap, refusing a pass no door key signed (#1263)', async () => {
     const signin = createSignin({
-      fetch: vi.fn(async () => certsAnswer()),
+      fetch: vi.fn(() => Promise.resolve(certsAnswer())),
       nowSeconds: () => 1_800_000_000,
     });
     const answer = await signin.fetch(
@@ -195,7 +195,7 @@ describe('the sign-in entry', () => {
   });
 
   it('refuses a request without the door secret before reading anything else', async () => {
-    const fetchCerts = vi.fn(async () => certsAnswer());
+    const fetchCerts = vi.fn(() => Promise.resolve(certsAnswer()));
     const signin = createSignin({
       fetch: fetchCerts,
       nowSeconds: () => 1_800_000_000,
@@ -209,7 +209,7 @@ describe('the sign-in entry', () => {
   });
 
   it("reads Access's certs from the team domain, once while they are fresh", async () => {
-    const fetchCerts = vi.fn(async () => certsAnswer());
+    const fetchCerts = vi.fn(() => Promise.resolve(certsAnswer()));
     let now = 1_800_000_000;
     const signin = createSignin({ fetch: fetchCerts, nowSeconds: () => now });
     const workerEnv = await env();
@@ -221,7 +221,7 @@ describe('the sign-in entry', () => {
   });
 
   it('reads the certs again once they are stale', async () => {
-    const fetchCerts = vi.fn(async () => certsAnswer());
+    const fetchCerts = vi.fn(() => Promise.resolve(certsAnswer()));
     let now = 1_800_000_000;
     const signin = createSignin({ fetch: fetchCerts, nowSeconds: () => now });
     const workerEnv = await env();

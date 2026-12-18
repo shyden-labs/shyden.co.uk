@@ -21,11 +21,12 @@ const fakePage = (emulated: Size | null, real: Size) => {
     setViewportSize: async (size: Size) => {
       current = size;
     },
-    evaluate: async () => ({
-      vvWidth: real.width,
-      vvHeight: real.height,
-      vvScale: 1,
-    }),
+    evaluate: () =>
+      Promise.resolve({
+        vvWidth: real.width,
+        vvHeight: real.height,
+        vvScale: 1,
+      }),
   } as unknown as Page;
   return page;
 };
@@ -54,9 +55,14 @@ describe('eachWidth', () => {
     );
     const { titles, step } = steps();
     const seen: number[] = [];
-    await eachWidth(page, WIDTHS, async (took) => void seen.push(took.width), {
-      step,
-    });
+    await eachWidth(
+      page,
+      WIDTHS,
+      (took) => Promise.resolve(void seen.push(took.width)),
+      {
+        step,
+      },
+    );
     expect(seen).toEqual([320, 768, 1280]);
     expect(titles).toEqual(['at 320px', 'at 768px', 'at 1280px']);
   });
@@ -79,8 +85,8 @@ describe('eachWidth', () => {
     );
     const phone = fakePage(null, { width: 411, height: 759 });
     const stood: number[][] = [];
-    const record = async (_: unknown, asked: readonly number[]) =>
-      void stood.push([...asked]);
+    const record = (_: unknown, asked: readonly number[]) =>
+      Promise.resolve(void stood.push([...asked]));
     await eachWidth(emulated, WIDTHS, record, steps());
     // A real phone's one walk stands for every width asked, so a journey that
     // checks something different at each width makes every one of those
@@ -95,7 +101,7 @@ describe('eachWidth', () => {
       { width: 1, height: 1 },
     );
     await expect(
-      eachWidth(page, [], async () => undefined, steps()),
+      eachWidth(page, [], () => Promise.resolve(undefined), steps()),
     ).rejects.toThrow('no widths');
   });
 });
