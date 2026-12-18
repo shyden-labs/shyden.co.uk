@@ -40,3 +40,8 @@ dashboard-state/
 
 # V8 coverage reports (#896)
 coverage/
+
+# cf local state (#1419) and the functions suite's per-run Worker settings
+.cloudflare/
+.dev.vars
+.dev.vars.*

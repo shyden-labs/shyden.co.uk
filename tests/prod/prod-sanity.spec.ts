@@ -237,30 +237,21 @@ for (const [what, path] of [
   ['the private API docs page', '/api/docs/private/'],
   ['the report health check', '/api/report/health'],
 ] as const)
-  test(
-    `${what} refuses a request with no sign-in`,
-    {
-      tag: '@deployed-only',
-      annotation: {
-        type: 'deployed-only',
-        description:
-          'functions/_middleware.js and Cloudflare Access refuse it, and a preview of dist/ runs neither',
-      },
-    },
-    async ({ request }) => {
-      const response = await request.get(path, { maxRedirects: 0 });
-      // Access, once set up, sends the visitor to its sign-in; until then, and
-      // behind it, the site's own gate answers 403 with nothing in the body.
-      if (response.status() === 302)
-        expect(new URL(response.headers()['location'] ?? '').hostname).toMatch(
-          /\.cloudflareaccess\.com$/,
-        );
-      else {
-        expect(response.status()).toBe(403);
-        expect(await response.text()).toBe('');
-      }
-    },
-  );
+  // The production build's own Worker refuses both (#1419): its preview runs
+  // the Worker, so this runs on the pull request's build as well as live.
+  test(`${what} refuses a request with no sign-in`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    // Access, once set up, sends the visitor to its sign-in; until then, and
+    // behind it, the site's own gate answers 403 with nothing in the body.
+    if (response.status() === 302)
+      expect(new URL(response.headers()['location'] ?? '').hostname).toMatch(
+        /\.cloudflareaccess\.com$/,
+      );
+    else {
+      expect(response.status()).toBe(403);
+      expect(await response.text()).toBe('');
+    }
+  });
 
 // #1082: the Indonesian privacy page, which governs for residents of Indonesia.
 test('the Indonesian privacy page is served on production', async ({

@@ -45,7 +45,7 @@ const launchEnv = Object.fromEntries(
 
 /**
  * The Functions-runtime suite (#97, spec 10): real submissions to the real
- * Pages Functions on workerd, through `wrangler pages dev`. One worker,
+ * Worker on workerd, through `astro preview` of the dev build (#1419). One worker,
  * because every test shares one server and one local database. Every engine
  * the e2e suite renders on (#350): a form posted by a real browser is the
  * claim, and each engine posts it its own way.
@@ -68,7 +68,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     // Without this Playwright SIGKILLs the server, and a killed process never
-    // writes its coverage (#913). serve.mjs passes SIGTERM on to wrangler and
+    // writes its coverage (#913). serve.mjs passes SIGTERM on to the preview and
     // exits when it does; past 10 s Playwright still kills it.
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },
