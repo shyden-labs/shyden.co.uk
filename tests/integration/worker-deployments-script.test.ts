@@ -143,6 +143,38 @@ describe('live: the version a Worker serves', () => {
   });
 });
 
+describe('previous: the version to roll back to (#406)', () => {
+  it('prints the version deployed before the live one first was, from one read', async () => {
+    const at = (id: string) => ({
+      id: `dep-${id}`,
+      strategy: 'percentage',
+      versions: [{ version_id: id, percentage: 100 }],
+    });
+    routes[`GET ${DEPLOYMENTS}`] = [
+      {
+        status: 200,
+        body: {
+          success: true,
+          result: {
+            deployments: [at(LIVE), at(FAILED), at(LIVE), at(EARLIER)],
+          },
+        },
+      },
+    ];
+    const { code, out } = await run(['previous', 'shyden-site']);
+    expect(code, out).toBe(0);
+    expect(out).toBe(`${EARLIER}\n`);
+    expect(asked()).toEqual([`GET ${DEPLOYMENTS}`]);
+  });
+
+  it('exits 1 naming why when nothing was deployed before the live version', async () => {
+    routes[`GET ${DEPLOYMENTS}`] = [serving(LIVE)];
+    const { code, out } = await run(['previous', 'shyden-site']);
+    expect(code).toBe(1);
+    expect(out).toContain('no version was deployed before the live one');
+  });
+});
+
 describe('restore: fall back to an earlier version', () => {
   it('deploys the version at 100% once, confirms with one read, and says so', async () => {
     routes[`POST ${DEPLOYMENTS}`] = [

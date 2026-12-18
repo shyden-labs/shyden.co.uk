@@ -1928,6 +1928,29 @@ describe('each environment deploys its own Worker with cf, built in its mode', (
     });
   }
 
+  // Shyden's ruling, 2026-12-18 (#1419, Cloudflare's Pages-to-Workers guide):
+  // the dev Worker is verified on its own workers.dev address until the
+  // front door moves dev.shyden.co.uk onto it; until then that hostname
+  // still serves the last Pages build, so checking it would prove nothing.
+  it("dev is verified at the dev Worker's own address until dev.shyden.co.uk moves onto it", () => {
+    const verify = parseCleanYaml(
+      workflow('deploy-dev.yml'),
+      'deploy-dev.yml',
+    ) as {
+      jobs: Record<
+        string,
+        { steps?: { name?: string; env?: Record<string, unknown> }[] }
+      >;
+    };
+    const step = Object.values(verify.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .find((each) => each.name === 'Sanity-check the live dev site');
+    expect(step, 'deploy-dev.yml has no sanity step').toBeDefined();
+    expect(step!.env?.WEB_BASE_URL).toBe(
+      'https://shyden-site-dev.shyden-labs-dev.workers.dev',
+    );
+  });
+
   it('no workflow names a Pages project, deploy or rollback any more', () => {
     const pagesWords = workflowYamlNames().filter((name) =>
       /pages deploy|--project-name|scripts\/pages(-runtime)?\.mjs/.test(
