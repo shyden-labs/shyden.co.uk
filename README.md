@@ -154,13 +154,12 @@ to develop, so requiring it would deadlock.
 
 ### Workflows
 
-| File              | Trigger                               | Does                                                                                 |
-| ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| `ci.yml`          | every pull request, or called         | `build-and-test` (checks, 8 e2e shards, `sanity-on-build`, `functions`) and `visual` |
-| `deploy-dev.yml`  | push to `develop`, or manual dispatch | gate (or, dispatched, the suite) → deploy dev → dev-sanity → post `dev-verified`     |
-| `deploy-prod.yml` | push to `main`                        | approval gate → deploy prod → smoke → browser check → post `prod-verified`           |
-| `release-tag.yml` | push to `main`                        | tags and creates the GitHub release                                                  |
-| `rollback.yml`    | manual dispatch                       | rolls production back to a previous Cloudflare deployment                            |
+| File              | Trigger                                  | Does                                                                                 |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------ |
+| `ci.yml`          | every pull request, or called            | `build-and-test` (checks, 8 e2e shards, `sanity-on-build`, `functions`) and `visual` |
+| `deploy-dev.yml`  | push to `develop` or `main`, or dispatch | gate (or, dispatched, the suite) → deploy dev → dev-sanity → post `dev-verified`     |
+| `deploy-prod.yml` | dispatch from a `vX.Y.Z` tag             | approval gate → deploy prod → smoke → browser check → post `prod-verified`           |
+| `rollback.yml`    | manual dispatch                          | rolls production back to a previous Cloudflare deployment                            |
 
 `deploy-dev.yml` can be dispatched on any branch to put it on dev, but the
 `dev-verified` status is only posted for `develop` — otherwise a feature branch

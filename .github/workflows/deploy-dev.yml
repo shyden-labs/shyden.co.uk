@@ -1,5 +1,5 @@
 name: Deploy to dev (deploy + verify, gates what may reach main)
-# THE GATE BEFORE MAIN. Fires on every push to `develop`. Proves the merged tree
+# THE GATE BEFORE MAIN. Fires on every push to `develop` or `main` (#1419). Proves the merged tree
 # is the tree that passed on its PR (a dispatched branch runs the full suite
 # instead), deploys to dev, then VERIFIES the deployed dev site and posts a
 # `dev-verified` commit status on the SHA.
@@ -11,7 +11,7 @@ name: Deploy to dev (deploy + verify, gates what may reach main)
 # site nobody but us can reach, and prod only ever runs a commit that is
 # already on `main`.
 #
-# Automatic on every push to `develop`, and still dispatchable by hand.
+# Automatic on every push to `develop` or `main`, and still dispatchable by hand.
 #
 # The old trigger was dispatch-ONLY, for a real reason: dev is a single shared
 # environment, and every PR branch deploying to it would mean the last push
@@ -31,7 +31,9 @@ name: Deploy to dev (deploy + verify, gates what may reach main)
 
 on:
   push:
-    branches: [develop]
+    # main joins develop for the move to GitHub flow (#1419); develop is kept,
+    # unused, until the first release on the new process is live (AC8).
+    branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
@@ -72,8 +74,10 @@ jobs:
       - uses: ./.github/actions/setup-node
       # develop takes squashed tickets, and one kind of merge commit alone: main
       # merged back in (#1375; shyden-labs/repo-template#236). A wrong merge
-      # fails here by name, before anything deploys.
+      # fails here by name, before anything deploys. It judges develop alone:
+      # on main, the last move of develop is exactly such a merge (#1419).
       - name: Refuse a merge commit that does not bring in main
+        if: ${{ github.ref_name == 'develop' }}
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
