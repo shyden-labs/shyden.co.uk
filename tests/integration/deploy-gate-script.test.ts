@@ -209,7 +209,9 @@ const run = (
     let err = '';
     child.stdout.on('data', (chunk) => (out += chunk));
     child.stderr.on('data', (chunk) => (err += chunk));
-    child.on('close', (code) => resolve({ code, out, err }));
+    child.on('close', (code) => {
+      resolve({ code, out, err });
+    });
   });
 
 describe('the deploy gate, run in a checkout against the checks API', () => {

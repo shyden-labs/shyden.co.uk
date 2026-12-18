@@ -21,10 +21,10 @@ const TEAM = 'https://shyden.cloudflareaccess.com';
 const SHYDESK = 'shydesk.shydesk-non-prod.workers.dev';
 
 async function privateJwk(): Promise<string> {
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   return JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey));
 }
 
@@ -112,10 +112,10 @@ describe('the embed audiences (#1263 AC2)', () => {
     door: string,
     audience: string,
   ): Promise<{ answer: Response; keys: Record<string, string> }> {
-    const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+    const pair = await crypto.subtle.generateKey('Ed25519', true, [
       'sign',
       'verify',
-    ])) as CryptoKeyPair;
+    ]);
     const { x } = await crypto.subtle.exportKey('jwk', pair.publicKey);
     const signing = { kid: 'test', privateKey: pair.privateKey };
     const now = 1_800_000_000;

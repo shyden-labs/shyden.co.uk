@@ -57,7 +57,9 @@ export async function armBoardEntry(page: Page): Promise<void> {
     document.addEventListener('fullscreenchange', () => {
       if (document.fullscreenElement?.id === 'cg-board') answer('entered');
     });
-    document.addEventListener('fullscreenerror', () => answer('refused'));
+    document.addEventListener('fullscreenerror', () => {
+      answer('refused');
+    });
   });
 }
 

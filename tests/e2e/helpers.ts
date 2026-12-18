@@ -487,14 +487,14 @@ export const handoverTo = async (page: Page, language: string | RegExp) => {
 export const refuseFullscreen = (target: Page | BrowserContext) =>
   target.addInitScript(() => {
     Element.prototype.requestFullscreen = function (this: Element) {
-      return new Promise<void>((_, refuse) =>
+      return new Promise<void>((_, refuse) => {
         queueMicrotask(() => {
           this.dispatchEvent(
             new Event('fullscreenerror', { bubbles: true, composed: true }),
           );
           refuse(new TypeError('Permissions check failed'));
-        }),
-      );
+        });
+      });
     };
   });
 
@@ -606,8 +606,12 @@ export const holdTheTidyUpExit = (page: Page) =>
           // Counted from a reaction registered after the page's own, so a
           // test waiting on it knows the page's handler has run.
           answered.then(
-            () => queueMicrotask(() => (race.firstAnswered = true)),
-            () => queueMicrotask(() => (race.firstAnswered = true)),
+            () => {
+              queueMicrotask(() => (race.firstAnswered = true));
+            },
+            () => {
+              queueMicrotask(() => (race.firstAnswered = true));
+            },
           );
         };
       });

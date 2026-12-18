@@ -390,7 +390,9 @@ describe('a recording the report names is on disk, or the build refuses', () => 
   beforeAll(() => {
     scratch = checkoutScratch('evidence-recordings');
   });
-  afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
 
   /** A real file, so the check reads the disk rather than a stand-in for it. */
   const recording = (name: string, size: number) =>
@@ -478,7 +480,9 @@ describe('an earlier run in the same evidence directory stays off the page', () 
   beforeAll(() => {
     scratch = checkoutScratch('evidence-runs');
   });
-  afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
 
   const START = Date.parse(REPORT.stats.startTime);
   const MINUTE = 60_000;
@@ -1149,7 +1153,9 @@ describe('a page too large to publish is refused, not trimmed', () => {
   it('accepts a document exactly at the ceiling', () => {
     // The boundary belongs to the page: a ceiling is what a publish ALLOWS,
     // so refusing at exactly the limit would reject a page that publishes.
-    expect(() => assertPageFits(PAGE_MAX_BYTES)).not.toThrow();
+    expect(() => {
+      assertPageFits(PAGE_MAX_BYTES);
+    }).not.toThrow();
   });
 
   it('pins the document ceiling to the one a publish enforces', () => {
@@ -1519,18 +1525,18 @@ describe('recordings travel in the asset store (#268)', () => {
         `/tmp/${i}.webm`,
       ]),
     );
-    expect(() => assertAssetLimits({ uploads, sizeOf: () => 10 })).toThrow(
-      /5001 assets, over the 5000 one artifact holds/,
-    );
+    expect(() => {
+      assertAssetLimits({ uploads, sizeOf: () => 10 });
+    }).toThrow(/5001 assets, over the 5000 one artifact holds/);
   });
 
   it('refuses a recording over the per-asset ceiling', () => {
-    expect(() =>
+    expect(() => {
       assertAssetLimits({
         uploads: { 'a|chromium': '/tmp/big.webm' },
         sizeOf: () => ASSET_MAX_FILE_BYTES + 1,
-      }),
-    ).toThrow(
+      });
+    }).toThrow(
       /\/tmp\/big\.webm at 20\.00MB, over the 20\.00MB one asset allows/,
     );
   });
@@ -1561,12 +1567,12 @@ describe('recordings travel in the asset store (#268)', () => {
       assertAssetLimits({ uploads, sizeOf: () => 1048576 }),
     ).toBeUndefined();
     // And one byte more, spread the same way, is refused.
-    expect(() =>
+    expect(() => {
       assertAssetLimits({
         uploads: { ...uploads, 'extra|chromium': '/tmp/extra.webm' },
         sizeOf: () => 1048576,
-      }),
-    ).toThrow(/over the 1024\.00MB one artifact holds/);
+      });
+    }).toThrow(/over the 1024\.00MB one artifact holds/);
   });
 
   it('allows exactly as many assets as one artifact holds', () => {
@@ -1580,12 +1586,12 @@ describe('recordings travel in the asset store (#268)', () => {
   });
 
   it('refuses a run whose recordings exceed the store', () => {
-    expect(() =>
+    expect(() => {
       assertAssetLimits({
         uploads: { 'a|chromium': '/tmp/a.webm', 'b|chromium': '/tmp/b.webm' },
         sizeOf: () => ASSET_MAX_BYTES / 2 + 1,
-      }),
-    ).toThrow(/over the 1024\.00MB one artifact holds/);
+      });
+    }).toThrow(/over the 1024\.00MB one artifact holds/);
   });
 
   it('accepts a run that fits, and says nothing', () => {

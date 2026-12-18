@@ -44,7 +44,11 @@ describe('scripts/i18n-back-translate.mjs', () => {
     // `close` alone waits out any keep-alive socket the script's fetch left.
     server?.closeAllConnections();
     await new Promise<void>((done) =>
-      server ? server.close(() => done()) : done(),
+      server
+        ? server.close(() => {
+            done();
+          })
+        : done(),
     );
     server = undefined;
     rmSync(dir, { recursive: true, force: true });
@@ -135,7 +139,9 @@ describe('scripts/i18n-back-translate.mjs', () => {
       child.stdout.on('data', (chunk: string) => (output += chunk));
       child.stderr.on('data', (chunk: string) => (output += chunk));
       child.on('error', fail);
-      child.on('close', (status) => done({ status, output }));
+      child.on('close', (status) => {
+        done({ status, output });
+      });
     });
   }
 

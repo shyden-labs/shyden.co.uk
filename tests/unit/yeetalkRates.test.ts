@@ -38,13 +38,18 @@ describe('the two YeeTalk rates (operator ruling 2026-10-08)', () => {
 });
 
 describe('the four messages are the calculators’ contract', () => {
-  it('blank', () => expect(ERRORS.empty).toBe('Please enter a number.'));
-  it('not whole', () =>
-    expect(ERRORS.notWhole).toBe('Please enter a whole number.'));
-  it('zero', () =>
-    expect(ERRORS.zero).toBe('Enter a number greater than zero.'));
-  it('too large', () =>
-    expect(ERRORS.tooLarge).toBe('That number is too large.'));
+  it('blank', () => {
+    expect(ERRORS.empty).toBe('Please enter a number.');
+  });
+  it('not whole', () => {
+    expect(ERRORS.notWhole).toBe('Please enter a whole number.');
+  });
+  it('zero', () => {
+    expect(ERRORS.zero).toBe('Enter a number greater than zero.');
+  });
+  it('too large', () => {
+    expect(ERRORS.tooLarge).toBe('That number is too large.');
+  });
 });
 
 describe('parseWholeAmount', () => {

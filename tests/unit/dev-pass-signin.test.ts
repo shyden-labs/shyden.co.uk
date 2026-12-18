@@ -73,18 +73,18 @@ beforeAll(async () => {
     ['sign'],
   );
   cert = { ...rsaTestKeys.accessPublic, kid: 'access-1' };
-  const pass = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pass = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   passKeys = {
     p1: (await crypto.subtle.exportKey('jwk', pass.publicKey)).x ?? '',
   };
   passSigning = { kid: 'p1', privateKey: pass.privateKey };
-  const stranger = (await crypto.subtle.generateKey('Ed25519', true, [
+  const stranger = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   strangerSigning = { kid: 'p1', privateKey: stranger.privateKey };
   config = {
     secretHeader: SECRET_HEADER,

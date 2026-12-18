@@ -189,7 +189,9 @@ if (form) {
   // condition, wrapped in any try, or placed after any work that might fail.
   // The markup carries no `name` on a data field either — two independent
   // barriers, because one of them is one careless edit from being removed.
-  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+  });
 
   // A focused `<input type="number">` treats a mouse wheel as increment/
   // decrement, so scrolling the PAGE past a field a teacher happened to click
@@ -387,12 +389,7 @@ if (form) {
   if (view) {
     let lift = 0;
     const keepAboveKeyboard = () => {
-      lift = liftFor(
-        window.innerHeight,
-        view,
-        document.activeElement as HTMLElement | null,
-        lift,
-      );
+      lift = liftFor(window.innerHeight, view, document.activeElement, lift);
       dockedRow.style.setProperty('--keyboard-overlap', `${lift}px`);
     };
     view.addEventListener('resize', keepAboveKeyboard);
@@ -1526,7 +1523,9 @@ if (form) {
     // The SAME submit path the button in the form uses, requested rather
     // than reimplemented: one code path means a shuffle from the board can
     // never behave differently from one triggered on the page.
-    onShuffle: () => form.requestSubmit(goButton),
+    onShuffle: () => {
+      form.requestSubmit(goButton);
+    },
     // The SAME fact the page's own deal button uses, read rather than
     // duplicated: `updateGoButton` disables it only when the roster cannot
     // be dealt, never for a deal in progress. A second press mid-deal is
@@ -1584,7 +1583,9 @@ if (form) {
         // page and this marks the roster saved -- the same
         // `{ saved: true }` an import uses, for the same reason: what is on
         // screen is now exactly what is in a file the teacher holds.
-        onExported: () => setRoster([...getRoster()], { saved: true }),
+        onExported: () => {
+          setRoster([...getRoster()], { saved: true });
+        },
         onImport: (imported, className) => {
           // The class name follows the roster WHOLESALE, blank included.
           // `if (className !== '')` left the old name in place: import 8C's
@@ -1661,12 +1662,20 @@ if (form) {
     shuffle: () => {
       stopCelebration();
       if (audioBus.started()) dealAudio.stop();
-      play(() => dealAudio.shuffle());
+      play(() => {
+        dealAudio.shuffle();
+      });
     },
-    land: (i: number, n: number) => play(() => dealAudio.land(i, n)),
+    land: (i: number, n: number) => {
+      play(() => {
+        dealAudio.land(i, n);
+      });
+    },
     /** Every student is in: the roll, the Jackpot, and the celebration. */
     done: () => {
-      play(() => dealAudio.done());
+      play(() => {
+        dealAudio.done();
+      });
       stopCelebration();
       celebration = startCelebration(results, {
         reduceMotion,
@@ -1846,9 +1855,9 @@ if (form) {
     resultsHeadingEl.textContent = resultsHeadingText(classInput.value, t);
     render(plannedGroups(input) ?? []);
     // A pinned member is already in place: nothing deals it in.
-    tables
-      .querySelectorAll('.student')
-      .forEach((c) => c.classList.add('dealt'));
+    tables.querySelectorAll('.student').forEach((c) => {
+      c.classList.add('dealt');
+    });
     showList(waitingPool(input), true);
     showAbsentRow([]);
     results.hidden = false;
@@ -1899,7 +1908,11 @@ if (form) {
     const myDeal = ++dealToken;
     dealSkip = false;
     const cards = Array.from(tables.querySelectorAll<HTMLElement>('.student'));
-    const landAll = () => cards.forEach((c) => c.classList.add('dealt'));
+    const landAll = () => {
+      cards.forEach((c) => {
+        c.classList.add('dealt');
+      });
+    };
     if (speed === 'skip') {
       landAll();
       return;
@@ -1968,9 +1981,9 @@ if (form) {
       speedSelect.value === 'fast' ? 'fast' : 'normal',
     );
     if (!schedule) {
-      tables
-        .querySelectorAll('.student')
-        .forEach((c) => c.classList.add('dealt'));
+      tables.querySelectorAll('.student').forEach((c) => {
+        c.classList.add('dealt');
+      });
       hideWaiting();
       projector?.refit();
       return;
@@ -1986,7 +1999,9 @@ if (form) {
       signal: controller.signal,
       hideList: hideWaiting,
       refit: () => projector?.refit(),
-      onLand: (i) => sfx.land(i, order.length),
+      onLand: (i) => {
+        sfx.land(i, order.length);
+      },
       still: reduceMotion,
     });
     if (travelling === controller) travelling = null;

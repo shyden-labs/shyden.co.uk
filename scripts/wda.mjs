@@ -98,7 +98,9 @@ function alive(udid) {
       ['-f', `xcodebuild test-without-building.*${udid}`],
       { encoding: 'utf8' },
       // pgrep exits 1 when nothing matches: that is the answer, not a failure.
-      (_error, stdout) => resolve(stdout.trim().split('\n')[0] || null),
+      (_error, stdout) => {
+        resolve(stdout.trim().split('\n')[0] || null);
+      },
     );
   });
 }
@@ -237,13 +239,16 @@ export async function startWda({
         if (line.trim() === '') continue;
         lines.push(line);
         if (lines.length > 50) lines.shift();
-        if (parseReadyLine(line) !== null) finish(() => resolve(undefined));
+        if (parseReadyLine(line) !== null)
+          finish(() => {
+            resolve(undefined);
+          });
       }
     };
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);
-    void exitedPromise.then(({ code, signal }) =>
-      finish(() =>
+    void exitedPromise.then(({ code, signal }) => {
+      finish(() => {
         reject(
           new Error(
             `WebDriverAgent's xcodebuild exited (code ${code}, signal ${signal}) before its ready line; ${
@@ -252,21 +257,19 @@ export async function startWda({
                 : 'is its signing profile current?'
             } Last lines:\n${lastLines()}`,
           ),
-        ),
-      ),
-    );
-    const timer = setTimeout(
-      () =>
-        finish(() => {
-          child.kill('SIGTERM');
-          reject(
-            new Error(
-              `WebDriverAgent printed no ready line within ${ceilingMs / 1000} s (WDA_READY_CEILING_MS); is the iPhone waiting for its passcode to allow UI automation? Last lines:\n${lastLines()}`,
-            ),
-          );
-        }),
-      ceilingMs,
-    );
+        );
+      });
+    });
+    const timer = setTimeout(() => {
+      finish(() => {
+        child.kill('SIGTERM');
+        reject(
+          new Error(
+            `WebDriverAgent printed no ready line within ${ceilingMs / 1000} s (WDA_READY_CEILING_MS); is the iPhone waiting for its passcode to allow UI automation? Last lines:\n${lastLines()}`,
+          ),
+        );
+      });
+    }, ceilingMs);
   });
   try {
     await ready;

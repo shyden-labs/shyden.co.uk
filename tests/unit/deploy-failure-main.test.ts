@@ -126,7 +126,7 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     expect(new Set(asked.map(({ auth }) => auth))).toEqual(
       new Set(['Bearer gh-token']),
     );
-    const notice = asked[3]!.body as Record<string, unknown>;
+    const notice = asked[3].body as Record<string, unknown>;
     expect(notice.title).toBe(TITLE);
     expect(notice.assignees).toEqual(['ShydenMcM']);
     expect(String(notice.body)).toContain(

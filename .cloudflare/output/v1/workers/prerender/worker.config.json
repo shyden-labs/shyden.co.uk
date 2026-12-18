@@ -1,0 +1,1 @@
+{"name":"prerender","compatibilityDate":"2026-10-20","compatibilityFlags":["nodejs_als"],"workersDev":false,"previewUrls":false,"env":{"ENVIRONMENT":{"type":"text","value":"production"},"REPORTS":{"type":"d1","name":"shyden-reports","id":"7173b328-44fc-4fee-930a-846e784e12d5"}},"manifest":{"type":"partial","mainModule":"prerender-entry.CK-cc9yG.mjs","modules":{}}}

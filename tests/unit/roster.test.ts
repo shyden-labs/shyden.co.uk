@@ -244,7 +244,9 @@ describe('MAX_ROSTER', () => {
 });
 
 describe('nextNumber', () => {
-  it('starts at 1', () => expect(nextNumber([])).toBe(1));
+  it('starts at 1', () => {
+    expect(nextNumber([])).toBe(1);
+  });
 
   it('takes one past the highest, not the first free gap', () => {
     // A gap is usually the number of a child who has left. Filling it would

@@ -1,0 +1,96 @@
+globalThis.process ??= {};
+globalThis.process.env ??= {};
+// src/lib/edge/lockdown.js
+/**
+* Pure helpers for the gate that locks down every NON-prod environment of
+* the shyden.co.uk site (`gate.ts`, run by the Worker in front of every
+* request, #1419). Kept apart so the logic is unit-testable from Vitest
+* without workerd.
+*
+* Used by:
+*   - `src/lib/edge/gate.ts` (the Worker, edge runtime)
+*   - `tests/unit/lockdown.test.ts` (Vitest)
+*
+* Adapted from ShyTalk's `functions/_lib/lockdown.js` — same behaviour,
+* only the hostname/strings differ, and ShyTalk's API-surface helpers are
+* dropped. The site's one API, `/api/report` (#97), sits behind the same
+* gate as every other path on a non-prod host.
+*/
+var PROD_HOSTNAME = "shyden.co.uk";
+/**
+* True iff the request is reaching the canonical production hostname.
+* Case-insensitive (DNS is), EXACT equality — not prefix / contains — so
+* a near-miss like `dev.shyden.co.uk` or a hostile
+* `shyden.co.uk.evil.com` cannot trip the prod (pass-through) gate.
+*
+*  @param {string} hostname
+*/
+function isProdHostname(hostname) {
+	if (typeof hostname !== "string" || hostname.length === 0) return false;
+	return hostname.toLowerCase() === PROD_HOSTNAME;
+}
+`${PROD_HOSTNAME}`;
+/**
+* Canonicalisation: `www.shyden.co.uk` 301-redirects to the bare apex,
+* preserving path + query. Returns the absolute redirect target when the
+* request is for the www host, else null (so the caller falls through to the
+* normal prod/dev logic). Case-insensitive on the host (DNS is). This runs
+* BEFORE the auth gate so www is publicly redirected, never challenged.
+*
+*  @param {URL} url
+*/
+function wwwRedirectLocation(url) {
+	if (typeof url?.hostname !== "string") return null;
+	if (url.hostname.toLowerCase() !== "www.shyden.co.uk") return null;
+	return `https://${PROD_HOSTNAME}${url.pathname}${url.search}`;
+}
+/**
+* The locales whose pages sit under a path prefix (`/id/...`). Written out
+* because this file runs as plain JS at the edge and cannot import
+* `src/lib/i18n`; `tests/unit/lockdown.test.ts` asserts it equals
+* `PREFIXED_LOCALES` (exact set and order).
+*/
+var PREFIXED_LOCALE_CODES = [
+	"id",
+	"zh",
+	"vi",
+	"th"
+];
+/**
+* #635: the Glory Points page moved to /yeetalk-calculators. The old address
+* redirects (301) to the calculator the bookmark was for, keeping the locale
+* prefix and query string. Host is not consulted, so dev and prod behave the
+* same. Returns a root-relative target, or null for any other path. Runs
+* BEFORE the auth gate so the redirect is public.
+*
+*  @param {URL} url
+*/
+function legacyPathRedirectLocation(url) {
+	if (typeof url?.pathname !== "string") return null;
+	const match = new RegExp(`^(?:/(${PREFIXED_LOCALE_CODES.join("|")}))?/glory-points/?$`).exec(url.pathname);
+	if (!match) return null;
+	return `${match[1] ? `/${match[1]}` : ""}/yeetalk-calculators${url.search}#glory-points`;
+}
+/**
+* Body of the dev `robots.txt`. Single literal so the format doesn't
+* drift between the served response and the test.
+*/
+function blockingRobotsBody() {
+	return [
+		"# Non-prod shyden.co.uk environment — blocked from indexing.",
+		"# See src/lib/edge/gate.ts and src/lib/edge/lockdown.js.",
+		"# The public robots.txt is served only on shyden.co.uk.",
+		"User-agent: *",
+		"Disallow: /",
+		""
+	].join("\n");
+}
+/**
+* X-Robots-Tag value injected on every non-prod response. `noindex`
+* removes from results, `nofollow` stops crawling into other dev pages,
+* `noarchive` blocks the cached copy.
+*/
+function noIndexHeaderValue() {
+	return "noindex, nofollow, noarchive";
+}
+export { wwwRedirectLocation as a, noIndexHeaderValue as i, isProdHostname as n, legacyPathRedirectLocation as r, blockingRobotsBody as t };

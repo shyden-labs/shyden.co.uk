@@ -33,8 +33,9 @@ const OPENED = (url: string): boolean => url.includes('/classroom-groups');
 const setUp = wirOver;
 const written = (transport: FakeTransport): PlistDictionary[] =>
   writtenPlists(transport, 'length');
-const deliver = (transport: FakeTransport, frames: readonly Buffer[]): void =>
+const deliver = (transport: FakeTransport, frames: readonly Buffer[]): void => {
   deliverFrames(transport, ...frames);
+};
 
 const message = (selector: string, argument: PlistDictionary): Buffer =>
   encodeBinaryPlist({ __selector: selector, __argument: argument });

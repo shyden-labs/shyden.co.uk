@@ -67,9 +67,7 @@ class Context {
     return this.make(Object.assign(new Node('gain'), { gain: param() }));
   }
   createConvolver() {
-    return this.make(
-      Object.assign(new Node('room'), { buffer: null as unknown }),
-    );
+    return this.make(Object.assign(new Node('room'), { buffer: null }));
   }
   createBuffer(channels: number, length: number) {
     const data = Array.from(

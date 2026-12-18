@@ -66,7 +66,7 @@ let head = '';
 const at = (...parts: string[]) => path.join(dir, ...parts);
 
 /** The release file, with `change` in place of any field it names. */
-const writeRelease = (change: Record<string, unknown> = {}) =>
+const writeRelease = (change: Record<string, unknown> = {}) => {
   writeFileSync(
     at('release.json'),
     JSON.stringify({
@@ -80,6 +80,7 @@ const writeRelease = (change: Record<string, unknown> = {}) =>
       ...change,
     }),
   );
+};
 
 beforeEach(() => {
   dir = checkoutScratch('release-content');
@@ -106,7 +107,9 @@ beforeEach(() => {
     `${JSON.stringify(MANIFEST_ROW)}\n`,
   );
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 /** Every request the stand-in GitHub API received, with its token. */
 let asked: { url: string; authorization: string | undefined }[] = [];
@@ -147,12 +150,13 @@ const run = async (args: string[], devVerified = '') => {
               GITHUB_TOKEN: 'the-token',
             },
           },
-          (error, out, err) =>
+          (error, out, err) => {
             resolve({
               code: error ? Number(error.code ?? 1) : 0,
               out,
               err,
-            }),
+            });
+          },
         );
       },
     );

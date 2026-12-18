@@ -35,7 +35,7 @@ async function storedRow(request: Request): Promise<unknown[]> {
   });
   expect(response.status, 'the report was accepted and stored').toBe(303);
   expect(table.rows).toHaveLength(1);
-  return table.rows[0]!;
+  return table.rows[0];
 }
 
 /** The whole row `fields` must store: the form's own values, nothing else. */

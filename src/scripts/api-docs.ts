@@ -31,10 +31,12 @@ const loadLibrary = (): Promise<void> =>
   new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = bundleUrl;
-    script.addEventListener('load', () => resolve());
-    script.addEventListener('error', () =>
-      reject(new Error(`could not load ${bundleUrl}`)),
-    );
+    script.addEventListener('load', () => {
+      resolve();
+    });
+    script.addEventListener('error', () => {
+      reject(new Error(`could not load ${bundleUrl}`));
+    });
     document.head.append(script);
   });
 

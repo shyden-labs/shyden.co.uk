@@ -267,7 +267,11 @@ test.describe('Import / export', () => {
     // would have by now.
     await page.evaluate(
       () =>
-        new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+        new Promise((resolve) =>
+          requestAnimationFrame(() => {
+            resolve(null);
+          }),
+        ),
     );
     await expect.soft(page.locator('#cg-io .state')).toHaveText(UNSAVED);
 
@@ -569,9 +573,9 @@ test.describe('exporting in both languages', () => {
       page.waitForEvent('download'),
       handoverTo(page, 'Bahasa Indonesia'),
     ]);
-    await page.evaluate(() =>
-      window.postMessage({ kind: 'cg-ack' }, window.location.origin),
-    );
+    await page.evaluate(() => {
+      window.postMessage({ kind: 'cg-ack' }, window.location.origin);
+    });
     await expect
       .soft(
         page.getByText(

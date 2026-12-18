@@ -118,9 +118,13 @@ const files = {
       throw error;
     }
   },
-  write: (path, text) => writeFileSync(path, text),
+  write: (path, text) => {
+    writeFileSync(path, text);
+  },
   rename: renameSync,
-  remove: (path) => rmSync(path, { force: true }),
+  remove: (path) => {
+    rmSync(path, { force: true });
+  },
 };
 
 /** @type {import('../src/lib/i18n/google-ledger.ts').LockClock} */
@@ -128,7 +132,9 @@ const clock = {
   now: () => Date.now(),
   wait: (ms) => delay(ms),
   alive: processRuns,
-  say: (line) => console.log(line),
+  say: (line) => {
+    console.log(line);
+  },
 };
 
 /**

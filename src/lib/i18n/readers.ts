@@ -342,7 +342,7 @@ export function secondReadingsReview(
     return shown.length === 0
       ? []
       : [
-          `| \`${unit.key}\` | ${cell(unit.english)} | ${cell(unit.translation)} | ${(reading as SecondReading).writers.join(', ')} | ${shown
+          `| \`${unit.key}\` | ${cell(unit.english)} | ${cell(unit.translation)} | ${reading.writers.join(', ')} | ${shown
             .map(([reader, english]) => `${reader}: ${cell(english)}`)
             .join('; ')} |`,
         ];
@@ -378,7 +378,7 @@ export const deeplReadBody = (
     escapeXml(text).replace(SLOT, (slot) => `<x>${slot}</x>`),
   ),
   // A source language takes no variant: DeepL reads ZH, not ZH-HANS.
-  source_lang: deeplLanguage(locale).split('-')[0] as string,
+  source_lang: deeplLanguage(locale).split('-')[0],
   target_lang: 'EN-GB',
   tag_handling: 'xml',
   ignore_tags: ['x'],

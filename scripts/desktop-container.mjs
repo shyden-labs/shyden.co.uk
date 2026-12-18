@@ -120,7 +120,9 @@ export function forwardPort({ listenPort, targetHost, targetPort }) {
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(listenPort, '127.0.0.1', () => resolve(server));
+    server.listen(listenPort, '127.0.0.1', () => {
+      resolve(server);
+    });
   });
 }
 

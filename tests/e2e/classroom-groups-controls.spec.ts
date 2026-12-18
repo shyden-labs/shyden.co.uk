@@ -1944,13 +1944,11 @@ test.describe('the on-screen keyboard', () => {
     const layoutHeight = await page.evaluate(() => innerHeight);
     await expect.poll(rowBottom).toBeCloseTo(layoutHeight, 0);
     const shrink = (height: number) =>
-      page.evaluate(
-        (by) =>
-          (
-            window as unknown as { viewShrinks(height: number): void }
-          ).viewShrinks(by),
-        height,
-      );
+      page.evaluate((by) => {
+        (
+          window as unknown as { viewShrinks(height: number): void }
+        ).viewShrinks(by);
+      }, height);
     return { rowBottom, layoutHeight, shrink };
   };
 
@@ -1971,7 +1969,11 @@ test.describe('the on-screen keyboard', () => {
     // The resize has been handled once the page has painted after it.
     await page.evaluate(
       () =>
-        new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+        new Promise((resolve) =>
+          requestAnimationFrame(() => {
+            resolve(null);
+          }),
+        ),
     );
     await expect.poll(rowBottom).toBeCloseTo(layoutHeight, 0);
     // Liveness: the view really is 200px short, as a field taking typing shows.
@@ -1992,10 +1994,15 @@ test.describe('per-test isolation actually isolates state across back-to-back te
     page,
   }) => {
     await page.goto('/classroom-groups');
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
-      key: PROBE_KEY,
-      value: PROBE_VALUE,
-    });
+    await page.evaluate(
+      ({ key, value }) => {
+        localStorage.setItem(key, value);
+      },
+      {
+        key: PROBE_KEY,
+        value: PROBE_VALUE,
+      },
+    );
     expect(
       await page.evaluate((key) => localStorage.getItem(key), PROBE_KEY),
       'the probe value is readable in the test that wrote it, before the next test asserts its absence',

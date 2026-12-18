@@ -53,7 +53,9 @@ export class PageProtocol {
   private broken: ProtocolShapeError | undefined;
 
   constructor(private readonly channel: Channel) {
-    channel.onData((text) => this.take(text));
+    channel.onData((text) => {
+      this.take(text);
+    });
   }
 
   get targetId(): string {

@@ -106,7 +106,7 @@ function messagesTheRangeReads(
   );
   expect(range, 'the step reads no commit range').toBeDefined();
   const out = scratchDir('pr-range-out-');
-  execFileSync('bash', ['-c', range!], {
+  execFileSync('bash', ['-c', range], {
     cwd: dir,
     env: {
       ...withoutLocalGit(process.env),

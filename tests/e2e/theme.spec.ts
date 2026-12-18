@@ -55,10 +55,9 @@ test.describe('no flash of the other theme (#142 §6.3, AC5)', () => {
       }) => {
         await page.goto('/yeetalk-calculators');
         await expectTheme(page, device);
-        await page.evaluate(
-          (theme) => localStorage.setItem('theme', theme),
-          saved,
-        );
+        await page.evaluate((theme) => {
+          localStorage.setItem('theme', theme);
+        }, saved);
         await recordFirstGround(page);
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute(
@@ -85,10 +84,9 @@ test.describe('a saved value that is not exactly light or dark (Review Focus 1)'
       page,
     }) => {
       await page.goto('/');
-      await page.evaluate(
-        (value) => localStorage.setItem('theme', value),
-        stale,
-      );
+      await page.evaluate((value) => {
+        localStorage.setItem('theme', value);
+      }, stale);
       await page.reload();
       await expectTheme(page, 'light');
       await expect(
@@ -280,7 +278,9 @@ test.describe('the choice persists (#142 AC4)', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.evaluate(() => localStorage.setItem('theme', 'Dark'));
+    await page.evaluate(() => {
+      localStorage.setItem('theme', 'Dark');
+    });
     await page.reload();
     await tapOn(toggle(page));
     await expectTheme(page, 'light');

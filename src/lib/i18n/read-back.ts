@@ -107,9 +107,7 @@ export type Writer = (typeof WRITERS)[number];
 export function usableWriters(value: unknown): value is Writer[] {
   if (!Array.isArray(value) || value.length === 0) return false;
   const order = value.map((writer) => WRITERS.indexOf(writer as Writer));
-  return order.every(
-    (at, i) => at >= 0 && (i === 0 || at > (order[i - 1] as number)),
-  );
+  return order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]));
 }
 
 /**
@@ -646,16 +644,10 @@ export function verdictReview(
   const rows = units
     .flatMap((unit) => {
       const reading = store.readings[locale][unit.translation];
-      return reading
-        ? [
-            {
-              unit,
-              reading,
-              verdict: (reading.verdict ??
-                'unjudged') as (typeof VERDICT_ORDER)[number],
-            },
-          ]
-        : [];
+      if (!reading) return [];
+      const verdict: (typeof VERDICT_ORDER)[number] =
+        reading.verdict ?? 'unjudged';
+      return [{ unit, reading, verdict }];
     })
     .sort(
       (a, b) =>

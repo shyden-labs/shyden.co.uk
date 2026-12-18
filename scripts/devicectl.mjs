@@ -113,7 +113,7 @@ export function pickIphone(raw, udid) {
     return {
       absence:
         `expected \`xcrun devicectl list devices --json-output -\` to print JSON on stdout -- got: ` +
-        `${raw.slice(0, 300)}`,
+        raw.slice(0, 300),
     };
   }
   const devices = parsed?.result?.devices;

@@ -25,7 +25,9 @@ export interface WalkStopDeps {
 export function processWalkStopDeps(): WalkStopDeps {
   return {
     stopFile: process.env[STOP_FILE_ENV],
-    writeFile: (file, text) => writeFileSync(file, text),
+    writeFile: (file, text) => {
+      writeFileSync(file, text);
+    },
     kill: (pid, signal) => process.kill(pid, signal),
     runnerPid: process.ppid,
   };

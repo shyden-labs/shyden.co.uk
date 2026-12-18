@@ -82,7 +82,7 @@ describe('closeAllBut', () => {
 
   it('a tab that refuses to close does not stop the others closing', async () => {
     const { context, open } = phone(['stuck', 'test']);
-    const stuck = open[0]!;
+    const stuck = open[0];
     stuck.close = async () => {
       throw new Error('Target closed');
     };

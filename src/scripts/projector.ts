@@ -303,10 +303,9 @@ export function renderProjector(
     for (const group of groups) group.classList.add('revealing');
     groups.forEach((group, i) => {
       revealTimers.push(
-        window.setTimeout(
-          () => group.classList.add('revealed'),
-          i * REVEAL_STEP_MS,
-        ),
+        window.setTimeout(() => {
+          group.classList.add('revealed');
+        }, i * REVEAL_STEP_MS),
       );
     });
   };

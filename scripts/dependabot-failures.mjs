@@ -173,6 +173,8 @@ if (import.meta.main) {
     process.exit(2);
   }
   await report(github(), new Date())
-    .then((done) => console.log(done))
+    .then((done) => {
+      console.log(done);
+    })
     .catch((error) => die(messageOf(error)));
 }

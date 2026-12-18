@@ -192,7 +192,11 @@ describe('a unit test connects to nothing off this machine', () => {
       );
       expect(body).toBe('stood in');
     } finally {
-      await new Promise<void>((done) => server.close(() => done()));
+      await new Promise<void>((done) =>
+        server.close(() => {
+          done();
+        }),
+      );
     }
   });
 });

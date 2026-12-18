@@ -225,7 +225,11 @@ describe('a count that cannot be read is a failure, never a zero', () => {
       closed.listen(0, '127.0.0.1', resolve),
     );
     const port = (closed.address() as AddressInfo).port;
-    await new Promise<void>((resolve) => closed.close(() => resolve()));
+    await new Promise<void>((resolve) =>
+      closed.close(() => {
+        resolve();
+      }),
+    );
     await expectFailedQuietly(
       await run([], { CLOUDFLARE_API_BASE: `http://127.0.0.1:${port}` }),
     );

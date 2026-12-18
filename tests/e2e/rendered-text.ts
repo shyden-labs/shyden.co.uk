@@ -56,9 +56,9 @@ export const scan = (text: string) =>
  */
 export const renderedText = (page: Page) =>
   page.evaluate(() => {
-    document
-      .querySelectorAll('[hidden]')
-      .forEach((el) => el.removeAttribute('hidden'));
+    document.querySelectorAll('[hidden]').forEach((el) => {
+      el.removeAttribute('hidden');
+    });
     document
       .querySelectorAll('details')
       .forEach((details) => (details.open = true));

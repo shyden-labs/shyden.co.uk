@@ -386,9 +386,9 @@ describe('writeLedger: a write is whole or not at all (AC3)', () => {
         throw new Error('disk full');
       },
     };
-    expect(() => writeLedger(failing, LEDGER, { [DAY]: 9 }, ME.pid)).toThrow(
-      'disk full',
-    );
+    expect(() => {
+      writeLedger(failing, LEDGER, { [DAY]: 9 }, ME.pid);
+    }).toThrow('disk full');
     expect(disk.files.get(LEDGER)).toBe(at({ [DAY]: 5 })[LEDGER]);
   });
 

@@ -516,8 +516,9 @@ for (const { order, when } of ORDERS) {
       await openEvidencePage(page, testInfo, { order });
       await toggleAndWait(page, TITLES[0]);
       await page.evaluate(
-        ({ doc, body }) =>
-          (window as StandInWindow).__dbStandIn.remoteWrite(doc, body),
+        ({ doc, body }) => {
+          (window as StandInWindow).__dbStandIn.remoteWrite(doc, body);
+        },
         { doc: DOC, body: signedOff(TITLES.slice(0, 2))[DOC] ?? {} },
       );
       await expect(
@@ -1585,9 +1586,9 @@ test.describe('the stand-in store, on a phone that keeps one profile from run to
       const db = await (window as StandInWindow).claude.use('db');
       if (!db) throw new Error('use resolved null');
       return new Promise<string>((resolve) =>
-        db
-          .doc('stand-in/self-test')
-          .onSnapshot((snap) => resolve(snap.exists ? 'exists' : 'absent')),
+        db.doc('stand-in/self-test').onSnapshot((snap) => {
+          resolve(snap.exists ? 'exists' : 'absent');
+        }),
       );
     });
 

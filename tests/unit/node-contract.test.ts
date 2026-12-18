@@ -72,7 +72,7 @@ const exactNodeVersion = (content: string): string => {
     throw new Error(
       `${PIN} must hold exactly one FROM node:x.y.z@sha256:<digest> line, not ${JSON.stringify(content.trim())}`,
     );
-  return found[0]!;
+  return found[0];
 };
 
 /** The pinned release's major. */

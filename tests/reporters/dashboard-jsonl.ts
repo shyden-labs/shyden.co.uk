@@ -129,7 +129,7 @@ export class DashboardLog {
    */
   private stop(what: string, consequence: string, cause: unknown): void {
     this.failed = true;
-    // eslint-disable-next-line no-console -- deliberate, one-time, visible failure notice; see the module doc
+
     console.error(
       `[${this.reporter}] failed to ${what} -- the live dashboard ${consequence} ` +
         `"${this.group}" group this run, but the test run itself is unaffected: ${(cause as Error).message}`,

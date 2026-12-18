@@ -42,7 +42,9 @@ export async function emulateTheme(page: Page, theme: Theme): Promise<void> {
  * page's own script reads it before the first paint.
  */
 export async function saveTheme(page: Page, theme: Theme): Promise<void> {
-  await page.evaluate((value) => localStorage.setItem('theme', value), theme);
+  await page.evaluate((value) => {
+    localStorage.setItem('theme', value);
+  }, theme);
   await page.reload();
 }
 

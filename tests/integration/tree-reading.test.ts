@@ -71,7 +71,7 @@ describe('the tree reading is what git says now (#631)', () => {
       Object.fromEntries(asked.map((path) => [path, ignored.has(path)])),
     );
     const kept = asked.filter((path) => !ignored.has(path));
-    const wrong = kept.filter((path) => answers[path] !== false);
+    const wrong = kept.filter((path) => answers[path]);
     expect(searched(wrong, { of: kept, what: 'unignored questions' })).toEqual(
       [],
     );

@@ -531,7 +531,7 @@ describe('waitUntilMoved', () => {
   it('returns as soon as a sample differs from the one before the input', async () => {
     const shapes = ['a', 'a', 'a', 'b'];
     let read = 0;
-    const result = await waitUntilMoved(async () => shapes[read++]!, 'a', {
+    const result = await waitUntilMoved(async () => shapes[read++], 'a', {
       gapMs: 16,
       ceilingMs: 1_000,
       clock: testClock(),
@@ -556,7 +556,7 @@ describe('waitUntilMoved', () => {
     // had not begun; that change once ended the wait as if it had.
     const tops = [-762, -761, -761, -400];
     let read = 0;
-    const result = await waitUntilMoved(async () => tops[read++]!, -762, {
+    const result = await waitUntilMoved(async () => tops[read++], -762, {
       gapMs: 16,
       ceilingMs: 1_000,
       clock: testClock(),
@@ -580,7 +580,7 @@ describe('waitUntilStill', () => {
   it('is still once six samples in a row match the one before', async () => {
     const shapes = ['a', 'b', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'x'];
     let read = 0;
-    const result = await waitUntilStill(async () => shapes[read++]!, {
+    const result = await waitUntilStill(async () => shapes[read++], {
       gapMs: 16,
       ceilingMs: 3_000,
       clock: testClock(),
@@ -592,7 +592,7 @@ describe('waitUntilStill', () => {
   it('starts the count again when the shape moves', async () => {
     const shapes = ['a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'b'];
     let read = 0;
-    const result = await waitUntilStill(async () => shapes[read++]!, {
+    const result = await waitUntilStill(async () => shapes[read++], {
       gapMs: 10,
       ceilingMs: 3_000,
       clock: testClock(),
@@ -865,7 +865,7 @@ describe('scrollOver', () => {
     expect(
       touches.every(([method]) => method === 'Input.dispatchTouchEvent'),
     ).toBe(true);
-    expect(touches[0]![1]).toEqual({
+    expect(touches[0][1]).toEqual({
       type: 'touchStart',
       touchPoints: [{ x: 140, y: 320 }],
     });

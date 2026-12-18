@@ -68,11 +68,14 @@ const expectFaded = (page: import('@playwright/test').Page) =>
   expect.soft(bar(page)).toHaveClass(/faded/, { timeout: 15000 });
 
 /** Fails, naming why, on an engine with no element fullscreen to race (#1048). */
-const expectElementFullscreen = async (page: import('@playwright/test').Page) =>
+const expectElementFullscreen = async (
+  page: import('@playwright/test').Page,
+) => {
   expect(
     await page.evaluate(() => 'requestFullscreen' in Element.prototype),
     'this engine has no element fullscreen (Element.prototype.requestFullscreen), so there is no grant to race',
   ).toBe(true);
+};
 
 /**
  * Wait until the page can actually be clicked again after leaving the board.
@@ -376,11 +379,11 @@ test.describe('the projector view', () => {
           (window as unknown as { __tidyUpRace: { race: Race } }).__tidyUpRace
             .race,
       );
-    await page.evaluate(() =>
+    await page.evaluate(() => {
       (
         window as unknown as { __tidyUpRace: { landFirst: () => void } }
-      ).__tidyUpRace.landFirst(),
-    );
+      ).__tidyUpRace.landFirst();
+    });
     await page.waitForFunction(
       () =>
         (window as unknown as { __tidyUpRace: { race: Race } }).__tidyUpRace
@@ -416,11 +419,11 @@ test.describe('the projector view', () => {
       description: String(reopened),
     });
 
-    await page.evaluate(() =>
+    await page.evaluate(() => {
       (
         window as unknown as { __tidyUpRace: { releaseExit: () => void } }
-      ).__tidyUpRace.releaseExit(),
-    );
+      ).__tidyUpRace.releaseExit();
+    });
     await page.waitForFunction(() => document.fullscreenElement === null);
     test.info().annotations.push({
       type: 'open-after-exit',

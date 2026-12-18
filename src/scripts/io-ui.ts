@@ -426,8 +426,12 @@ export function renderIo(
       return;
     }
     askToReplace(current);
-    confirmYes.onclick = () => applyImport(outcome.roster, outcome.className);
-    confirmNo.onclick = () => clearPanels();
+    confirmYes.onclick = () => {
+      applyImport(outcome.roster, outcome.className);
+    };
+    confirmNo.onclick = () => {
+      clearPanels();
+    };
   });
 
   exportRoster.addEventListener('click', () => {
@@ -582,15 +586,16 @@ export function renderIo(
     };
     window.addEventListener('message', onMessage);
 
-    const timer = window.setTimeout(
-      () => finish(t.ioHandoverTimedOut),
-      HANDOVER_TIMEOUT_MS,
-    );
+    const timer = window.setTimeout(() => {
+      finish(t.ioHandoverTimedOut);
+    }, HANDOVER_TIMEOUT_MS);
   };
 
-  destinations.forEach(({ code, nativeName, choice }) =>
-    choice.addEventListener('click', () => sendTo(code, nativeName)),
-  );
+  destinations.forEach(({ code, nativeName, choice }) => {
+    choice.addEventListener('click', () => {
+      sendTo(code, nativeName);
+    });
+  });
 
   // The receiver. Runs on EVERY page load, but asks only when the hash says
   // a handover is expected AND there is an opener to ask -- a page opened

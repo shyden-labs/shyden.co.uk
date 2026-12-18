@@ -896,22 +896,27 @@ describe('parseRoster', () => {
  * content.
  */
 describe('detectLocale', () => {
-  it('recognises an English file', () =>
-    expect(detectLocale('number,name,sex\n1,Ana,F\n')).toBe('en'));
+  it('recognises an English file', () => {
+    expect(detectLocale('number,name,sex\n1,Ana,F\n')).toBe('en');
+  });
 
-  it('recognises an Indonesian file', () =>
-    expect(detectLocale('nomor,nama,jenis kelamin\n1,Ana,P\n')).toBe('id'));
+  it('recognises an Indonesian file', () => {
+    expect(detectLocale('nomor,nama,jenis kelamin\n1,Ana,P\n')).toBe('id');
+  });
 
-  it('recognises one by its class comment alone', () =>
-    expect(detectLocale('# Kelas: 7B\nnomor\n1\n')).toBe('id'));
+  it('recognises one by its class comment alone', () => {
+    expect(detectLocale('# Kelas: 7B\nnomor\n1\n')).toBe('id');
+  });
 
-  it('returns null for something that is neither', () =>
-    expect(detectLocale('foo,bar\n1,2\n')).toBe(null));
+  it('returns null for something that is neither', () => {
+    expect(detectLocale('foo,bar\n1,2\n')).toBe(null);
+  });
 
   // The header row is the FIRST non-comment record. A student called
   // "nomor" sits in a data row and must not vote.
-  it('is not confused by a name that looks like a header', () =>
-    expect(detectLocale('number,name\n1,nomor\n')).toBe('en'));
+  it('is not confused by a name that looks like a header', () => {
+    expect(detectLocale('number,name\n1,nomor\n')).toBe('en');
+  });
 
   it('recognises a file this codebase itself wrote, both ways', () => {
     // Not a hand-typed sample: the real serialiser's output, so detection
@@ -942,15 +947,18 @@ describe('detectLocale', () => {
     expect(detectLocale(`${word},x\nF,1\n`)).toBe('vi');
   });
 
-  it('returns null for an empty file rather than guessing', () =>
-    expect(detectLocale('')).toBe(null));
+  it('returns null for an empty file rather than guessing', () => {
+    expect(detectLocale('')).toBe(null);
+  });
 
-  it('reads a BOM and CRLF file the same as a plain one', () =>
-    expect(detectLocale('﻿nomor,nama\r\n1,Ana\r\n')).toBe('id'));
+  it('reads a BOM and CRLF file the same as a plain one', () => {
+    expect(detectLocale('﻿nomor,nama\r\n1,Ana\r\n')).toBe('id');
+  });
 
   // Case and padding, the same tolerance `parseRoster` gives headers.
-  it('tolerates case and padding in the headers', () =>
-    expect(detectLocale(' Nomor , Nama \n1,Ana\n')).toBe('id'));
+  it('tolerates case and padding in the headers', () => {
+    expect(detectLocale(' Nomor , Nama \n1,Ana\n')).toBe('id');
+  });
 });
 
 describe('importFile — the wrong language, refused with a way forward', () => {

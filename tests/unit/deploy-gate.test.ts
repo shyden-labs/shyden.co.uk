@@ -232,7 +232,7 @@ describe('the dev deploy gate only skips the suite for bytes that passed it', ()
       }),
       decideDeploy(sound([])),
     ];
-    expect(refusals.every((r) => r.deploy === false)).toBe(true);
+    expect(refusals.every((r) => !r.deploy)).toBe(true);
     for (const r of refusals)
       expect(r.reason.trim().length).toBeGreaterThan(20);
   });

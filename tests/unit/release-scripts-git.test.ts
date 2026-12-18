@@ -43,7 +43,9 @@ afterEach(() => {
 describe('the release scripts read git by its full path (#1275)', () => {
   it("release-inventory --tests lists git's tracked specs", async () => {
     runAs('release-inventory.mjs', '--tests');
-    expect(() => releaseInventory()).toThrow('the stand-in git stops here');
+    expect(() => {
+      releaseInventory();
+    }).toThrow('the stand-in git stops here');
     expect(calls[0]).toEqual({
       command: GIT,
       args: ['ls-files', '-z', '--', 'tests/e2e/*.spec.ts'],

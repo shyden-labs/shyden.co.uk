@@ -103,7 +103,12 @@ describe('waitUntil: the timeout bounds the whole wait', () => {
 
   it('takes a slow answer that arrives in time', async () => {
     const answer = await waitUntil(
-      () => new Promise((resolve) => setTimeout(() => resolve('late'), 20)),
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            resolve('late');
+          }, 20),
+        ),
       { timeoutMs: 1_000, describe: 'a slow answer' },
     );
     expect(answer).toBe('late');

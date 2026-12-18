@@ -77,7 +77,9 @@ describe('the pre-push hook', () => {
   });
 
   it('exists and is executable', () => {
-    expect(() => accessSync(HOOK, constants.X_OK)).not.toThrow();
+    expect(() => {
+      accessSync(HOOK, constants.X_OK);
+    }).not.toThrow();
   });
 
   it('invokes exactly the checks the laptop may run', () => {

@@ -393,9 +393,13 @@ function conditionalAncestors(
         `job '${from}' needs '${id}', which the workflow does not define`,
       );
     if (upstream.condition !== undefined) conditional.push(id);
-    upstream.needs.forEach((need) => visit(need, id));
+    upstream.needs.forEach((need) => {
+      visit(need, id);
+    });
   };
-  job.needs.forEach((need) => visit(need, job.id));
+  job.needs.forEach((need) => {
+    visit(need, job.id);
+  });
   return conditional;
 }
 

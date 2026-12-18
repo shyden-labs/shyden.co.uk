@@ -42,7 +42,9 @@ describe('the harness prunes the cache it writes', () => {
     cachePath = join(dir, 'src', 'lib', 'i18n', '.translations.json');
     mkdirSync(dirname(cachePath), { recursive: true });
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   /**
    * zh with a draft for every sentence the catalogues send and the two retired

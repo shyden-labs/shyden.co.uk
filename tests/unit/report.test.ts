@@ -506,7 +506,7 @@ describe('matching a quote (spec 5)', () => {
   });
 
   it('rule 3 needs two characters of fixed wording (clarification 6)', () => {
-    const slotsOnly = { display: `${ELLIPSIS}`, runs: ['', ''] };
+    const slotsOnly = { display: ELLIPSIS, runs: ['', ''] };
     const oneLetter = { display: `a${ELLIPSIS}`, runs: ['a', ''] };
     const worded = { display: `ab${ELLIPSIS}`, runs: ['ab', ''] };
     expect(matchesForm('anything at all', slotsOnly, 'vi')).toBe(false);

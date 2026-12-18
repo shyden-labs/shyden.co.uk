@@ -129,7 +129,9 @@ const counters = new Map<string, number>();
  * would number the second case's first shot `02`, and the assertion would then
  * be describing test order rather than the journey.
  */
-export const resetDeviceCaptureCounters = (): void => counters.clear();
+export const resetDeviceCaptureCounters = (): void => {
+  counters.clear();
+};
 
 /**
  * Record one assertion as an image plus a manifest line.

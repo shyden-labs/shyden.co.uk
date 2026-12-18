@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"><script>(() => {
+  const root = document.documentElement;
+  const os = matchMedia('(prefers-color-scheme: dark)');
+  const saved = () => {
+    try {
+      const theme = localStorage.getItem('theme');
+      return theme === 'light' || theme === 'dark' ? theme : null;
+    } catch {
+      return null;
+    }
+  };
+  const apply = () => {
+    const theme = saved();
+    if (theme) root.dataset.theme = theme;
+    else delete root.dataset.theme;
+  };
+  const showing = () => root.dataset.theme ?? (os.matches ? 'dark' : 'light');
+  const press = () => {
+    for (const toggle of document.querySelectorAll('[data-theme-toggle]'))
+      toggle.setAttribute('aria-pressed', String(showing() === 'dark'));
+  };
+  apply();
+  root.dataset.themeSwitch = '';
+  document.addEventListener('DOMContentLoaded', press);
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (!event.target.closest('[data-theme-toggle]')) return;
+    const theme = showing() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = theme;
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {}
+    press();
+  });
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    apply();
+    press();
+  });
+  os.addEventListener?.('change', press);
+})();
+</script><title>Your support conversation — Shyden</title><meta name="description" content="Your support conversation"><meta name="robots" content="noindex"><meta property="og:type" content="website"><meta property="og:title" content="Your support conversation — Shyden"><meta property="og:description" content="Your support conversation"><meta property="og:image" content="https://shyden.co.uk/previews/en/home.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Your support conversation — Shyden"><meta property="og:locale" content="en_GB"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/_astro/BaseLayout.C8U3QvFJ.css"><style>.wrap[data-astro-cid-uzvglopp]{max-width:var(--maxw);padding:4rem var(--space);margin:0 auto}
+shydesk-support{--shydesk-font:var(--font-body);--shydesk-text:var(--ink);--shydesk-background:var(--surface);--shydesk-accent:var(--accent);--shydesk-accent-text:var(--on-accent);--shydesk-border:var(--border-strong);--shydesk-error:var(--danger);display:block}
+</style></head><body><a class="skip-link" href="#main">Skip to content</a><header data-astro-cid-nen7h5rs><div class="bar" data-astro-cid-nen7h5rs><a class="wordmark" href="/" data-astro-cid-nen7h5rs>Shyden</a><details class="menu" data-astro-cid-nen7h5rs><summary aria-label="Toggle navigation menu" aria-controls="primary-nav" data-astro-cid-nen7h5rs><span class="bars" data-astro-cid-nen7h5rs></span></summary></details><div class="controls" data-astro-cid-nen7h5rs><button type="button" class="theme-switch" data-theme-toggle aria-label="Dark mode" data-astro-cid-hds7qqbe><svg class="moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" data-astro-cid-hds7qqbe><path fill="currentColor" d="M20.4 14.1A8.6 8.6 0 1 1 9.9 3.6a7.5 7.5 0 0 0 10.5 10.5Z" data-astro-cid-hds7qqbe></path></svg><svg class="sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" data-astro-cid-hds7qqbe><circle fill="currentColor" cx="12" cy="12" r="4.5" data-astro-cid-hds7qqbe></circle><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" data-astro-cid-hds7qqbe></path></svg></button></div><nav id="primary-nav" data-astro-cid-nen7h5rs><a href="/#shytalk" data-astro-cid-nen7h5rs>ShyTalk</a><a href="/#yawelo-idle" data-astro-cid-nen7h5rs>Yawelo Idle</a><a href="/#tools" data-astro-cid-nen7h5rs>Tools</a><a href="/support" data-astro-cid-nen7h5rs>Contact</a></nav></div></header><main id="main" tabindex="-1"><section class="wrap" data-astro-cid-uzvglopp><h1 data-astro-cid-uzvglopp>Your support conversation</h1><shydesk-support product="shyden-co-uk" view="ticket" lang="en"></shydesk-support><script src="https://shydesk.dpdns.org/embed.js" defer></script></section></main><footer id="contact-legal" data-astro-cid-jo6i4kqk><div class="inner" data-astro-cid-jo6i4kqk><p class="legal-links" data-astro-cid-jo6i4kqk><a href="/privacy/" data-astro-cid-jo6i4kqk>Privacy</a></p></div></footer></body></html>

@@ -31,7 +31,11 @@ export interface TravelOptions {
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const nextFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => {
+      resolve();
+    }),
+  );
 
 type Stop = 'finish' | 'superseded';
 
@@ -49,8 +53,9 @@ const contentSpan = (el: HTMLElement): Span => {
 /** Resolves when the signal fires, with which way out it asked for. */
 const stopped = (signal: AbortSignal): Promise<Stop> =>
   new Promise((resolve) => {
-    const read = () =>
+    const read = () => {
       resolve(signal.reason === 'superseded' ? 'superseded' : 'finish');
+    };
     if (signal.aborted) read();
     else signal.addEventListener('abort', read, { once: true });
   });
@@ -184,9 +189,13 @@ async function seatInTurn(
     });
   });
   const first = await Promise.race([seated, stop]);
-  timers.forEach((id) => clearTimeout(id));
+  timers.forEach((id) => {
+    clearTimeout(id);
+  });
   if (first === 'superseded') return 'superseded';
-  rows.forEach((_, i) => seat(i));
+  rows.forEach((_, i) => {
+    seat(i);
+  });
   fold(o, false);
   return 'dealt';
 }

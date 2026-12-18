@@ -19,7 +19,9 @@ const SCRIPT = fileURLToPath(
 
 describe('run before a merge, it answers in its exit status', () => {
   const dir = mkdtempSync(join(tmpdir(), 'signoff-status-'));
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const fileOf = (name: string, text: string): string => {
     const path = join(dir, name);
     writeFileSync(path, text);

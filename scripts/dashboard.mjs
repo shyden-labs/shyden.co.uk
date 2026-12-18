@@ -314,7 +314,7 @@ function tick() {
     // The tailer must survive a bad tick (a half-written file, a transient
     // fs error) and keep serving whatever it already knows -- this process
     // going quiet on one file must never mean the whole dashboard dies.
-    // eslint-disable-next-line no-console
+
     console.error(`[dashboard] tick failed (continuing): ${stackOf(error)}`);
   } finally {
     setTimeout(tick, POLL_MS);
@@ -589,7 +589,7 @@ async function main() {
       // A request handler throwing must not take the process down --
       // this server has to keep serving every other client and every
       // later tick regardless of one bad request.
-      // eslint-disable-next-line no-console
+
       console.error(
         `[dashboard] request handler failed (continuing): ${stackOf(error)}`,
       );
@@ -606,16 +606,16 @@ async function main() {
     server.once('error', reject);
     // Loopback only: the run is readable with no login, and the laptop is
     // often on a shared network (#390 F43).
-    server.listen(PORT, '127.0.0.1', () => resolve(undefined));
+    server.listen(PORT, '127.0.0.1', () => {
+      resolve(undefined);
+    });
   });
 
-  // eslint-disable-next-line no-console
   console.log(`[dashboard] listening on http://localhost:${PORT}/`);
   tick();
 
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
-      // eslint-disable-next-line no-console
       console.log(`[dashboard] received ${signal}, shutting down`);
       // `server.close()` alone stops accepting NEW connections and frees
       // the port almost immediately (which is all killByPort's own

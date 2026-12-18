@@ -83,11 +83,11 @@ export const RENDERED_TEXT_CHECKS: readonly PageCheck[] = [
       // one paints nothing (RT3). Not the header's two: they are menus that
       // drop OVER the page, and a covered line is not one anybody reads as
       // touching.
-      await page.evaluate(() =>
+      await page.evaluate(() => {
         document
           .querySelectorAll<HTMLDetailsElement>('details:not(header details)')
-          .forEach((details) => (details.open = true)),
-      );
+          .forEach((details) => (details.open = true));
+      });
       const width = await page.evaluate(
         () => document.documentElement.clientWidth,
       );
