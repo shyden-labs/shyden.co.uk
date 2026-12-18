@@ -1,9 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runGate } from '../../src/lib/edge/gate.ts';
-import {
-  DEV_DOOR_HOST,
-  EMBED_AUDIENCES,
-} from '../../src/lib/edge/dev-door.ts';
+import { DEV_DOOR_HOST, EMBED_AUDIENCES } from '../../src/lib/edge/dev-door.ts';
 import { PASS_COOKIE, SIGNIN_ORIGIN } from '../../scripts/dev-pass/door.ts';
 import { mintPass, type SigningKey } from '../../scripts/dev-pass/pass.ts';
 
