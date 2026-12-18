@@ -219,9 +219,17 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         }
         const r = rect();
         if (arg === undefined)
-          return [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(
-            ',',
-          );
+          return [
+            r.x,
+            r.y,
+            r.width,
+            r.height,
+            0,
+            VIEW.height,
+            0,
+            scrollY,
+            maxScroll,
+          ].join(',');
         const point = {
           x: r.x + (arg.offset ? arg.offset.x : r.width / 2),
           y: r.y + (arg.offset ? arg.offset.y : r.height / 2),
