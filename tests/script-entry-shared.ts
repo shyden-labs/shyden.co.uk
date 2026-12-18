@@ -41,13 +41,6 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     status: 2,
     says: 'usage: node scripts/commit-status.mjs',
   },
-  // Without a project to set it prints its usage and refuses before any
-  // request reaches Cloudflare (#907, #1258).
-  'pages-runtime.mjs': {
-    args: [],
-    status: 2,
-    says: 'usage: node scripts/pages-runtime.mjs',
-  },
   // It takes no arguments, and refuses one before it reads the run or asks
   // GitHub anything (#725, #1258).
   // Without a before and an after commit it prints its usage and refuses (#1375).
@@ -61,11 +54,11 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     status: 2,
     says: 'usage: node scripts/deploy-failure.mjs',
   },
-  // Without a command and a project it prints its usage and refuses (#748).
-  'pages.mjs': {
+  // Without a command and a Worker it prints its usage and refuses (#748).
+  'worker-deployments.mjs': {
     args: [],
     status: 2,
-    says: 'usage: node scripts/pages.mjs',
+    says: 'usage: node scripts/worker-deployments.mjs',
   },
   // Without a directory to scan it prints its usage and refuses (#1040).
   'placeholders.mjs': {
@@ -179,17 +172,11 @@ export const PROBES: Readonly<Record<string, Probe>> = {
   // With no engine it could read nothing back, so it refuses before any
   // request (#95) -- and a skipped `main()` would exit 0 in silence.
   // Without a database to read it has nothing to review, so it refuses with
-  // the usage before it reaches for wrangler or the network (#348).
+  // the usage before it reaches for cf or the network (#348).
   'reports-review.mjs': {
     args: [],
     status: 2,
     says: 'usage: npm run reports:review <shyden-reports-dev|shyden-reports>',
-  },
-  // Refuses before it reads a file, so no Pages API answer is needed (#406).
-  'rollback-target.mjs': {
-    args: [],
-    status: 1,
-    says: 'usage: node scripts/rollback-target.mjs',
   },
   'i18n-back-translate.mjs': {
     args: [],

@@ -16,6 +16,7 @@ import {
   REVIEW_DATABASES,
   REVIEW_SELECT,
   catalogueText,
+  cfQuery,
   databaseFrom,
   escaped,
   needsBackTranslation,
@@ -61,6 +62,20 @@ describe('the one command it builds only reads (AC5)', () => {
   // Stand-in (#822): the review's one statement only reads. Its columns,
   // order and the command around it are the logs suite's
   // (tests/logs/report-review.test.ts).
+  it('stand-in: each database is queried by its own id, in its own account (#1419)', () => {
+    for (const database of REVIEW_DATABASES) {
+      const { args, env } = cfQuery(database);
+      expect(args.slice(0, 2)).toEqual(['d1', 'query']);
+      expect(args[2]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(env.CLOUDFLARE_ACCOUNT_ID).toMatch(/^[0-9a-f]{32}$/);
+    }
+    const [dev, prod] = REVIEW_DATABASES.map(cfQuery);
+    expect(dev.args[2]).not.toBe(prod.args[2]);
+    expect(dev.env.CLOUDFLARE_ACCOUNT_ID).not.toBe(
+      prod.env.CLOUDFLARE_ACCOUNT_ID,
+    );
+  });
+
   it('stand-in: the one statement it runs only reads', () => {
     expect(REVIEW_SELECT).toMatch(/^SELECT /);
     expect(REVIEW_SELECT).not.toMatch(
@@ -77,14 +92,12 @@ describe('the one command it builds only reads (AC5)', () => {
       ),
     ].map(([, callee]) => callee);
     expect(starts).toEqual(['execFileSync']);
-    expect(code).toMatch(
-      /execFileSync\(\s*WRANGLER,\s*wranglerArgs\(database\)/,
-    );
+    expect(code).toMatch(/execFileSync\(\s*CF,\s*query\.args\b/);
   });
 });
 
 describe('a stored row is checked before it is printed (AC2)', () => {
-  it('reads the rows wrangler prints, keys decoded', () => {
+  it('reads the rows cf prints, keys decoded', () => {
     expect(row({ keys: '["site.report.open","greet"]' })).toEqual({
       ...stored(),
       keys: ['site.report.open', 'greet'],

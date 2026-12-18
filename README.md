@@ -30,7 +30,7 @@ fetches one.
 ## Tech
 
 - **[Astro](https://astro.build)** static site generator.
-- **Cloudflare Pages** hosting, deployed by `wrangler` from CI.
+- **Cloudflare Workers** hosting (the Astro Cloudflare adapter), deployed by `cf` from CI.
 - Fonts self-hosted via `@fontsource`; sound effects self-hosted in
   `src/assets/sfx/`. **No third-party requests at runtime.**
 - Node **26**, the exact release in `docker/node/Dockerfile`, which Dependabot bumps. Formatting by Prettier.
@@ -53,24 +53,23 @@ you, with your environment — in CI, that means with the repo's secrets in reac
 | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `fsevents` | `install` | Compiles the native macOS file-watching binding Vitest and the dev server use for fast reloads. Darwin-only; a no-op elsewhere. |
 
-Three are denied, each for a stated reason (`DENIED` in `tests/unit/install-scripts.test.ts`):
+Two are denied, each for a stated reason (`DENIED` in `tests/unit/install-scripts.test.ts`):
 
-| Package        | Script        | Why it is denied                                                                                                                                                                                                               |
-| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `esbuild`      | `postinstall` | It only swaps the JavaScript launcher for the platform binary. Astro and Vite call the binary through esbuild's JS API, so nothing starts the launcher; a hand-typed `esbuild --version` takes 234 ms instead of 43 ms (#987). |
-| `workerd`      | `postinstall` | The same swap for the Workers runtime: `wrangler` and miniflare start the binary `require('workerd')` names, never the launcher (#987).                                                                                        |
-| `@scarf/scarf` | `postinstall` | Install telemetry: it reports each install to Scarf (#781).                                                                                                                                                                    |
+| Package        | Script        | Why it is denied                                                                                                                                                 |
+| -------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workerd`      | `postinstall` | It only swaps the JavaScript launcher for the Workers runtime binary: `cf` and miniflare start the binary `require('workerd')` names, never the launcher (#987). |
+| `@scarf/scarf` | `postinstall` | Install telemetry: it reports each install to Scarf (#781).                                                                                                      |
 
 CI goes further: every workflow runs `npm ci --ignore-scripts`, so no
 dependency's script runs there at all (SonarCloud S6505, #987).
 
-Entries are pinned to a version (`esbuild@0.28.1`, not `esbuild`) for the same
+Entries are pinned to a version (`workerd@1.20261216.1`, not `workerd`) for the same
 reason actions are pinned to a SHA rather than a tag: a grant to a _name_ is a
 grant to every future release of that package, approved by nobody. A Dependabot
 bump therefore fails `tests/unit/install-scripts.test.ts` until someone
 re-approves or re-denies — that failure is the review, and it is the point.
 
-    npm install-scripts approve esbuild    # then read the diff
+    npm install-scripts approve <package>  # then read the diff
 
 **Read the diff every time.** On npm 11.19 `npm install-scripts approve
 --dry-run` edits `package.json` regardless of the flag.
@@ -95,7 +94,7 @@ Two further Playwright suites verify the **deployed** sites:
 
 Every pull request also runs both against its own build first
 (`npm run test:sanity`, the `sanity-on-build` job, #335). Only the tests tagged
-`@deployed-only`, which need a Pages Function or a real database, wait for the
+`@deployed-only`, which need a deployed host or its real database, wait for the
 deploy.
 
 The device gauntlet does **not** run in CI (no phones there), and does not cover
@@ -172,12 +171,14 @@ succeeded.
 
 `tests/guards/pipeline-wiring.test.ts` holds this shape up. It exists because the
 dev sanity suite and its config were both written and then referenced by nothing
-in CI, so "deployed to dev" only meant `wrangler` had not errored.
+in CI, so "deployed to dev" only meant the deploy had not errored.
 
 ## Hosting
 
-- Cloudflare Pages project `shyden-site`. Build: `npm run build`, output `dist`,
-  Node 24.
+- Cloudflare Worker `shyden-site` (dev: `shyden-site-dev`, test:
+  `shyden-site-test`), set in `cloudflare.config.ts`. Build: `npm run build --
+--mode <env>`, output `.cloudflare/output/`, deployed with `cf deploy
+--prebuilt --mode <env>`.
 - Custom domain `shyden.co.uk`. The products have their own: `shytalk.app` and
   `yaweloidle.com`.
 - The outbound product links are env-derived (`PUBLIC_SHYTALK_URL`,

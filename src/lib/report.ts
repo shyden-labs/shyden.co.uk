@@ -4,7 +4,7 @@
  * endpoint.
  *
  * ONE HOME (spec 4.2). The footer imports this at build time for its
- * `<datalist>`, and the Pages Functions import it at run time to validate a
+ * `<datalist>`, and the Worker imports it at run time to validate a
  * report, so what is offered and what is accepted cannot drift apart. It is
  * site-safe: it must never import a CLI-only module (`cli-only.test.ts`),
  * and it runs on workerd, so no Node API either.
@@ -446,7 +446,7 @@ export type Outcome =
   | 'form-full'
   | 'connection-full';
 
-/** The Pages Functions' `env`: absent `REPORTS` is a real failure, reported as such. */
+/** The Worker's `env`: absent `REPORTS` is a real failure, reported as such. */
 export interface ReportEnv extends LimitsEnv {
   readonly REPORTS?: ReportsDatabase;
   readonly REPORT_COUNTER_SECRET?: string;

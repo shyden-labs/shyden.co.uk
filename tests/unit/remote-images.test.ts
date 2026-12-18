@@ -227,8 +227,14 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
  * experimental collection flags, the image domains/remotePatterns schema
  * unchanged. internal-helpers moved to 0.14.0: in remote.js only the
  * default-port lookup now lower-cases the protocol.
+ * Re-read on 7.5.1 (2026-12-19, Dependabot #1446): the whole package was
+ * compared with 7.5.0. Everything under dist/assets and dist/core/config is
+ * byte for byte the same, on the same internal-helpers 0.14.0; only the CLI,
+ * the content layer, the dev server and the version strings changed.
+ * Re-read on 7.5.2 (2026-12-19, #1419): compared whole again; dist/assets
+ * and dist/core/config are 7.5.1's byte for byte, on internal-helpers 0.14.0.
  */
-const ASTRO_READ = '7.5.0';
+const ASTRO_READ = '7.5.2';
 
 describe('the path into http-cache-semantics is the one #457 read', () => {
   it('only astro depends on http-cache-semantics', () => {

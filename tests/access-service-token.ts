@@ -1,7 +1,7 @@
 /**
  * The Cloudflare Access service token as the request headers Access reads
  * (#782). Access swaps them for the signed `Cf-Access-Jwt-Assertion` that
- * `functions/_lib/access.js` checks. The pair lives in the `prod` environment,
+ * `src/lib/edge/access.js` checks. The pair lives in the `prod` environment,
  * so only a job in that environment has it; a run without it stops here,
  * naming what is missing, instead of meeting a bare 403 from production.
  */

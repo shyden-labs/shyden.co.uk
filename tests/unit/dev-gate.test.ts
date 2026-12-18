@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { onRequest } from '../../functions/_middleware.js';
+import { runGate } from '../../src/lib/edge/gate.ts';
 import {
   DEV_DOOR_HOST,
   DEV_PASS_KEYS,
   passKeys,
-} from '../../functions/_lib/dev-door.ts';
+} from '../../src/lib/edge/dev-door.ts';
 import {
   PASS_COOKIE,
   PASS_HEADER,
@@ -14,7 +14,7 @@ import { mintPass, type SigningKey } from '../../scripts/dev-pass/pass.ts';
 
 /**
  * dev.shyden.co.uk is gated by the DEV pass (#1262 AC2,
- * shyden-labs/repo-template#207): the Pages middleware runs the shared door
+ * shyden-labs/repo-template#207): the Worker's gate runs the shared door
  * before anything is served, and the Basic Auth password is gone. `next` is a
  * mock, so its call count proves what got through.
  */
@@ -22,8 +22,8 @@ import { mintPass, type SigningKey } from '../../scripts/dev-pass/pass.ts';
 const NO_INDEX = 'noindex, nofollow, noarchive';
 let key: SigningKey;
 let testKeys: string;
-const gate = (context: Parameters<typeof onRequest>[0]) =>
-  onRequest({ ...context, env: { DEV_PASS_KEYS: testKeys, ...context.env } });
+const gate = (context: Parameters<typeof runGate>[0]) =>
+  runGate({ ...context, env: { DEV_PASS_KEYS: testKeys, ...context.env } });
 
 beforeAll(async () => {
   const pair = (await crypto.subtle.generateKey('Ed25519', true, [
@@ -203,7 +203,7 @@ describe('the deployed gate trusts the live key unless DEV_PASS_KEYS names other
 
   it('refuses a test-key pass when DEV_PASS_KEYS is not set', async () => {
     const next = origin();
-    const res = await onRequest({
+    const res = await runGate({
       request: new Request('https://dev.shyden.co.uk/', {
         headers: { [PASS_HEADER]: await pass() },
       }),

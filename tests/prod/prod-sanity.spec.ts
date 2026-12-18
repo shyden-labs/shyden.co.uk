@@ -179,7 +179,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the report endpoint is a Pages Function with a D1 binding, and a preview of dist/ runs no Pages Function',
+        'the report endpoint needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ request }) => {
@@ -198,7 +198,7 @@ for (const [from, to] of LEGACY_REDIRECTS)
       annotation: {
         type: 'deployed-only',
         description:
-          'the functions suite proves the redirect, functions/_middleware.js, before the merge (#394); only the deployed site proves shyden.co.uk itself answers it',
+          'the functions suite proves the redirect, src/lib/edge/gate.ts, before the merge (#394); only the deployed site proves shyden.co.uk itself answers it',
       },
     },
     async ({ request }) => {
@@ -236,31 +236,24 @@ test(
 for (const [what, path] of [
   ['the private API docs page', '/api/docs/private/'],
   ['the report health check', '/api/report/health'],
+  // Encoded twice (#1419 security review): the gate decodes until stable.
+  ['the report health check, encoded twice', '/api/report/%2568ealth'],
 ] as const)
-  test(
-    `${what} refuses a request with no sign-in`,
-    {
-      tag: '@deployed-only',
-      annotation: {
-        type: 'deployed-only',
-        description:
-          'functions/_middleware.js and Cloudflare Access refuse it, and a preview of dist/ runs neither',
-      },
-    },
-    async ({ request }) => {
-      const response = await request.get(path, { maxRedirects: 0 });
-      // Access, once set up, sends the visitor to its sign-in; until then, and
-      // behind it, the site's own gate answers 403 with nothing in the body.
-      if (response.status() === 302)
-        expect(new URL(response.headers()['location'] ?? '').hostname).toMatch(
-          /\.cloudflareaccess\.com$/,
-        );
-      else {
-        expect(response.status()).toBe(403);
-        expect(await response.text()).toBe('');
-      }
-    },
-  );
+  // The production build's own Worker refuses both (#1419): its preview runs
+  // the Worker, so this runs on the pull request's build as well as live.
+  test(`${what} refuses a request with no sign-in`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    // Access, once set up, sends the visitor to its sign-in; until then, and
+    // behind it, the site's own gate answers 403 with nothing in the body.
+    if (response.status() === 302)
+      expect(new URL(response.headers()['location'] ?? '').hostname).toMatch(
+        /\.cloudflareaccess\.com$/,
+      );
+    else {
+      expect(response.status()).toBe(403);
+      expect(await response.text()).toBe('');
+    }
+  });
 
 // #1082: the Indonesian privacy page, which governs for residents of Indonesia.
 test('the Indonesian privacy page is served on production', async ({

@@ -558,9 +558,10 @@ const atLeast = (version: string, floor: string): boolean => {
  * Every copy of sharp the lockfile installs is 0.35.5 or later (#595).
  *
  * Dependabot alert 15, CVE-2026-96889: sharp below 0.35.5 bundles a
- * vulnerable librsvg. Astro accepts the fixed release, but miniflare (under
- * wrangler) pins sharp EXACTLY at 0.35.4 in every wrangler up to 4.148.0,
- * so `package.json`'s `overrides` holds it at 0.35.5 (operator, 2026-10-07).
+ * vulnerable librsvg. Astro accepts the fixed release; miniflare (now under cf
+ * and the Cloudflare Vite plugin, #1419) pinned sharp
+ * EXACTLY at 0.35.4, so `package.json`'s `overrides` holds it at 0.35.5
+ * (operator, 2026-10-07).
  * Read from the lockfile, which is what `npm ci` installs, and derived: every
  * `node_modules/sharp` at any depth, so a nested copy a later bump brings in
  * is judged the day it appears.
@@ -607,8 +608,8 @@ describe('atLeast reads a plain release against a floor', () => {
  * Every copy of ws the lockfile installs is 8.23.0 or later (#1392).
  *
  * GHSA-37g9-w4hg-h9qr (high): ws below 8.23.0 answers pings with pongs it
- * never bounds, so a peer can exhaust its memory. miniflare (under wrangler)
- * pins ws EXACTLY at 8.21.0, and the newest miniflare, 5.20261129.0-beta,
+ * never bounds, so a peer can exhaust its memory. miniflare (now under cf and
+ * the Cloudflare Vite plugin, #1419) pinned ws EXACTLY at 8.21.0, and the newest miniflare, 5.20261129.0-beta,
  * still did on 2026-12-02, so `package.json`'s `overrides` holds it at
  * 8.23.1. Derived like sharp's check above: every `node_modules/ws` at any
  * depth.

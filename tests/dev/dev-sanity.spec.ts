@@ -101,7 +101,7 @@ test.describe('every locale the site claims to serve is deployed', () => {
         await expect(page.locator('h1')).not.toHaveText(englishHeading);
       }
 
-      // #102. `dev-verified` proved the marker was BUILT and that wrangler did
+      // #102. `dev-verified` proved the marker was BUILT and that the deploy did
       // not error -- not that the deployed site serves it. Asserted on THIS
       // page load rather than in a loop of its own, so full locale x page
       // coverage costs no extra navigation.
@@ -129,7 +129,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the functions suite proves functions/_middleware.js serves this robots.txt before the merge (#394); only the deployed site proves dev.shyden.co.uk itself serves it',
+        'the functions suite proves src/lib/edge/gate.ts serves this robots.txt before the merge (#394); only the deployed site proves dev.shyden.co.uk itself serves it',
     },
   },
   async ({ request }) => {
@@ -349,7 +349,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the functions suite proves the DEV pass gate, functions/_middleware.js, before the merge (#394, #1262); only the deployed site proves dev.shyden.co.uk itself is gated',
+        'the functions suite proves the DEV pass gate, src/lib/edge/gate.ts, before the merge (#394, #1262); only the deployed site proves dev.shyden.co.uk itself is gated',
     },
   },
   async () => {
@@ -382,7 +382,7 @@ for (const [from, to] of LEGACY_REDIRECTS)
       annotation: {
         type: 'deployed-only',
         description:
-          'the functions suite proves the redirect, functions/_middleware.js, before the merge (#394); only the deployed site proves dev.shyden.co.uk itself answers it',
+          'the functions suite proves the redirect, src/lib/edge/gate.ts, before the merge (#394); only the deployed site proves dev.shyden.co.uk itself answers it',
       },
     },
     async () => {
@@ -487,7 +487,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the report endpoint is a Pages Function with a D1 binding, and a preview of dist/ runs no Pages Function',
+        'the report endpoint needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ request }) => {
@@ -502,7 +502,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the report endpoint is a Pages Function with a D1 binding, and a preview of dist/ runs no Pages Function',
+        'the report endpoint needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ page }) => {
@@ -538,7 +538,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'POST /api/report is a Pages Function, and a preview of dist/ runs no Pages Function',
+        'POST /api/report needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ page }) => {

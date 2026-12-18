@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { engineProjects } from './tests/engines';
 import { DESKTOP_RUN_LEAVES_OUT } from './tests/group-tags';
+import { PRIVATE_DOCS_TITLE } from './tests/sanity-on-build';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -299,7 +300,9 @@ export default defineConfig({
   // The desktop group runs every shared test and its own @desktop ones; a
   // test tagged @phone says, with its reason, that its behaviour differs on a
   // phone (#1182, tests/group-tags.ts).
-  grepInvert: DESKTOP_RUN_LEAVES_OUT,
+  // The private API docs' checks run in the dev sanity run on a build, where
+  // the page is served (#1419): the production Worker refuses it (403).
+  grepInvert: [DESKTOP_RUN_LEAVES_OUT, PRIVATE_DOCS_TITLE],
   projects: [
     // Every spec on every engine (#1067; Shyden 2026-11-05: one suite, run
     // unchanged on every browser). A collapsed nav wrapper once pushed the

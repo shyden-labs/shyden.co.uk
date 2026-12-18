@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { LEGACY_REDIRECTS } from '../legacy-redirect';
 import { robotsDirectives } from '../robots-directives';
@@ -6,8 +7,8 @@ import { SIGNIN_ORIGIN } from '../../scripts/dev-pass/door.ts';
 import { mintPass } from '../../scripts/dev-pass/pass.ts';
 import { BASE_URL, DEV_PASS_SECRET_YAWELO } from './local.mjs';
 
-// The non-prod gate, `functions/_middleware.js`, proven before the merge
-// (#394). `wrangler pages dev` serves dist/ with the real Functions on
+// The non-prod gate, `src/lib/edge/gate.ts`, proven before the merge
+// (#394). `astro preview` serves the dev build with the real Worker on
 // 127.0.0.1, which is not the prod host, so the gate runs here exactly as it
 // does on dev.shyden.co.uk. dev-sanity checks the deployed site's own gate.
 
@@ -30,6 +31,14 @@ test('a visitor without a DEV pass meets the gate', async () => {
   // Not a page: refused outright, never redirected.
   const api = await fetch(`${BASE_URL}/`, { redirect: 'manual' });
   expect.soft(api.status).toBe(401);
+
+  // A static file is behind the gate too (#1419): Workers serve assets before
+  // the Worker unless it runs first, and Pages ran the middleware on every
+  // request. Percent-encoded too, which the asset lookup decodes.
+  for (const path of ['/favicon.svg', '/%66avicon.svg']) {
+    const asset = await fetch(`${BASE_URL}${path}`, { redirect: 'manual' });
+    expect.soft(asset.status, path).toBe(401);
+  }
 
   // The old shared password opens nothing any more (#1262 AC2).
   const basic = await fetch(`${BASE_URL}/`, {
@@ -85,6 +94,21 @@ test('a visitor with a DEV pass is let through, marked noindex', async ({
   expect.soft(page.status()).toBe(200);
   expect.soft(page.headers()['x-robots-tag']).toBe(NO_INDEX);
   expect.soft(page.headers()['www-authenticate']).toBeUndefined();
+
+  // `_headers` survives the move to Workers (#1419): every header it sets on
+  // every path reaches a page and a static file, read from the file itself.
+  const everyPath = readFileSync('public/_headers', 'utf8')
+    .split('/*')[1]
+    .split('\n')
+    .map((line) => /^\s+([\w-]+):\s*(.+)$/.exec(line))
+    .filter((match) => match !== null)
+    .map(([, name, value]) => [name.toLowerCase(), value.trim()] as const);
+  expect(everyPath.length).toBeGreaterThan(0);
+  const asset = await request.get('/favicon.svg', { maxRedirects: 0 });
+  for (const [name, value] of everyPath) {
+    expect.soft(page.headers()[name], `/ ${name}`).toBe(value);
+    expect.soft(asset.headers()[name], `/favicon.svg ${name}`).toBe(value);
+  }
 
   // The dev pass (#1192), on workerd: a 302 to Yawelo Idle's dev site with a
   // pass signed by its secret, read back with node's own HMAC.

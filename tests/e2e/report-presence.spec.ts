@@ -1,3 +1,4 @@
+import { BUILT_SITE } from '../built-site';
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { filesUnder, searched } from '../source-files';
@@ -11,14 +12,14 @@ import { pagePath, type Outcome } from '../../src/lib/report';
 
 /**
  * The report form's presence and contents, read from what was built (#97,
- * spec 3.2 and 10). Derived from dist/, so a page added later is judged the
+ * spec 3.2 and 10). Derived from the built site , so a page added later is judged the
  * day it is built, and English is covered by the same walk that covers the
  * beta locales. Read inside the test, never at module scope: Playwright loads
- * this file before its web server rebuilds dist/, so a module-scope read
+ * this file before its web server rebuilds the built site , so a module-scope read
  * would judge the previous build, and a mutation would never reach it.
  */
 const built = () =>
-  filesUnder('dist', (path) => /\.html$/.test(path)).map((file) => ({
+  filesUnder(BUILT_SITE, (path) => /\.html$/.test(path)).map((file) => ({
     file,
     html: readFileSync(file, 'utf8'),
   }));

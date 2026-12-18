@@ -25,7 +25,6 @@ import { GIT } from './programs.mjs';
 /** The directories whose files a visitor receives. */
 export const VISITOR_PREFIXES = Object.freeze([
   'src/',
-  'functions/',
   'migrations/',
   'public/',
 ]);

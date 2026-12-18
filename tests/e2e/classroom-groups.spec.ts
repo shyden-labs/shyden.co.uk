@@ -1,3 +1,4 @@
+import { BUILT_SITE } from '../built-site';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -11,7 +12,7 @@ import {
 } from './recorders';
 import type { Page } from '@playwright/test';
 
-import { join, relative, sep, basename } from 'node:path';
+import { relative, sep, basename } from 'node:path';
 import { filesUnder, searched } from '../source-files';
 import {
   DEFAULT_LOCALE,
@@ -115,20 +116,20 @@ const audioContextCount = (page: Page) =>
  *  filenames never carry one, but a URL match should not depend on that). */
 const AUDIO_URL_PATTERN = /\.m4a(?:\?|$)/;
 
-/** Walks `dist/` (the just-built output `playwright.config.ts`'s own
+/** Walks the built site (`BUILT_SITE`) (the just-built output `playwright.config.ts`'s own
  *  webServer produces before any test runs) and returns every `.m4a` file
- *  found, as full filesystem paths -- not hardcoded to `dist/_astro/`
+ *  found, as full filesystem paths -- not hardcoded to `BUILT_SITE/_astro/`
  *  specifically, so this stays correct if Vite's own asset directory ever
  *  changes. The recursion it once carried was one of nine private copies (#80). */
 const listM4aFiles = (dir: string): string[] =>
   filesUnder(dir, (path) => path.endsWith('.m4a'));
 
-/** A filesystem path under `dist/` -> the URL path the built site actually
- *  serves it at, e.g. `dist/_astro/shuffle.AbC123.m4a` -> `/_astro/shuffle.
+/** A filesystem path under the built site (`BUILT_SITE`) -> the URL path the built site actually
+ *  serves it at, e.g. `BUILT_SITE/_astro/shuffle.AbC123.m4a` -> `/_astro/shuffle.
  *  AbC123.m4a`. `sep`-split/rejoined so this is correct on any platform,
  *  not just one that happens to use `/` as its own path separator. */
 const distPathToUrlPath = (fullPath: string): string =>
-  '/' + relative('dist', fullPath).split(sep).join('/');
+  '/' + relative(BUILT_SITE, fullPath).split(sep).join('/');
 
 test.describe('classroom group creator', () => {
   // Stage 2, Task 1's own RED tests. The brief's literal snippet used
@@ -541,7 +542,7 @@ test.describe('classroom group creator', () => {
   // and the tool really keeps working when every one of those requests is
   // blocked -- the one that stands in for a browser that cannot decode AAC.
   // Its own block, and its own fixture. This journey renders NOTHING: it
-  // reads bytes out of `dist/` and never navigates, so asking for `page`
+  // reads bytes out of the built site (`BUILT_SITE`) and never navigates, so asking for `page`
   // opened a browser context that recorded ~2 KB of blank frames -- a blank
   // video on a PASSING journey, which a reviewer cannot tell from a capture
   // that failed to start. `request` fetches over an API context and opens no
@@ -553,10 +554,10 @@ test.describe('classroom group creator', () => {
   // describe outright -- "it forces a new worker" -- and no source-text
   // guard can see that, so a green suite hid it until the spec was run.
   test.describe('the sound assets on disk', () => {
-    test('every sound asset is reachable from the built site and appears in dist/', async ({
+    test('every sound asset is reachable from the built site and appears in the built site', async ({
       request,
     }) => {
-      const files = listM4aFiles(join('dist'));
+      const files = listM4aFiles(BUILT_SITE);
       expect(files).toHaveLength(Object.keys(SFX_MANIFEST).length);
 
       for (const name of Object.keys(SFX_MANIFEST)) {
@@ -564,7 +565,7 @@ test.describe('classroom group creator', () => {
         const matches = files.filter((f) => pattern.test(basename(f)));
         expect(
           matches,
-          `expected exactly one built asset for "${name}" in dist/, found: [${matches.join(', ')}]`,
+          `expected exactly one built asset for "${name}" in the built site, found: [${matches.join(', ')}]`,
         ).toHaveLength(1);
 
         const urlPath = distPathToUrlPath(matches[0]);

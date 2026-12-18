@@ -7,7 +7,7 @@ import {
   type ReportEnv,
 } from '../../src/lib/report';
 import { refusedOn, scriptedDatabase, tableWith } from '../report-fakes';
-import { onRequest } from '../../functions/_middleware.js';
+import { runGate } from '../../src/lib/edge/gate.ts';
 import { LOCALES, isBetaLocale, getSiteStrings } from '../../src/lib/i18n';
 import { searched } from '../source-files';
 import {
@@ -201,7 +201,7 @@ const HEALTH_CASES: readonly (readonly [
     // Access settings it refuses at once, so nothing reaches the network.
     '403 on production without an Access sign-in',
     () =>
-      onRequest({
+      runGate({
         request: new Request(`https://shyden.co.uk${HEALTH}`),
         env: {},
         next: async () => new Response('reached the handler', { status: 200 }),

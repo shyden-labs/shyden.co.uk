@@ -7,7 +7,7 @@
  * every non-production host unless switched on, always on in production;
  * IPv6 counted by its /64, because one line is usually given a whole /64.
  */
-import { isProdHostname } from '../../functions/_lib/lockdown.js';
+import { isProdHostname } from './edge/lockdown.js';
 
 export const DEFAULT_LIMITS = { total: 50, connection: 5 } as const;
 export const SECRET_MIN_LENGTH = 32;
