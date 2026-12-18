@@ -160,6 +160,7 @@ async function reusedVerdict() {
     const head = testedHeadOf({
       sha: commit,
       parents: parents.map((parent) => parent.sha),
+      base: 'develop',
       pulls,
     });
     if ('refusal' in head) return fail(head.refusal);
