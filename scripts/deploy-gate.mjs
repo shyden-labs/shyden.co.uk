@@ -62,8 +62,12 @@ export const REQUIRED_CHECKS = ['build-and-test', 'visual'];
 /** @param {unknown} sha */
 const short = (sha) => String(sha ?? '').slice(0, 7);
 
-/** The branch whose pushes deploy to dev, and so the only base a squash may land on. */
-export const DEPLOY_BASE = 'develop';
+/**
+ * The branches whose pushes deploy to dev, and so the only bases a squash may
+ * land on. `main` joined `develop` for the move to GitHub flow (#1419); a
+ * squash counts only for the branch it was pushed to.
+ */
+export const DEPLOY_BASES = ['develop', 'main'];
 
 /**
  * One pull request, reduced to the fields that decide whether it landed a
@@ -95,16 +99,21 @@ export const toPull = (pull) => ({
 /**
  * The head whose checks speak for `sha`, or why there is none. A merge
  * commit's is its second parent. A squash's is the head of the one merged pull
- * request into `DEPLOY_BASE` that landed it as its merge commit (#892).
+ * request into `base`, the branch it was pushed to, that landed it as its
+ * merge commit (#892).
  *
- * @param {{ sha: string, parents: readonly string[], pulls?: readonly Pull[] | string }} input
+ * @param {{ sha: string, parents: readonly string[], base?: string, pulls?: readonly Pull[] | string }} input
  * @returns {{ tested: string, as: string } | { refusal: string }}
  */
-export const testedHeadOf = ({ sha, parents, pulls }) => {
+export const testedHeadOf = ({ sha, parents, base, pulls }) => {
   if (parents.length >= 2) return { tested: parents[1] ?? '', as: '' };
   if (parents.length === 0)
     return {
       refusal: `${short(sha)} has no parents: no tested head can stand for it, so the suite has to run here.`,
+    };
+  if (base === undefined || !DEPLOY_BASES.includes(base))
+    return {
+      refusal: `${short(sha)} was pushed to ${base ?? 'no named branch'}, which does not deploy dev (only ${DEPLOY_BASES.join(' and ')} do): the suite has to run here.`,
     };
   if (pulls === undefined)
     return {
@@ -116,15 +125,13 @@ export const testedHeadOf = ({ sha, parents, pulls }) => {
     };
   const landing = pulls.filter(
     (pull) =>
-      pull.merged &&
-      pull.baseRef === DEPLOY_BASE &&
-      pull.mergeCommitSha === sha,
+      pull.merged && pull.baseRef === base && pull.mergeCommitSha === sha,
   );
   const pull = landing.at(0);
   const others = landing.slice(1);
   if (pull === undefined)
     return {
-      refusal: `${short(sha)} has one parent and no merged pull request into ${DEPLOY_BASE} landed it as its merge commit: a direct push, so the suite has to run here.`,
+      refusal: `${short(sha)} has one parent and no merged pull request into ${base} landed it as its merge commit: a direct push, so the suite has to run here.`,
     };
   if (others.length > 0)
     return {
@@ -167,6 +174,7 @@ const finishedAt = (run) =>
  * @param {{
  *   sha: string,
  *   parents?: readonly string[],
+ *   base?: string,
  *   pulls?: readonly Pull[] | string,
  *   treeOf?: Record<string, string | undefined>,
  *   checks?: readonly CheckRun[],
@@ -176,11 +184,12 @@ const finishedAt = (run) =>
 export const decideDeploy = ({
   sha,
   parents = [],
+  base,
   pulls,
   treeOf = {},
   checks = [],
 }) => {
-  const head = testedHeadOf({ sha, parents, pulls });
+  const head = testedHeadOf({ sha, parents, base, pulls });
   if ('refusal' in head) return { deploy: false, reason: head.refusal };
   const { tested, as } = head;
   const mergeTree = treeOf[sha];
@@ -356,6 +365,8 @@ const main = async () => {
   const sha = process.env.GITHUB_SHA ?? git('rev-parse', 'HEAD');
   const repo = process.env.GITHUB_REPOSITORY;
   const token = process.env.GITHUB_TOKEN;
+  // The branch this push moved: the base a squash must have been merged into.
+  const base = process.env.GITHUB_REF_NAME;
   // Refusing is the safe direction: without the API this cannot prove anything.
   if (!repo || !token)
     die('deploy-gate: GITHUB_REPOSITORY and GITHUB_TOKEN are required');
@@ -367,7 +378,7 @@ const main = async () => {
     parents.length === 1 ? await pullsFor(repo, sha, token) : undefined;
   // The head whose tree and checks are read, by the same rule decideDeploy
   // judges with: a refusal reads nothing more, and decideDeploy says why.
-  const head = testedHeadOf({ sha, parents, pulls });
+  const head = testedHeadOf({ sha, parents, base, pulls });
   const tested = 'tested' in head ? head.tested : undefined;
   /** @type {Record<string, string | undefined>} */
   const treeOf = {};
@@ -384,6 +395,7 @@ const main = async () => {
   const { deploy, reason } = decideDeploy({
     sha,
     parents,
+    base,
     pulls,
     treeOf,
     checks,

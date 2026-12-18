@@ -1765,6 +1765,9 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     expect(step.run?.trim()).toBe(
       'git fetch --quiet origin main\nnode scripts/develop-history.mjs "$BEFORE" "$AFTER"',
     );
+    // #1419: main is pushed to as well now, and the last move of develop to
+    // main is exactly the merge commit this step refuses; it judges develop alone.
+    expect(step.if).toBe("${{ github.ref_name == 'develop' }}");
     expect(jobNamed('deploy-dev.yml', 'deploy-dev').needs).toContain('gate');
   });
 });
@@ -1863,5 +1866,29 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
     expect(runs).toContain(
       'gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-file release-notes.md',
     );
+  });
+});
+
+describe('main is safe to merge into (#1419, repo-template adopting.md switch step 2)', () => {
+  it('a push to develop or to main deploys dev', () => {
+    const on = (
+      parseCleanYaml(workflow('deploy-dev.yml'), 'deploy-dev.yml') as {
+        on: { push?: { branches?: string[] } };
+      }
+    ).on;
+    expect(on.push).toEqual({ branches: ['develop', 'main'] });
+  });
+
+  it('no workflow tags or publishes a release on a push to main', () => {
+    const onPushToMain = workflowFileNames().filter((file) => {
+      const on = (
+        parseCleanYaml(workflow(file), file) as {
+          on?: { push?: { branches?: string[] } };
+        }
+      ).on;
+      return on?.push?.branches?.includes('main') ?? false;
+    });
+    expect(onPushToMain).toEqual(['deploy-dev.yml']);
+    expect(workflowFileNames()).not.toContain('release-tag.yml');
   });
 });
