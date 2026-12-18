@@ -36,6 +36,7 @@
     "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "15.0.0",
     "@astrojs/sitemap": "^3.7.7",
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
@@ -45,6 +46,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@playwright/test": "1.66.1",
     "@shyden-labs/playwright-devices": ">=0.3.1",
     "@types/node": "^26.6.11",
