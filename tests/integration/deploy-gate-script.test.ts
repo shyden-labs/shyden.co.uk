@@ -193,6 +193,7 @@ const run = (
     const env = {
       ...withoutLocalGit(process.env),
       GITHUB_SHA: merge,
+      GITHUB_REF_NAME: 'develop',
       GITHUB_REPOSITORY: REPO,
       GITHUB_TOKEN: TOKEN,
       GITHUB_API_URL: api,
@@ -306,6 +307,25 @@ describe('the deploy gate, run in a checkout against the checks API', () => {
 });
 
 describe('the deploy gate on a squash, run in a checkout against the API (#892)', () => {
+  // #1419: a push to main is judged against pull requests into main, named
+  // by the runner's GITHUB_REF_NAME, not against develop's.
+  it('refuses a squash pushed to main that only a pull request into develop landed', async () => {
+    serve({
+      [PULLS_PATH(squash)]: [pull900(squashedHead)],
+      [CHECKS_OF(squashedHead)]: PASSED,
+    });
+
+    const { code, out } = await run({
+      GITHUB_SHA: squash,
+      GITHUB_REF_NAME: 'main',
+    });
+
+    expect(out).toBe(
+      `deploy-gate: REFUSE — ${short(squash)} has one parent and no merged pull request into main landed it as its merge commit: a direct push, so the suite has to run here.\n`,
+    );
+    expect(code).toBe(1);
+  });
+
   it('proceeds on a squash whose pull request head has its tree and passed, and says why', async () => {
     serve({
       [PULLS_PATH(squash)]: [pull900(squashedHead)],
