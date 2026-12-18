@@ -124,9 +124,10 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
       log.push('tap');
       taps.push(point);
     },
-    async keys(text: string) {
+    keys(text: string) {
       log.push('keys');
       keys.push(text);
+      return Promise.resolve();
     },
     swipe(from: Point, to: Point) {
       log.push('swipe');

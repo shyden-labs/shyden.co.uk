@@ -16,8 +16,9 @@ class StandInClock {
     this.calls.push(`install ${JSON.stringify(options)}`);
     return 'installed';
   }
-  async runFor(ticks: number) {
+  runFor(ticks: number) {
     this.calls.push(`runFor ${ticks}`);
+    return Promise.resolve();
   }
   pauseAt(time: number) {
     this.calls.push(`pauseAt ${time}`);

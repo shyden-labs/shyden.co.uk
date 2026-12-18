@@ -857,8 +857,8 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
   const page = (id: string) => ({ id, type: 'page', url: 'about:blank' });
 
   it('records no tab when Chrome is not running, without asking DevTools', async () => {
-    const list = vi.fn(async () => {
-      throw new Error('fetch failed');
+    const list = vi.fn(() => {
+      return Promise.reject(new Error('fetch failed'));
     });
     expect(
       await readTabsBefore({ chromeState: () => 'stopped', list }),
@@ -879,8 +879,8 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
     expect(
       await readTabsBefore({
         chromeState: () => 'running',
-        list: async () => {
-          throw new Error('fetch failed');
+        list: () => {
+          return Promise.reject(new Error('fetch failed'));
         },
       }),
     ).toEqual({ unknown: 'fetch failed' });

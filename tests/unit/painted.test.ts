@@ -38,8 +38,8 @@ describe('captureAfterPaint (#676)', () => {
     const refused = new Error(
       `page.screenshot: Protocol error (Page.captureScreenshot): ${CAPTURE_REFUSED}`,
     );
-    const failure = await captureAfterPaint(page, async () => {
-      throw refused;
+    const failure = await captureAfterPaint(page, () => {
+      return Promise.reject(refused);
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toContain('#676');
@@ -51,8 +51,8 @@ describe('captureAfterPaint (#676)', () => {
     const other = new Error(
       'page.screenshot: Target page, context or browser has been closed',
     );
-    const failure = await captureAfterPaint(page, async () => {
-      throw other;
+    const failure = await captureAfterPaint(page, () => {
+      return Promise.reject(other);
     }).catch((error: unknown) => error);
     expect(failure).toBe(other);
   });

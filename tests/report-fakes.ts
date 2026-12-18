@@ -24,8 +24,8 @@ export const tableWith = (
       ] as T[],
     }),
   }),
-  batch: async () => {
-    throw new Error('health writes nothing');
+  batch: () => {
+    return Promise.reject(new Error('health writes nothing'));
   },
 });
 
@@ -46,8 +46,8 @@ export function recordingTable(): {
     query,
     values,
     bind: (...bound: unknown[]) => statement(query, bound),
-    all: async () => {
-      throw new Error('a report reads nothing back');
+    all: () => {
+      return Promise.reject(new Error('a report reads nothing back'));
     },
   });
   return {
@@ -82,8 +82,8 @@ export const failingWith = (message: string): ReportsDatabase => {
   };
   return {
     prepare: () => statement,
-    batch: async () => {
-      throw new Error(message);
+    batch: () => {
+      return Promise.reject(new Error(message));
     },
   };
 };

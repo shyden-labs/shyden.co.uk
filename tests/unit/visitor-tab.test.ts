@@ -29,8 +29,8 @@ function phoneContext(
   outcome: { tab: Page } | { error: Error },
   order: string[] = [],
 ) {
-  const rawNewPage = vi.fn(async () => {
-    throw new Error('a test called the raw CDP newPage');
+  const rawNewPage = vi.fn(() => {
+    return Promise.reject(new Error('a test called the raw CDP newPage'));
   });
   const context = {
     waitForEvent: vi.fn((event: string) => {

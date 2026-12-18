@@ -117,8 +117,8 @@ describe('waitFor', () => {
     try {
       const verdict = expect(
         waitFor(
-          async () => {
-            throw new TypeError('fetch failed');
+          () => {
+            return Promise.reject(new TypeError('fetch failed'));
           },
           {
             timeout: 300,

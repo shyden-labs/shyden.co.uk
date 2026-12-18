@@ -328,8 +328,8 @@ describe('startWda', () => {
     await flush();
     h.child.print(READY);
     const wda = await started;
-    h.deps.run.mockImplementationOnce(async () => {
-      throw new Error('devicectl: the device is locked');
+    h.deps.run.mockImplementationOnce(() => {
+      return Promise.reject(new Error('devicectl: the device is locked'));
     });
     await expect(wda.stop()).rejects.toThrow(
       /could not remove uk\.co\.shyden\.wda\.xctrunner from the iPhone.*the device is locked/,
@@ -415,10 +415,12 @@ describe('startWda', () => {
     it('names the network error code and the ceiling', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => {
-          throw new TypeError('fetch failed', {
-            cause: { code: 'EHOSTUNREACH' },
-          });
+        vi.fn(() => {
+          return Promise.reject(
+            new TypeError('fetch failed', {
+              cause: { code: 'EHOSTUNREACH' },
+            }),
+          );
         }),
       );
       const h = harness();

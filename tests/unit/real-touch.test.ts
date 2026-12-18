@@ -194,8 +194,9 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     };
     const page = {
       mouse: {
-        move: async (x: number, y: number) => {
+        move: (x: number, y: number) => {
           sent.push(['move', x, y]);
+          return Promise.resolve();
         },
         wheel: (dx: number, dy: number) => {
           sent.push(['wheel', dx, dy]);
@@ -249,8 +250,9 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
       click: async (options: unknown) => {
         sent.push(['click', options]);
       },
-      hover: async () => {
+      hover: () => {
         sent.push(['hover']);
+        return Promise.resolve();
       },
       scrollIntoViewIfNeeded: () => {
         sent.push(['scrollIntoViewIfNeeded']);
