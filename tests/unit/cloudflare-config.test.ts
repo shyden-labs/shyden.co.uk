@@ -57,11 +57,17 @@ describe('the Worker config of each environment', () => {
     expect(cloudflareConfig('production').previewUrls).toBe(false);
   });
 
-  it('dev runs the Worker first, so its sign-in guards every static asset', () => {
-    expect(cloudflareConfig('dev').assets?.runWorkerFirst).toBe(true);
-    expect(cloudflareConfig('test').assets?.runWorkerFirst).toBeFalsy();
-    expect(cloudflareConfig('production').assets?.runWorkerFirst).toBeFalsy();
-  });
+  // Pages ran `_middleware.js` on every request, assets included, and that
+  // is what kept the www redirect and production's private API docs check
+  // (`/api/docs/private`, a static page) in front of the files. Workers
+  // serve a matching asset before any code unless told otherwise, so every
+  // mode runs the Worker first: the same per-request cost as Pages today.
+  it.each(Object.keys(EXPECTED))(
+    'runs the Worker before static assets, so its checks guard every file (%s)',
+    (mode) => {
+      expect(cloudflareConfig(mode).assets?.runWorkerFirst).toBe(true);
+    },
+  );
 
   it('refuses a mode it does not know, naming it', () => {
     expect(() => cloudflareConfig('staging')).toThrow(/staging/);

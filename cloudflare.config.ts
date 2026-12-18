@@ -14,8 +14,10 @@ import { bindings, defineConfig, type WorkerConfig } from 'cf/config';
  *   `dev.` and `test.` to the non-prod Workers' workers.dev addresses
  *   (global rule, DEV behind Cloudflare Access).
  * - `previewUrls` is on for dev only: its pull-request previews.
- * - Dev runs the Worker before static assets, so its sign-in guards every
- *   file, not just the routes the Worker owns.
+ * - Every mode runs the Worker before static assets, as Pages ran
+ *   `_middleware.js` on every request: dev's sign-in, the www redirect and
+ *   production's private API docs check (`/api/docs/private` is a static
+ *   page) must stand in front of every file, in every spelling of its path.
  */
 const ENVIRONMENTS = {
   dev: {
@@ -52,7 +54,7 @@ export function cloudflareConfig(mode: string | undefined): WorkerConfig {
     compatibilityDate: '2026-10-20',
     workersDev: mode !== 'production',
     previewUrls: mode === 'dev',
-    ...(mode === 'dev' ? { assets: { runWorkerFirst: true } } : {}),
+    assets: { runWorkerFirst: true },
     env: {
       REPORTS: bindings.d1({
         name: environment.database,
