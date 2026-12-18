@@ -63,6 +63,7 @@ const sound = (
 ) => ({
   sha: MERGE,
   parents: ['0000000000000000000000000000000000000000', HEAD],
+  base: 'develop',
   treeOf: { [MERGE]: TREE, [HEAD]: TREE },
   checks,
 });
@@ -266,6 +267,7 @@ const squashed = (
 ) => ({
   sha: SQUASH,
   parents: [DEVELOP_BEFORE],
+  base: 'develop',
   pulls,
   treeOf: { [SQUASH]: TREE, [HEAD]: TREE },
   checks,
@@ -315,6 +317,42 @@ describe('a squash deploys only as the pull request head it landed (#892)', () =
         reason: DIRECT_PUSH,
       },
     );
+  });
+
+  // #1419: GitHub flow moves the merges to `main`; until `develop` is retired
+  // both branches deploy dev, and a squash counts only for the branch it was
+  // pushed to.
+  it('deploys a squash on main that a merged pull request into main landed', () => {
+    expect(
+      decideDeploy({
+        ...squashed([landed({ baseRef: 'main' })]),
+        base: 'main',
+      }),
+    ).toMatchObject({ deploy: true });
+  });
+
+  it('refuses a squash on main that only a pull request into develop landed', () => {
+    expect(decideDeploy({ ...squashed(), base: 'main' })).toEqual({
+      deploy: false,
+      reason:
+        '5a5a5a5 has one parent and no merged pull request into main landed it as its merge commit: a direct push, so the suite has to run here.',
+    });
+  });
+
+  it('refuses a squash pushed to a branch that does not deploy dev', () => {
+    expect(decideDeploy({ ...squashed(), base: 'feature' })).toEqual({
+      deploy: false,
+      reason:
+        '5a5a5a5 was pushed to feature, which does not deploy dev (only develop and main do): the suite has to run here.',
+    });
+  });
+
+  it('refuses a squash when the pushed branch is unknown', () => {
+    expect(decideDeploy({ ...squashed(), base: undefined })).toEqual({
+      deploy: false,
+      reason:
+        '5a5a5a5 was pushed to no named branch, which does not deploy dev (only develop and main do): the suite has to run here.',
+    });
   });
 
   it('refuses a pull request that is not merged', () => {
