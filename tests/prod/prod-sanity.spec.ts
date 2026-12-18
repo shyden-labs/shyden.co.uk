@@ -236,6 +236,8 @@ test(
 for (const [what, path] of [
   ['the private API docs page', '/api/docs/private/'],
   ['the report health check', '/api/report/health'],
+  // Encoded twice (#1419 security review): the gate decodes until stable.
+  ['the report health check, encoded twice', '/api/report/%2568ealth'],
 ] as const)
   // The production build's own Worker refuses both (#1419): its preview runs
   // the Worker, so this runs on the pull request's build as well as live.

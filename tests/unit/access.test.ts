@@ -102,6 +102,15 @@ describe('privatePath: which paths production keeps for signed-in people', () =>
     '/api/report/%68ealth',
     '//api/report//health',
     '/API/Report/Health',
+    // Encoded more than once (#1419 security review): a later decoder must
+    // never meet a private path the gate read as public.
+    '/api/report/%2568ealth',
+    '/api/docs/%2570rivate/',
+    '/api/report/%252568ealth',
+    '/api/docs/%25252570rivate/',
+    '/api/report/%25%32%35%36%38ealth',
+    // Still changing after five decodes: private, whatever it would become.
+    '/x%252525252525252541',
   ])('%s is private', (path) => {
     expect(privatePath(path)).toBe(true);
   });
