@@ -79,15 +79,13 @@ const builtSfxUrls = import.meta.glob<string>('../assets/sfx/*.m4a', {
   import: 'default',
 });
 import { enhanceReportForm } from './report-form';
+import { optionalById, requiredById } from './elements';
 import { absentNumbers, waitingRoll } from '../lib/absence';
 import {
   dressGroupCard,
   markNumbersOnly,
   studentNumberElement,
 } from './board-dom';
-
-const $ = <T extends HTMLElement>(id: string) =>
-  document.getElementById(id) as T | null;
 
 // ── the roster ────────────────────────────────────────────────────────────
 // One array, module scope, never persisted -- declared here, ahead of the
@@ -178,7 +176,7 @@ export function setRoster(next: Student[], opts?: { saved?: boolean }): void {
   onRosterChanged?.(previous);
 }
 
-const form = $<HTMLFormElement>('cg-form');
+const form = optionalById(document, 'cg-form', HTMLFormElement);
 if (form) {
   // The FIRST statement in the module, before anything that could throw.
   //
@@ -272,8 +270,12 @@ if (form) {
   // anywhere that inline script could not run (its own try/catch covers
   // when that is).
   const HOWTO_KEY = 'cg-howto-collapsed';
-  const howToToggle = $<HTMLButtonElement>('cg-howto-toggle');
-  const howToBody = $<HTMLElement>('cg-howto-body');
+  const howToToggle = optionalById(
+    document,
+    'cg-howto-toggle',
+    HTMLButtonElement,
+  );
+  const howToBody = optionalById(document, 'cg-howto-body', HTMLElement);
   if (howToToggle && howToBody) {
     const applyHowTo = (isCollapsed: boolean) => {
       // Only the BODY ever gets `hidden`. The toggle itself is never
@@ -313,8 +315,8 @@ if (form) {
   // "── student roster" below (see that section's own `#cg-students-toggle`
   // listener).
   for (const id of ['cg-grouping', 'cg-io', 'cg-sound']) {
-    const toggle = $<HTMLButtonElement>(`${id}-toggle`);
-    const body = $<HTMLElement>(`${id}-body`);
+    const toggle = optionalById(document, `${id}-toggle`, HTMLButtonElement);
+    const body = optionalById(document, `${id}-body`, HTMLElement);
     if (!toggle || !body) continue;
     toggle.addEventListener('click', () => {
       const opening = body.hidden;
@@ -351,31 +353,43 @@ if (form) {
   const rosterNames = new Map<number, string>();
   const resolveStudent = (n: number): string =>
     rosterNames.get(n) ?? t.studentNumber({ n });
-  const errorBox = $<HTMLParagraphElement>('cg-error')!;
-  const results = $<HTMLElement>('cg-results')!;
-  const resultsHeadingEl = $<HTMLHeadingElement>('cg-results-h')!;
+  const errorBox = requiredById(document, 'cg-error', HTMLParagraphElement);
+  const results = requiredById(document, 'cg-results', HTMLElement);
+  const resultsHeadingEl = requiredById(
+    document,
+    'cg-results-h',
+    HTMLHeadingElement,
+  );
   // #188, AC13. Says how many were actually grouped when that differs from
   // the number typed, so a teacher never has to notice a missing pupil by
   // counting the cards.
-  const groupedNoteEl = $<HTMLParagraphElement>('cg-grouped-note')!;
-  const classInput = $<HTMLInputElement>('cg-class')!;
-  const summary = $<HTMLParagraphElement>('cg-summary')!;
+  const groupedNoteEl = requiredById(
+    document,
+    'cg-grouped-note',
+    HTMLParagraphElement,
+  );
+  const classInput = requiredById(document, 'cg-class', HTMLInputElement);
+  const summary = requiredById(document, 'cg-summary', HTMLParagraphElement);
   // Stage 3, Task 9. The <ul> a successful shuffle's own `warnings` render
   // into -- see the submit handler below, and the element's own comment in
   // ClassroomGroupsPage.astro for why it is a list rather than a paragraph.
-  const warningsList = $<HTMLUListElement>('cg-warnings')!;
+  const warningsList = requiredById(document, 'cg-warnings', HTMLUListElement);
   // `print-groups` is an ALIAS, like the roster's own `print-list`: the
   // printed groups ARE these cards, restyled. Added here rather than in the
   // markup because this element is where every card is appended.
-  const tables = $<HTMLDivElement>('cg-tables')!;
+  const tables = requiredById(document, 'cg-tables', HTMLDivElement);
   tables.classList.add('print-groups');
   // 'cg-sound' now names the collapsible SECTION (wired in the loop above,
   // ClassroomGroupsPage.astro's own comment has the reasoning) -- the
   // checkbox itself is 'cg-sound-check'.
-  const soundToggle = $<HTMLInputElement>('cg-sound-check')!;
-  const soundText = $<HTMLSpanElement>('cg-sound-text')!;
-  const speedSelect = $<HTMLSelectElement>('cg-speed')!;
-  const goButton = $<HTMLButtonElement>('cg-go')!;
+  const soundToggle = requiredById(
+    document,
+    'cg-sound-check',
+    HTMLInputElement,
+  );
+  const soundText = requiredById(document, 'cg-sound-text', HTMLSpanElement);
+  const speedSelect = requiredById(document, 'cg-speed', HTMLSelectElement);
+  const goButton = requiredById(document, 'cg-go', HTMLButtonElement);
 
   // Issue 853: Safari's on-screen keyboard shrinks only the visual viewport,
   // so the Make Groups row, docked to the layout viewport's bottom, sat
@@ -384,7 +398,8 @@ if (form) {
   // keyboard hides while a field that takes typing has focus; where the
   // keyboard resizes the page instead (Android, issue 807) that is 0. A
   // pinch zoom never moves it (Shyden, 2026-10-23), hence the focus.
-  const dockedRow = goButton.parentElement!;
+  const dockedRow = goButton.parentElement;
+  if (!dockedRow) throw new Error('#cg-go has no row to dock');
   const view = window.visualViewport;
   if (view) {
     let lift = 0;
@@ -407,7 +422,7 @@ if (form) {
   // namespaces only ever coincided by accident; nothing requires them to
   // match.
   const SOUND_KEY = 'cg-sound';
-  const reduceMotion = window.matchMedia?.(
+  const reduceMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   ).matches;
 
@@ -506,11 +521,8 @@ if (form) {
     });
   };
   const readRadio = (name: string) =>
-    (
-      form.querySelector(
-        `input[name="${name}"]:checked`,
-      ) as HTMLInputElement | null
-    )?.value ?? '';
+    form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)
+      ?.value ?? '';
 
   // `mode`/`leftovers`/`sexMode`/`count` -- ONE function each, called from
   // every place that needs the live value (submit, the grouping header,
@@ -530,17 +542,25 @@ if (form) {
     readRadio('mode') === 'groupCount'
       ? {
           kind: 'groupCount',
-          count: Number(($('cg-groups') as HTMLInputElement).value),
+          count: Number(
+            requiredById(document, 'cg-groups', HTMLInputElement).value,
+          ),
         }
       : {
           kind: 'perGroup',
-          size: Number(($('cg-size') as HTMLInputElement).value),
+          size: Number(
+            requiredById(document, 'cg-size', HTMLInputElement).value,
+          ),
         };
   const readLeftovers = (): Leftovers =>
     readRadio('leftovers') === 'bunch' ? 'bunch' : 'spread';
-  const sexMix = $<HTMLInputElement>('cg-sex-mix');
-  const sexSeparate = $<HTMLInputElement>('cg-sex-separate');
-  const sexWhyEl = $<HTMLParagraphElement>('cg-sex-why');
+  const sexMix = optionalById(document, 'cg-sex-mix', HTMLInputElement);
+  const sexSeparate = optionalById(
+    document,
+    'cg-sex-separate',
+    HTMLInputElement,
+  );
+  const sexWhyEl = optionalById(document, 'cg-sex-why', HTMLParagraphElement);
 
   // LIVE as of Stage 3, Task 9. It returned a hard-coded `'off'` from stage
   // 2 until now, because the two switches were permanently `disabled` --
@@ -591,7 +611,7 @@ if (form) {
   // the duplication this file's own comment, just above, warns is how two
   // places end up disagreeing.
   const readCount = (): number =>
-    Number(($('cg-count') as HTMLInputElement).value);
+    Number(requiredById(document, 'cg-count', HTMLInputElement).value);
 
   // `roster` (module scope, declared ahead of this `if (form)` guard) is
   // what the class list currently IS. With a roster present,
@@ -718,24 +738,58 @@ if (form) {
   // `rosterWarningEl`/`studentsLimitEl` above -- every one of these is
   // read AND written on every call, unlike `readCount()`'s own single,
   // one-shot `$()` lookup.
-  const countInput = $<HTMLInputElement>('cg-count')!;
-  const countHelpEl = $<HTMLParagraphElement>('cg-count-help')!;
-  const countLockedEl = $<HTMLParagraphElement>('cg-count-locked')!;
+  const countInput = requiredById(document, 'cg-count', HTMLInputElement);
+  const countHelpEl = requiredById(
+    document,
+    'cg-count-help',
+    HTMLParagraphElement,
+  );
+  const countLockedEl = requiredById(
+    document,
+    'cg-count-locked',
+    HTMLParagraphElement,
+  );
 
   // #188. The three number fields, cached the same way `countInput` above
   // is, and for the same reason: each is read AND written on every pass.
-  const absentInput = $<HTMLInputElement>('cg-numbers-absent')!;
-  const togetherInput = $<HTMLInputElement>('cg-numbers-together')!;
-  const apartInput = $<HTMLInputElement>('cg-numbers-apart')!;
-  const numbersLockedEl = $<HTMLParagraphElement>('cg-numbers-locked')!;
-  const numbersProblemEl = $<HTMLParagraphElement>('cg-numbers-problem')!;
+  const absentInput = requiredById(
+    document,
+    'cg-numbers-absent',
+    HTMLInputElement,
+  );
+  const togetherInput = requiredById(
+    document,
+    'cg-numbers-together',
+    HTMLInputElement,
+  );
+  const apartInput = requiredById(
+    document,
+    'cg-numbers-apart',
+    HTMLInputElement,
+  );
+  const numbersLockedEl = requiredById(
+    document,
+    'cg-numbers-locked',
+    HTMLParagraphElement,
+  );
+  const numbersProblemEl = requiredById(
+    document,
+    'cg-numbers-problem',
+    HTMLParagraphElement,
+  );
   // Which help paragraph describes which field is read from the MARKUP's own
   // `aria-describedby`, not from a second list here. A list would be a
   // second place the pairing is written, and the two would drift the first
   // time an id changed.
   const numberFields = [absentInput, togetherInput, apartInput].map((input) => {
-    const helpId = input.getAttribute('aria-describedby')!;
-    return { input, helpId, help: $<HTMLParagraphElement>(helpId)! };
+    const helpId = input.getAttribute('aria-describedby');
+    if (helpId === null)
+      throw new Error(`#${input.id} names no help line (aria-describedby)`);
+    return {
+      input,
+      helpId,
+      help: requiredById(document, helpId, HTMLParagraphElement),
+    };
   });
 
   /**
@@ -950,7 +1004,7 @@ if (form) {
       '#cg-roster .cg-student',
     );
     rows.forEach((row, i) => {
-      const student = current[i];
+      const student = current.at(i);
       if (!student) return;
       row.dataset.absent = String(student.absent);
       // Keyed by COLUMN, never by position. The row is built Absent-first
@@ -1073,8 +1127,12 @@ if (form) {
   // about. See staleReason's own doc comment (src/lib/staleness.ts) for why
   // a comparison, not a flag, is the whole point.
   let lastSnapshot: Snapshot | null = null;
-  const staleNotice = $<HTMLElement>('cg-stale')!;
-  const staleText = $<HTMLParagraphElement>('cg-stale-text')!;
+  const staleNotice = requiredById(document, 'cg-stale', HTMLElement);
+  const staleText = requiredById(
+    document,
+    'cg-stale-text',
+    HTMLParagraphElement,
+  );
   /**
    * Where all three stale refusals speak.
    *
@@ -1089,7 +1147,7 @@ if (form) {
    * ONE element for all three exits, because a teacher does one thing at a
    * time and three boxes would be three places to look.
    */
-  const refusalEl = $<HTMLParagraphElement>('cg-refusal')!;
+  const refusalEl = requiredById(document, 'cg-refusal', HTMLParagraphElement);
 
   const snapshot = (): Snapshot => ({
     mode: JSON.stringify(readMode()),
@@ -1181,15 +1239,23 @@ if (form) {
   // every OTHER row's own dropdown the moment it is used, not only the row
   // it was set on (`availableLetters`, src/lib/roster.ts, is recomputed
   // from the whole roster on every render).
-  const studentsBody = $<HTMLElement>('cg-students-body');
+  const studentsBody = optionalById(document, 'cg-students-body', HTMLElement);
 
   // Stage 3, Task 5. Static siblings of #cg-students-body, never rebuilt by
   // renderRoster -- see ClassroomGroupsPage.astro's own comment on this
   // markup for why. `!` because both are unconditionally in the page's own
   // markup, the same certainty errorBox/results/staleNotice/staleText
   // above already rely on.
-  const rosterProblemEl = $<HTMLParagraphElement>('cg-roster-problem')!;
-  const rosterWarningEl = $<HTMLParagraphElement>('cg-roster-warning')!;
+  const rosterProblemEl = requiredById(
+    document,
+    'cg-roster-problem',
+    HTMLParagraphElement,
+  );
+  const rosterWarningEl = requiredById(
+    document,
+    'cg-roster-warning',
+    HTMLParagraphElement,
+  );
 
   // Stage 3, Task 6. A THIRD static sibling, the same shape as the two
   // above (never rebuilt by renderRoster, always in the page's own markup)
@@ -1197,8 +1263,16 @@ if (form) {
   // above 100" refusal. `#cg-students-toggle` itself is pulled out of the
   // generic 3-section loop above specifically so this can be wired here,
   // where `readCount`/`getRoster` are already in scope.
-  const studentsToggle = $<HTMLButtonElement>('cg-students-toggle');
-  const studentsLimitEl = $<HTMLParagraphElement>('cg-students-limit')!;
+  const studentsToggle = optionalById(
+    document,
+    'cg-students-toggle',
+    HTMLButtonElement,
+  );
+  const studentsLimitEl = requiredById(
+    document,
+    'cg-students-limit',
+    HTMLParagraphElement,
+  );
   if (studentsToggle && studentsBody) {
     studentsToggle.addEventListener('click', () => {
       const opening = studentsBody.hidden;
@@ -1445,7 +1519,7 @@ if (form) {
   // already follows. `todayISO` is stage 4's own formatter (src/lib/csv.ts),
   // so the sheet and the exported CSV cannot describe one shuffle with two
   // date formats.
-  const printHead = $<HTMLElement>('cg-print-head');
+  const printHead = optionalById(document, 'cg-print-head', HTMLElement);
   const writePrintHead = () => {
     if (!printHead) return;
     printHead.textContent = '';
@@ -1564,7 +1638,7 @@ if (form) {
   onShuffleReadinessChanged = refreshBoardAvailability;
   refreshBoardAvailability();
 
-  const ioBody = $<HTMLElement>('cg-io-body');
+  const ioBody = optionalById(document, 'cg-io-body', HTMLElement);
   const io = ioBody
     ? renderIo(ioBody, t, pageLocale, {
         getRoster,
@@ -1621,10 +1695,16 @@ if (form) {
     return variationRng;
   };
 
-  const audioBus = createDealBus(
-    () => new (window.AudioContext ?? (window as any).webkitAudioContext)(),
-    ensureVariationRng(),
-  );
+  const audioBus = createDealBus(() => {
+    // Safari before 14.1 named it webkitAudioContext (MDN, AudioContext).
+    const audioWindow: {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    } = window;
+    const Context = audioWindow.AudioContext ?? audioWindow.webkitAudioContext;
+    if (!Context) throw new Error('this browser has no Web Audio');
+    return new Context();
+  }, ensureVariationRng());
   const sample = createSampleCache({
     urls: sfxAssetUrls,
     bytes: ensureBytesLoading,
@@ -1773,13 +1853,25 @@ if (form) {
   // Neither disables the button. Pressing "Shuffle again" during a deal
   // starts a new one from the top, which is what the button says it does.
   // ── the waiting board (#743) ────────────────────────────────────────────
-  const waiting = $<HTMLElement>('cg-waiting')!;
-  const waitingList = $<HTMLUListElement>('cg-waiting-list')!;
-  const waitingError = $<HTMLParagraphElement>('cg-waiting-error')!;
-  const waitingAbsent = $<HTMLParagraphElement>('cg-waiting-absent')!;
+  const waiting = requiredById(document, 'cg-waiting', HTMLElement);
+  const waitingList = requiredById(
+    document,
+    'cg-waiting-list',
+    HTMLUListElement,
+  );
+  const waitingError = requiredById(
+    document,
+    'cg-waiting-error',
+    HTMLParagraphElement,
+  );
+  const waitingAbsent = requiredById(
+    document,
+    'cg-waiting-absent',
+    HTMLParagraphElement,
+  );
   // #999: under the groups after a deal, on the board, everyone absent.
-  const absentRow = $<HTMLElement>('cg-absent')!;
-  const absentList = $<HTMLUListElement>('cg-absent-list')!;
+  const absentRow = requiredById(document, 'cg-absent', HTMLElement);
+  const absentList = requiredById(document, 'cg-absent-list', HTMLUListElement);
   const showAbsentRow = (numbers: readonly number[]) => {
     absentList.textContent = '';
     for (const number of numbers)
@@ -1899,6 +1991,10 @@ if (form) {
   // #744: the travelling deal's way out. `finish` lands everyone now (a
   // detail changed, or the board closed); `superseded` is a newer deal.
   let travelling: AbortController | null = null;
+  // Read through a call: TypeScript narrows the variable to `false` after
+  // `animate` resets it and cannot see `finishDealNow` set it during the
+  // awaits in between.
+  const skipRequested = () => dealSkip;
   const finishDealNow = () => {
     dealSkip = true;
     travelling?.abort('finish');
@@ -1926,7 +2022,7 @@ if (form) {
       if (myDeal !== dealToken) return;
       // Asked to finish: land the rest in one frame, then fall out of the
       // loop to the same completion path a full deal takes.
-      if (dealSkip) break;
+      if (skipRequested()) break;
       cards[i].classList.add('dealt');
       sfx.land(i, cards.length);
       await new Promise((r) => setTimeout(r, step));
@@ -2009,7 +2105,7 @@ if (form) {
   };
 
   // ── submit ──────────────────────────────────────────────────────────────
-  form.addEventListener('submit', async (e) => {
+  const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     errorBox.hidden = true;
 
@@ -2184,6 +2280,9 @@ if (form) {
       // the button reporting a roster state that is no longer true.
       updateRosterValidation();
     }
+  };
+  form.addEventListener('submit', (e) => {
+    void onSubmit(e);
   });
 }
 

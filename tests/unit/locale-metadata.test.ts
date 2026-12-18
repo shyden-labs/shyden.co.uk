@@ -5,7 +5,6 @@ import {
   MVP_LOCALES,
   LOCALE_METADATA,
   metadataFor,
-  type MvpLocale,
 } from '../../src/lib/i18n/metadata';
 
 /**

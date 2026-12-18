@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { PUBLISHED_ROUTES } from '../published-paths';
-import { LOCALES, getSiteStrings, type Locale } from '../../../src/lib/i18n';
+import { LOCALES, getSiteStrings } from '../../../src/lib/i18n';
 import type { PageCheck } from '../page-checks';
 
 /**
