@@ -218,8 +218,17 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
  * image.remotePatterns, and is stricter than before (a `domains` entry now
  * also needs an http or https URL, and a port check reads a missing port as
  * its protocol's default).
+ * Re-read on 7.5.0 (2026-12-18, Dependabot #1434, #1440): build/remote.js
+ * (still the only importer), redirectValidation.js, internal.js,
+ * services/service.js and the refined and refined-validators schemas are
+ * 7.4.14's byte for byte. generate.js only adds addSharedReferences, which
+ * marks source images sharing an output file as referenced and loads
+ * nothing remote; base.js only adds serverIslands.routePrefix and two
+ * experimental collection flags, the image domains/remotePatterns schema
+ * unchanged. internal-helpers moved to 0.14.0: in remote.js only the
+ * default-port lookup now lower-cases the protocol.
  */
-const ASTRO_READ = '7.4.14';
+const ASTRO_READ = '7.5.0';
 
 describe('the path into http-cache-semantics is the one #457 read', () => {
   it('only astro depends on http-cache-semantics', () => {
