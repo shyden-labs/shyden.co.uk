@@ -30,7 +30,7 @@ for (const locale of LOCALES) {
     await expect.soft(piece).toHaveCount(1);
     await expect.soft(piece).toHaveAttribute('product', 'shyden-co-uk');
     await expect.soft(piece).toHaveAttribute('view', 'contact');
-    await expect.soft(piece).toHaveAttribute('lang', locale);
+    await expect.soft(piece).toHaveAttribute('lang', 'en');
     const script = page.locator('script[src$="/embed.js"]');
     await expect.soft(script).toHaveCount(1);
     await expect

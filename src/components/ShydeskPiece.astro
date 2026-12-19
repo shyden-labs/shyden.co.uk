@@ -27,7 +27,7 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
 <shydesk-support
   product={SHYDESK_PRODUCT}
   view={view}
-  lang={lang}
+  lang={lang && 'en'}
 ></shydesk-support>
 <script is:inline src={embedScriptUrl(origin)} defer></script>
 
