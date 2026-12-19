@@ -3,7 +3,7 @@ import { PRIVACY_EN, PRIVACY_ID } from '../../src/lib/legal/privacy';
 import { typeInto } from '../real-typing';
 import { chooseOption } from '../real-select';
 import { supportTestAddress } from './support-address';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { makeGroups } from '../make-groups';
 import {
   LOCALES,
@@ -277,7 +277,19 @@ test(
 // by the English, so a reworded label is not a failure here; each must differ
 // from its English, so a list of English cannot pass. The words are held back
 // until the loading line is read, because on a fast line it is gone first.
-const FORM_FIELDS = ['Subject', 'Category', 'Message', 'Photos and videos'];
+const FORM_FIELDS = ['Subject', 'Message', 'Photos and videos'];
+
+/**
+ * A select whose label wraps it, found by how its name starts: the label's
+ * text holds every option, and the select's own name ends with the chosen one
+ * (ShyDesk measured it on five browsers, shyden-labs/shydesk#363).
+ */
+const selectNamed = (form: Locator, name: string): Locator =>
+  form.getByRole('combobox', {
+    name: new RegExp(
+      `^${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+    ),
+  });
 
 for (const locale of LOCALES.filter((l) => l !== 'en'))
   test(
@@ -298,7 +310,9 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
         await loadingRead;
         await route.continue();
       });
-      const answered = page.waitForResponse(/\/embed-text\//);
+      const answered = page.waitForResponse(/\/embed-text\//, {
+        timeout: 20_000,
+      });
       await page.goto(localisePath('/support', locale));
       const form = page.locator('shydesk-support');
       const loading = await form.getByText(/…$/).innerText();
@@ -315,13 +329,17 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
       };
 
       expect.soft(loading).toBe(inLocale('Loading the support form…'));
-      for (const english of FORM_FIELDS)
+      const fields = [
+        { english: 'Category', field: selectNamed(form, inLocale('Category')) },
+        ...FORM_FIELDS.map((english) => ({
+          english,
+          field: form.getByLabel(inLocale(english), { exact: true }),
+        })),
+      ];
+      for (const { english, field } of fields)
         await expect
-          .soft(
-            form.getByLabel(inLocale(english), { exact: true }),
-            `the "${english}" field, named in ${locale}`,
-          )
-          .toBeVisible({ timeout: 20_000 });
+          .soft(field, `the "${english}" field, named in ${locale}`)
+          .toBeVisible({ timeout: 10_000 });
       await expect
         .soft(
           form.getByRole('button', { name: inLocale('Send'), exact: true }),
