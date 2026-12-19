@@ -68,10 +68,12 @@ const USAGE = `usage: npm run reports:review <${REVIEW_DATABASES.join('|')}>`;
 export function databaseFrom(args: readonly string[]): ReviewDatabase {
   const [name] = args;
   const known = REVIEW_DATABASES.find((database) => database === name);
-  if (args.length !== 1 || known === undefined)
+  if (args.length !== 1 || known === undefined) {
+    const names = REVIEW_DATABASES.map((database) => `"${database}"`);
     throw new Error(
-      `${USAGE}\n  the database is ${REVIEW_DATABASES.map((database) => `"${database}"`).join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
+      `${USAGE}\n  the database is ${names.join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
     );
+  }
   return known;
 }
 
@@ -184,7 +186,7 @@ const SHORT_ESCAPES: Readonly<Record<string, string>> = {
   '\r': 'r',
   '\t': 't',
 };
-const BACKSLASH = String.fromCharCode(92);
+const BACKSLASH = String.fromCodePoint(92);
 
 /**
  * Text for a terminal: a line break, a control or format character (a
