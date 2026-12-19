@@ -11,7 +11,6 @@ import { nonEmpty } from '../../scripts/errors.mjs';
 import { testedCompatibilityDate } from '../../scripts/pages-runtime.mjs';
 import {
   DATABASE_ID,
-  DEV_PASS_SECRET_YAWELO,
   TEST_PASS_KEYS_ENV,
   PERSIST,
   PORT,
@@ -87,9 +86,6 @@ const server = spawn(
     'REPORT_LIMITS=on',
     '--binding',
     `REPORT_COUNTER_SECRET=${SECRET}`,
-    // #1192: Yawelo Idle's dev-pass secret only; ShyTalk's stays unset.
-    '--binding',
-    `DEV_PASS_SECRET_YAWELO=${DEV_PASS_SECRET_YAWELO}`,
   ],
   {
     stdio: 'inherit',
