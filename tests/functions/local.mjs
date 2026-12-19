@@ -5,6 +5,7 @@
  * preview"), over cf's local D1 with every migration applied. One home for
  * the values the server, the config and the specs must agree on.
  */
+import { CF_CLI, NODE } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cloudflareConfig } from '../../cloudflare.config.ts';
@@ -147,9 +148,9 @@ export async function query(
  */
 export function migrate() {
   const run = spawnSync(
-    'npx',
+    NODE,
     [
-      'cf',
+      CF_CLI,
       'd1',
       'migrations',
       'apply',

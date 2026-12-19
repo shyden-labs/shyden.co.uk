@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ADB,
   ASTRO_CLI,
+  BASH,
+  CF_CLI,
   DOCKER,
   dockerFor,
   GIT,
@@ -12,6 +14,7 @@ import {
   PGREP,
   PLAYWRIGHT_CLI,
   PS,
+  SH,
   VITEST_CLI,
   XCODEBUILD,
   XCRUN,
@@ -33,6 +36,14 @@ describe('the programs the scripts run, each by its absolute path', () => {
       '/bin/ps',
       '/usr/bin/pgrep',
     ]);
+  });
+
+  it('runs sh and bash from the folder POSIX systems keep them in', () => {
+    expect([SH, BASH]).toEqual(['/bin/sh', '/bin/bash']);
+  });
+
+  it("runs cf from this checkout's own node_modules", () => {
+    expect(CF_CLI).toBe(path.join(ROOT, 'node_modules', 'cf', 'bin', 'cf'));
   });
 
   // The device tools run only on the Mac (#1294). Measured there with

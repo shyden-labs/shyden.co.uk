@@ -1,3 +1,4 @@
+import { NODE, PLAYWRIGHT_CLI } from '../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { posix } from 'node:path';
 import type { JSONReport } from '@playwright/test/reporter';
@@ -26,8 +27,8 @@ export function listedTargets(
   env: Record<string, string> = {},
 ): Map<string, TargetTests> {
   const run = spawnSync(
-    'npx',
-    ['playwright', 'test', '-c', config, '--list', '--reporter=json'],
+    NODE,
+    [PLAYWRIGHT_CLI, 'test', '-c', config, '--list', '--reporter=json'],
     {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,

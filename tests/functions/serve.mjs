@@ -7,6 +7,7 @@
  * server, so each run and each mutation meets a fresh build and a fresh
  * database. The first test proves the binding and the migration.
  */
+import { ASTRO_CLI, NODE, NPM_CLI } from '../../scripts/programs.mjs';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { LOCAL_SETTINGS_ENV } from '../../cloudflare.config.ts';
@@ -84,7 +85,7 @@ writeFileSync(
 process.on('exit', removeDevVars);
 
 rmSync(PERSIST, { recursive: true, force: true });
-step('npx', ['astro', 'build', '--mode', MODE], {
+step(NODE, [ASTRO_CLI, 'build', '--mode', MODE], {
   [LOCAL_SETTINGS_ENV]: Object.keys(LOCAL_SETTINGS).join(','),
 });
 migrate();
@@ -92,8 +93,17 @@ migrate();
 const server = spawn(
   // `npm run preview` keeps it in the foreground, where Playwright owns it:
   // Astro moves a preview it thinks an agent started to the background.
-  'npm',
-  ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(PORT)],
+  NODE,
+  [
+    NPM_CLI,
+    'run',
+    'preview',
+    '--',
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(PORT),
+  ],
   {
     stdio: 'inherit',
     // The preview otherwise loads .env and .env.local unasked, which on a

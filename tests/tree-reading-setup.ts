@@ -1,3 +1,4 @@
+import { GIT } from '../scripts/programs.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ const git = (args: readonly string[], input?: string) => {
   // Without the variables that point git at a repository (#377): a run handed
   // a GIT_DIR (a pre-push hook in a linked worktree) reads the checkout it is
   // in, as the workers' git calls do after `tests/git-env-setup.ts`.
-  const run = spawnSync('git', [...args], {
+  const run = spawnSync(GIT, [...args], {
     encoding: 'utf8',
     input,
     env: withoutLocalGit(process.env),

@@ -1,3 +1,4 @@
+import { BASH } from '../../scripts/programs.mjs';
 import { present } from '../../src/lib/present';
 import { describe, it, expect } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
@@ -72,7 +73,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     writeFileSync(outputs, '');
     try {
       const run = spawnSync(
-        'bash',
+        BASH,
         ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script],
         {
           encoding: 'utf8',

@@ -1,3 +1,4 @@
+import { NODE, PLAYWRIGHT_CLI } from '../../scripts/programs.mjs';
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { relative } from 'node:path';
@@ -126,8 +127,8 @@ function listing(config: SanityConfig, onBuild: boolean): Listing {
   if (onBuild) env.SANITY_ON_BUILD = '1';
 
   const run = spawnSync(
-    'npx',
-    ['playwright', 'test', '-c', config, '--list', '--reporter=json'],
+    NODE,
+    [PLAYWRIGHT_CLI, 'test', '-c', config, '--list', '--reporter=json'],
     { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   // An empty selection exits 1 with "No tests found", and it is the likeliest

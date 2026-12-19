@@ -1,3 +1,4 @@
+import { GIT } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +15,7 @@ import { treeReading } from '../tree-reading';
  * start git; the unit suite may not.
  */
 const git = (args: readonly string[], input?: string): string => {
-  const run = spawnSync('git', [...args], { encoding: 'utf8', input });
+  const run = spawnSync(GIT, [...args], { encoding: 'utf8', input });
   expect([0, 1], run.stderr).toContain(run.status);
   return run.stdout;
 };
