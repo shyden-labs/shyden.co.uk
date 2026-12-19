@@ -1,1 +1,0 @@
-{"name":"shyden-site","compatibilityDate":"2026-10-20","assets":{"runWorkerFirst":true},"workersDev":false,"previewUrls":false,"env":{"ENVIRONMENT":{"type":"text","value":"production"},"REPORTS":{"type":"d1","name":"shyden-reports","id":"7173b328-44fc-4fee-930a-846e784e12d5"},"ASSETS":{"type":"assets"}},"manifest":{"type":"partial","mainModule":"entry.mjs","modules":{}}}

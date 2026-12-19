@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://shyden.co.uk/sitemap-index.xml

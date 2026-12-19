@@ -1,1 +1,0 @@
-{"name":"shyden-dev-signin-door","compatibilityDate":"2026-11-01","domains":["dev-signin.shyden.co.uk"],"workersDev":false,"previewUrls":false,"env":{"SIGNIN_URL":{"type":"text","value":"https://shyden-dev-signin.shyden-labs-dev.workers.dev"},"DOOR_SECRET":{"type":"secret"}},"manifest":{"type":"partial","mainModule":"index.js","modules":{}}}
