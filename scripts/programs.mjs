@@ -4,7 +4,7 @@
  * SonarCloud's S4036: a program run by its bare name is whichever one comes
  * first on PATH, and any folder on PATH a user can write to can put a
  * different program there. Each one here is named by where it is installed:
- * git, ps, pgrep and the shells in the system folders macOS, the CI runners and the
+ * git, ps, pgrep, tar and the shells in the system folders macOS, the CI runners and the
  * Playwright container all have; node as the one already running; npm,
  * Playwright and Astro as node running their own entry file, which is what
  * `npm` and `npx` do after searching PATH for them.
@@ -23,6 +23,7 @@ export const GIT = '/usr/bin/git';
 export const PS = '/bin/ps';
 export const SH = '/bin/sh';
 export const BASH = '/bin/bash';
+export const TAR = '/usr/bin/tar';
 
 /**
  * The device tools, which run only on the operator's Mac (#1294). Measured

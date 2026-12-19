@@ -31,6 +31,7 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     says: 'usage: browser-coverage.ts',
   },
   'join-lcov.ts': { args: [], status: 2, says: 'usage: join-lcov.ts' },
+  'release.ts': { args: [], status: 2, says: 'usage: release.ts' },
   'changelog.mjs': {
     args: [],
     status: 1,
