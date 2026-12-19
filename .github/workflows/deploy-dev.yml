@@ -361,12 +361,13 @@ jobs:
   # ---- SonarCloud's develop analysis (#1281) -----------------------------
   # A push deploys on its pull request's scan (the gate above, #851), so
   # develop's own analysis was never refreshed: 24 commits stale on
-  # 2026-11-25. These two jobs scan each pushed commit as the develop branch,
+  # 2026-11-25. These two jobs scan each commit pushed to develop as that branch
+  # (the plan records no other, so a push to main is not scanned, #1458),
   # in the pull request scan's shape: coverage measured with no secret, then
   # the scan with no npm. They gate nothing (develop's scan has no gate, NONE,
   # #1221); a failure is a failed job report-failure names.
   sonar-coverage:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_name == 'develop'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -391,7 +392,7 @@ jobs:
 
   sonar-branch:
     needs: [sonar-coverage]
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_name == 'develop'
     runs-on: ubuntu-26.04
     # The scan, plus up to 5 minutes' wait for the analysis
     # (SONAR_CEILING_SECONDS' default).
