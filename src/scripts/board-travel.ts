@@ -139,16 +139,22 @@ export async function travel(
     for (const a of flights) a.cancel();
     return 'superseded';
   }
-  if (first === 'finish') {
-    finishedEarly = true;
-    // Not the flights a landed row already cancelled: `finish()` on an idle
-    // animation seeks it to its end, and with `fill: forwards` it would then
-    // hold its style for good, its `finished` long settled (F9).
-    for (const a of flights) if (a.playState !== 'idle') a.finish();
-    await Promise.all(landings);
-    fold(o, false);
-    return 'dealt';
-  }
+  if (first === 'landed') return foldInView(o, stop);
+  finishedEarly = true;
+  // Not the flights a landed row already cancelled: `finish()` on an idle
+  // animation seeks it to its end, and with `fill: forwards` it would then
+  // hold its style for good, its `finished` long settled (F9).
+  for (const a of flights) if (a.playState !== 'idle') a.finish();
+  await Promise.all(landings);
+  fold(o, false);
+  return 'dealt';
+}
+
+/** Folds the emptied list away as an animation, which either way out ends. */
+async function foldInView(
+  o: TravelOptions,
+  stop: Promise<Stop>,
+): Promise<'dealt' | 'superseded'> {
   const moves = fold(o, true);
   const during = await Promise.race([
     Promise.all(moves.map((m) => m.finished)).then(() => 'folded' as const),

@@ -445,7 +445,10 @@ const SEARCH_NODE_CAP = 200_000;
  */
 export const MAX_STUDENTS = 100;
 
-const fail = (error: GroupingError): GroupingOutcome => ({ ok: false, error });
+/** A deal that cannot go ahead, and why. */
+type Refusal = Extract<GroupingOutcome, { ok: false }>;
+
+const fail = (error: GroupingError): Refusal => ({ ok: false, error });
 
 const succeed = (
   groups: Student[][],
@@ -1275,438 +1278,12 @@ function localAdjacency(
 }
 
 /**
- * Task 8b: run the SAME placement machinery `buildGroups` runs once,
- * globally, for `off` and `mix` -- the together-unit-too-large check, the
- * keep-apart clique fast path, the two-pass search, and its failure
- * attribution -- against ONE subset of blocks and its own local sizes and
- * adjacency.
- *
- * This is a DELIBERATE duplication of that logic, not an extraction of it
- * into a function both paths share. `off` and `mix` must stay byte-
- * identical to how they behaved before this task (see the report for the
- * verification), and the safest way to guarantee that is to leave every
- * line of their existing path untouched rather than route it through a
- * newly-shared function that a future change to `separate`'s own needs
- * could perturb. The duplication is a few dozen lines of validation and
- * attribution, not the search itself -- `placeBlocks`, `assign` and
- * `largestMutualConflict` are all called exactly as they already exist,
- * unmodified.
- *
- * Called once per side when neither sex spills, once for a host side plus
- * whatever spilled onto it, or once for the whole roster in the fallback
- * where NEITHER side has enough for a group of its own -- see the call
- * site in `buildSeparateGroups` for all three shapes.
+ * Who is in class today, or why the roster cannot be dealt: its size, a number
+ * used twice, nobody present, or a missing sex the mode needs.
  */
-function placeSexSide(
-  localBlocks: Block[],
-  localSizes: number[],
-  localAdj: Set<number>[],
-  present: Student[],
-  random: () => number,
-  nodeCap: number,
-): { ok: true; groups: number[][] } | { ok: false; error: GroupingError } {
-  const largestGroup = Math.max(...localSizes);
-  for (const block of localBlocks) {
-    if (block.length > largestGroup) {
-      return {
-        ok: false,
-        error: {
-          code: ERROR_CODES.togetherUnitTooLarge,
-          letter: itemAt(present, itemAt(block, 0)).together as string,
-          unit: block.length,
-          groupSize: largestGroup,
-        },
-      };
-    }
-  }
-
-  const apartInPlay = localAdj.some((conflicts) => conflicts.size > 0);
-  if (apartInPlay) {
-    const clique = largestMutualConflict(localAdj, nodeCap);
-    if (clique.length > localSizes.length) {
-      return {
-        ok: false,
-        error: {
-          code: ERROR_CODES.keepApartImpossible,
-          students: clique.map((b) => {
-            const holder = itemAt(localBlocks, b).find(
-              (i) => itemAt(present, i).apart !== null,
-            );
-            return itemAt(present, holder ?? itemAt(itemAt(localBlocks, b), 0))
-              .number;
-          }),
-          groupsNeeded: clique.length,
-        },
-      };
-    }
-  }
-
-  const { groups: placed, gaveUp } = placeBlocks(
-    localBlocks,
-    localSizes,
-    localAdj,
-    random,
-    present,
-    'separate',
-    nodeCap,
-  );
-
-  if (placed === null) {
-    const togetherInPlay = localBlocks.some((block) => block.length > 1);
-    if (togetherInPlay && apartInPlay) {
-      return {
-        ok: false,
-        error: gaveUp
-          ? { code: ERROR_CODES.bothRulesSearchGaveUp }
-          : {
-              code: ERROR_CODES.bothRulesNoArrangement,
-              groupsTried: localSizes.length,
-            },
-      };
-    }
-    if (togetherInPlay) {
-      return {
-        ok: false,
-        error: gaveUp
-          ? { code: ERROR_CODES.togetherSearchGaveUp }
-          : {
-              code: ERROR_CODES.togetherNoArrangement,
-              groupsTried: localSizes.length,
-            },
-      };
-    }
-    return {
-      ok: false,
-      error: gaveUp
-        ? { code: ERROR_CODES.keepApartSearchGaveUp }
-        : {
-            code: ERROR_CODES.keepApartNoArrangement,
-            groupsTried: localSizes.length,
-          },
-    };
-  }
-
-  return { ok: true, groups: placed };
-}
-
-/**
- * Task 8b: separate-mode placement.
- *
- * Each sex runs the existing machinery on its own blocks (`placeSexSide`),
- * sized either independently (`perGroup`) or by a share of the requested
- * total (`groupCount`), and concatenates. A sex with an allocation of zero
- * groups spills into the other's -- merged into ONE placement attempt
- * together, so the apart-rule adjacency between a spilled block and the
- * host's own blocks is checked by the SAME constrained search that already
- * checks it for the host's own blocks, not bolted on afterwards (see
- * `localAdjacency`, and the report for the full reasoning on why this
- * matters).
- *
- * `sizes`, computed by the caller from the WHOLE roster, is used here only
- * as the fallback for the rare case where NEITHER sex can have a group of
- * its own (only reachable under `perGroup` -- see `allocateSexGroups`'s
- * doc comment for the proof that `groupCount`'s largest-remainder always
- * gives the one leftover group to some side when both have members).
- * Every other branch computes its own, per-attempt sizes.
- *
- * Fix round 1, F-1/F-2. `attemptSplit`, below, is everything this function
- * used to do unconditionally for the ONE split `allocateSexGroups`
- * computed: build whichever shape of `attempts` that (boysGroups,
- * girlsGroups) pair calls for (spill, or one attempt per side), place each
- * through `placeSexSide`, and report success or the first failure. It is
- * now parameterised so it can be asked about more than one split.
- *
- * `perGroup` still asks it about exactly one -- there is no allocation
- * CHOICE to search over there (see `allocateSexGroups`), so a failure is
- * reported directly, unchanged from before this fix. `groupCount` asks
- * `allocationCandidates` for an ordered list and tries each in turn,
- * stopping at the first success; if every candidate fails, `perGroup`-style
- * direct reporting is still correct when only one candidate existed to try
- * (no ambiguity, so no reason to withhold which side/rule failed) --
- * `candidates.length === 1` is what distinguishes that from a genuine
- * multi-candidate exhaustion, which reports `sexSeparateImpossible` or
- * `sexSeparateSearchGaveUp` instead -- see their own doc comments, the
- * former for why naming a side or a rule would be dishonest once several
- * different splits have all been tried, the latter (Fix round 2) for why
- * even a multi-candidate exhaustion is not always a proof.
- */
-function buildSeparateGroups(
-  present: Student[],
-  blocks: Block[],
-  adj: Set<number>[],
-  sizes: number[],
-  mode: Mode,
-  leftovers: Leftovers,
-  random: () => number,
-  nodeCap: number,
-  planOnly: boolean,
-): GroupingOutcome {
-  const sexOfBlock = (b: number): 'M' | 'F' =>
-    itemAt(present, itemAt(itemAt(blocks, b), 0)).sex as 'M' | 'F';
-  const boysIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'M');
-  const girlsIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'F');
-  const headcount = (idx: number[]) =>
-    idx.reduce((n, b) => n + itemAt(blocks, b).length, 0);
-  const boysCount = headcount(boysIdx);
-  const girlsCount = headcount(girlsIdx);
-
-  const spillWarning = (idx: number[], sex: 'M' | 'F'): GroupingWarning => ({
-    code: WARNING_CODES.sexSpillover,
-    students: idx.flatMap((b) =>
-      itemAt(blocks, b).map((i) => itemAt(present, i).number),
-    ),
-    sex,
-  });
-
-  // Fix round 1: the branching below is UNCHANGED from before this fix --
-  // same four cases, same warnings, same `sizesForCount`/`ownSizes` calls
-  // -- only now reusable per candidate rather than run once. Returns the
-  // RAW result groups, pre-shuffle: the display-order shuffle happens once,
-  // outside this function, only for whichever candidate actually wins (see
-  // the loop below) -- doing it in here instead would spend a `random()`
-  // call on every FAILED candidate too, and the first candidate this is
-  // ever asked about is the proportional one, so that would change what
-  // today's already-succeeding inputs consume before this fix existed.
-  const attemptSplit = (
-    boysGroups: number,
-    girlsGroups: number,
-  ):
-    | { ok: true; groups: Student[][]; warnings: GroupingWarning[] }
-    | { ok: false; error: GroupingError } => {
-    const attempts: Array<{ idx: number[]; sizes: number[] }> = [];
-    const warnings: GroupingWarning[] = [];
-
-    if (boysGroups === 0 && girlsGroups === 0) {
-      // Neither sex has enough of its own kind for even one group at this
-      // size. There is no "other side's groups" for anyone to join, so
-      // this falls back to exactly what `off` would do with this roster:
-      // one placement, sized from the WHOLE roster. Warn about this only
-      // when the OTHER sex actually has members too -- if one sex is
-      // entirely absent, this is not a merge at all, just an ordinary
-      // undersized single-sex group (same shape `off` would produce with
-      // the same roster; see the "lone sex too small" test in
-      // grouping.test.ts).
-      //
-      // Whole-branch review, I-2: ONE `sexBothTooSmall` warning naming
-      // everyone, not two `sexSpillover` warnings (one per sex, each
-      // claiming its side "joined a group of" the other) -- both of those
-      // described the SAME single merged group, and read together they
-      // contradict each other (boys "joined" girls' group; girls "joined"
-      // boys' group; neither side actually had a pre-existing group here
-      // to join). See WARNING_CODES.sexBothTooSmall's doc comment.
-      attempts.push({ idx: blocks.map((_, i) => i), sizes });
-      if (boysCount > 0 && girlsCount > 0) {
-        warnings.push({
-          code: WARNING_CODES.sexBothTooSmall,
-          students: [...boysIdx, ...girlsIdx].flatMap((b) =>
-            itemAt(blocks, b).map((i) => itemAt(present, i).number),
-          ),
-        });
-      }
-    } else if (girlsCount > 0 && girlsGroups === 0) {
-      // Girls spill into boys' groups. Sized from boys' OWN headcount,
-      // then re-sized to fit the spill on top, spread across boys' groups
-      // the same way an ordinary leftover student already is -- see
-      // `sizesForCount`'s doc comment for why this is not simply
-      // `boysCount + girlsCount` at boys' own size/count.
-      const combined = sizesForCount(
-        boysCount + girlsCount,
-        boysGroups,
-        leftovers,
-      );
-      attempts.push({ idx: [...boysIdx, ...girlsIdx], sizes: combined });
-      warnings.push(spillWarning(girlsIdx, 'F'));
-    } else if (boysCount > 0 && boysGroups === 0) {
-      const combined = sizesForCount(
-        boysCount + girlsCount,
-        girlsGroups,
-        leftovers,
-      );
-      attempts.push({ idx: [...girlsIdx, ...boysIdx], sizes: combined });
-      warnings.push(spillWarning(boysIdx, 'M'));
-    } else {
-      // Neither sex spills: each gets its own, fully independent attempt.
-      if (boysCount > 0) {
-        attempts.push({
-          idx: boysIdx,
-          sizes: ownSizes(boysCount, boysGroups, mode, leftovers),
-        });
-      }
-      if (girlsCount > 0) {
-        attempts.push({
-          idx: girlsIdx,
-          sizes: ownSizes(girlsCount, girlsGroups, mode, leftovers),
-        });
-      }
-    }
-
-    // A plan stops here, with every size decided and nobody placed (#743).
-    if (planOnly) {
-      return {
-        ok: true,
-        groups: attempts.flatMap((a) => a.sizes.map((): Student[] => [])),
-        warnings,
-      };
-    }
-    const resultGroups: Student[][] = [];
-    for (const attempt of attempts) {
-      const localBlocks = attempt.idx.map((b) => itemAt(blocks, b));
-      const localAdj = localAdjacency(adj, attempt.idx);
-      const outcome = placeSexSide(
-        localBlocks,
-        attempt.sizes,
-        localAdj,
-        present,
-        random,
-        nodeCap,
-      );
-      if (!outcome.ok) return { ok: false, error: outcome.error };
-      for (const g of outcome.groups) {
-        resultGroups.push(
-          g.flatMap((b) =>
-            itemAt(localBlocks, b).map((i) => itemAt(present, i)),
-          ),
-        );
-      }
-    }
-    return { ok: true, groups: resultGroups, warnings };
-  };
-
-  // Runs the winning candidate's raw groups through the same randomised
-  // display-order shuffle `off`/`mix` apply to their own result (see the
-  // comment at buildGroups's own call to `shuffled`) and succeeds. The one
-  // and only place this function calls `shuffled`.
-  const finish = (attempt: {
-    groups: Student[][];
-    warnings: GroupingWarning[];
-  }): GroupingOutcome => {
-    if (planOnly) return succeed(attempt.groups, attempt.warnings);
-    const slots = shuffled(
-      attempt.groups.map((_, i) => i),
-      random,
-    );
-    return succeed(
-      slots.map((i) => itemAt(attempt.groups, i)),
-      attempt.warnings,
-    );
-  };
-
-  if (mode.kind === 'perGroup') {
-    const { boys, girls } = allocateSexGroups(boysCount, girlsCount, mode);
-    const attempt = attemptSplit(boys, girls);
-    return attempt.ok ? finish(attempt) : fail(attempt.error);
-  }
-
-  // mode.kind === 'groupCount': the search (Fix round 1, F-1). Proportional
-  // first (`allocationCandidates`'s own first entry), then progressively
-  // less-fair splits, stopping at the first that places.
-  const candidates = allocationCandidates(boysCount, girlsCount, mode);
-  let lastError: GroupingError | undefined;
-  // Fix round 2. Whether ANY candidate's own failure was a gave-up one
-  // rather than a proof -- tracked across the WHOLE loop, not just the
-  // last candidate, because the final verdict below must report the
-  // weaker, honest claim the instant even one candidate never got
-  // exhausted, even when every OTHER candidate WAS proven impossible
-  // outright. Only three of `attemptSplit`'s possible errors are
-  // themselves a "gave up": `togetherUnitTooLarge` and `keepApartImpossible`
-  // are direct proofs with no search involved at all (see their own doc
-  // comments), and the `*NoArrangement` codes are what a search reports once
-  // it DOES run to completion -- so this checks for exactly the three
-  // `*SearchGaveUp` codes, nothing else.
-  let anyGaveUp = false;
-  for (const { boys, girls } of candidates) {
-    const attempt = attemptSplit(boys, girls);
-    if (attempt.ok) return finish(attempt);
-    lastError = attempt.error;
-    if (
-      attempt.error.code === ERROR_CODES.togetherSearchGaveUp ||
-      attempt.error.code === ERROR_CODES.keepApartSearchGaveUp ||
-      attempt.error.code === ERROR_CODES.bothRulesSearchGaveUp
-    ) {
-      anyGaveUp = true;
-    }
-  }
-
-  // Every candidate failed. Exactly one candidate tried (one side absent,
-  // or fewer than 2 groups requested -- see `allocationCandidates`) means
-  // there was no ambiguity to search: report that one attempt's own
-  // honest error directly, exactly as this function always has -- including
-  // when that one attempt's own error is itself a `*SearchGaveUp` code;
-  // there is no OTHER candidate to have proven anything either way, so
-  // there is nothing for `sexSeparateImpossible`/`sexSeparateSearchGaveUp`
-  // to add. More than one means several different ways of splitting the
-  // SAME requested total between the two sexes were all tried and all
-  // rejected -- naming any one of their individual errors would carry a
-  // side-scoped number that contradicts what the teacher actually typed,
-  // and blame a rule the search has, collectively, not isolated (see
-  // ERROR_CODES.sexSeparateImpossible's doc comment).
-  // `as GroupingError`, not `?? ...`: `candidates` always has >= 1 entry
-  // (`allocationCandidates` always includes `proportional`), and the loop
-  // above only reaches this line after every candidate's iteration set
-  // `lastError` without returning -- so it is never actually `undefined`
-  // here. `| undefined` is only in `lastError`'s own type because nothing
-  // in this module's types can express "set at least once by the time a
-  // loop over a non-empty array finishes" (see the module doc: no type
-  // checker enforces this repo's guarantees, a runtime one has to).
-  if (candidates.length === 1) return fail(lastError as GroupingError);
-  // Fix round 2. PREFER THE HONEST WEAKER CLAIM: `sexSeparateImpossible` is
-  // a proof (every candidate exhausted to completion, none work);
-  // `sexSeparateSearchGaveUp` is reported instead the moment ANY candidate
-  // gave up, even when every OTHER candidate above WAS proven impossible --
-  // the space this search covers was never actually fully explored, so
-  // "cannot be done" is not a claim this run has earned. Do NOT "optimise"
-  // this into reporting the proof whenever AT LEAST ONE candidate proved
-  // impossibility, and do NOT require ALL candidates to have given up
-  // before admitting defeat -- either change quietly reintroduces the
-  // overclaim this split exists to close (see sexSeparateImpossible's
-  // ERROR_CODES doc comment for the concrete teacher-facing lie that would
-  // be: "cannot be done" said with confidence when the search simply never
-  // looked far enough to know).
-  return fail(
-    anyGaveUp
-      ? { code: ERROR_CODES.sexSeparateSearchGaveUp }
-      : {
-          code: ERROR_CODES.sexSeparateImpossible,
-          groupsRequested: mode.count,
-        },
-  );
-}
-
-/**
- * The groups the deal will make from `input`, known before it runs (#743):
- * one EMPTY group per group the deal would place, so the board can show a
- * card for each while it waits for the first shuffle. `null` where the deal
- * refuses before it places anyone.
- * It is the deal's own code stopped at the placement boundary, so the count
- * shown and the count dealt cannot disagree; a refusal only placing can find
- * (a search that gives up, no arrangement that keeps the rules) is the
- * deal's to report.
- */
-export function plannedGroups(
-  input: Omit<GroupingInput, 'random' | 'searchNodeCap'>,
-): Student[][] | null {
-  const planned = deal(
-    {
-      ...input,
-      random: () => {
-        throw new Error('a plan never reaches placement');
-      },
-    },
-    true,
-  );
-  return planned.ok ? planned.result.groups : null;
-}
-
-export function buildGroups(input: GroupingInput): GroupingOutcome {
-  return deal(input, false);
-}
-
-/**
- * The deal. With `planOnly` it stops where placement starts and returns one
- * EMPTY group per group it would place, having
- * drawn nothing from `random` (#743).
- */
-function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
+function readPresent(
+  input: GroupingInput,
+): { ok: true; present: Student[] } | Refusal {
   // Counted before it is built. Past this line the roster exists in memory,
   // so this is the only place the size can still be refused cheaply.
   if (requestedSize(input.students) > MAX_STUDENTS) {
@@ -1818,8 +1395,11 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
     }
   }
 
-  const { mode, leftovers, random } = input;
-  const nodeCap = input.searchNodeCap ?? SEARCH_NODE_CAP;
+  return { ok: true, present };
+}
+
+/** Why the requested size or count cannot be dealt, or `null` when it can. */
+function modeRefusal(mode: Mode, presentCount: number): Refusal | null {
   if (
     mode.kind === 'perGroup' &&
     (!Number.isInteger(mode.size) || mode.size < 1)
@@ -1830,17 +1410,22 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
     if (!Number.isInteger(mode.count) || mode.count < 1) {
       return fail({ code: ERROR_CODES.invalidGroupCount });
     }
-    if (mode.count > present.length) {
+    if (mode.count > presentCount) {
       return fail({
         code: ERROR_CODES.tooManyGroups,
-        maxGroups: present.length,
+        maxGroups: presentCount,
       });
     }
   }
+  return null;
+}
 
-  const sizes = targetSizes(present.length, mode, leftovers);
-  const blocks = buildBlocks(present);
-
+/** Why a together-unit contradicts another rule, or `null` when none does. */
+function unitRefusal(
+  sexMode: GroupingInput['sexMode'],
+  blocks: Block[],
+  present: Student[],
+): Refusal | null {
   // Task 8b. A together-unit spanning both sexes is a contradiction under
   // `separate`: single-sex groups and "these students are one unit,
   // wherever it lands" cannot both be honoured, so it is refused here,
@@ -1853,7 +1438,7 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
   // present student's sex is already guaranteed to be exactly 'M' or 'F'
   // by the guard above (`sexMode !== 'off'` includes `separate`), so
   // `sexes` can only ever be size 1 or 2, never contain `null`.
-  if (input.sexMode === 'separate') {
+  if (sexMode === 'separate') {
     for (const block of blocks) {
       const sexes = new Set(block.map((i) => itemAt(present, i).sex));
       if (sexes.size > 1) {
@@ -1888,32 +1473,572 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
       }
     }
   }
+  return null;
+}
 
+/**
+ * Whether an apart-rule is actually live, from the adjacency the search reads.
+ *
+ * `present.some((s) => s.apart !== null)` would be true the moment ONE student
+ * carries a letter, though a letter only one person holds constrains nobody --
+ * `buildConflicts` never gives a lone holder an edge. The clique gate and the
+ * failure attribution both ask here, so they cannot disagree.
+ */
+const apartIsLive = (adj: Set<number>[]): boolean =>
+  adj.some((conflicts) => conflicts.size > 0);
+
+/**
+ * Why no placement is worth searching for, or `null` when one is: a unit no
+ * group can hold, or more mutually apart students than groups.
+ *
+ * Asked about exactly what will be placed. `off` and `mix` place the whole
+ * roster at once; `separate` places each sex against its own sizes and its own
+ * adjacency, so it asks once per attempt (`placeSexSide`), because the whole
+ * roster's sizes are the wrong basis there: a side's largest group can be
+ * smaller or larger, and a clique spanning both sexes does not need a group
+ * per member when the two are never seated together.
+ */
+function placementRefusal(
+  blocks: Block[],
+  sizes: number[],
+  adj: Set<number>[],
+  present: Student[],
+  nodeCap: number,
+): Refusal | null {
   // Checked against the LARGEST group, because that is the only one a big unit
   // could fit in. Comparing against the smallest would refuse arrangements
   // that are perfectly possible.
+  const largestGroup = Math.max(...sizes);
+  for (const block of blocks) {
+    if (block.length > largestGroup) {
+      return fail({
+        code: ERROR_CODES.togetherUnitTooLarge,
+        letter: itemAt(present, itemAt(block, 0)).together as string,
+        unit: block.length,
+        groupSize: largestGroup,
+      });
+    }
+  }
+
+  if (!apartIsLive(adj)) return null;
+  const clique = largestMutualConflict(adj, nodeCap);
+  if (clique.length > sizes.length) {
+    return fail({
+      code: ERROR_CODES.keepApartImpossible,
+      // ONE representative per block, not every member of every block
+      // (Fix round 1, F-1). Every member would name students who are not
+      // mutually apart at all -- a block can hold students with no
+      // apart-letter of their own (they are there only because a
+      // together-letter binds them to a real letter-holder), and naming
+      // them alongside their blockmate asserts that two students who must
+      // be kept TOGETHER also need to be kept apart from each other. It
+      // also makes `students.length` bigger than `groupsNeeded`,
+      // self-contradicting the sentence it feeds: N mutually-apart
+      // students need N groups, not fewer.
+      //
+      // Every block reported here is guaranteed to have at least one
+      // apart-letter holder: `buildConflicts` only ever gives a block an
+      // edge because one of its members shares a letter with a member of
+      // another block, and a clique this gate reports always has at least
+      // two blocks (`clique.length > sizes.length >= 1`). So `.find`
+      // below always succeeds; the `?? blocks[b][0]` fallback is
+      // unreachable defensive code, not a real path. Numbers, because
+      // identity is the number (Student.number); renderError's resolver
+      // turns these into names for a page that has a roster to resolve
+      // them against.
+      students: clique.map((b) => {
+        const holder = itemAt(blocks, b).find(
+          (i) => itemAt(present, i).apart !== null,
+        );
+        return itemAt(present, holder ?? itemAt(itemAt(blocks, b), 0)).number;
+      }),
+      groupsNeeded: clique.length,
+    });
+  }
+  return null;
+}
+
+/** What to say when placing found no arrangement, and what that proves. */
+function noArrangement(
+  blocks: Block[],
+  adj: Set<number>[],
+  groupsTried: number,
+  gaveUp: boolean,
+): Refusal {
+  // Two different failures, and the difference is everything. The search
+  // either ran to completion — in which case no arrangement exists at this
+  // group count, and saying so is a proof — or it hit its budget, in which
+  // case nothing whatsoever has been established.
   //
-  // Scoped to `sexMode !== 'separate'` (Task 8b): once each sex is placed
-  // against its OWN sizes rather than these whole-roster ones, `sizes` is
-  // the wrong basis for this check under `separate` -- a side's own
-  // largest group can be smaller OR larger than the whole roster's, once
-  // the requested group count is allocated between the sexes unevenly
-  // (see `allocateSexGroups`). `separate` runs this identical check
-  // itself, per placement attempt, against that attempt's own sizes --
-  // see `placeSexSide`.
-  if (input.sexMode !== 'separate') {
-    const largestGroup = Math.max(...sizes);
-    for (const block of blocks) {
-      if (block.length > largestGroup) {
-        return fail({
-          code: ERROR_CODES.togetherUnitTooLarge,
-          letter: itemAt(present, itemAt(block, 0)).together as string,
-          unit: block.length,
-          groupSize: largestGroup,
+  // What is NOT said here is who conflicts with whom. The old code handed
+  // back every name appearing in any pair and let the copy call them
+  // mutually inseparable; for a five-student ring that named two children
+  // who have no rule between them at all. A clique is the only thing that
+  // licenses that sentence, and by this line the clique gate has already
+  // declined to fire.
+  //
+  // Which RULE failed matters too (Fix round 1, F-1): a together clash and
+  // a keep-apart clash have opposite remedies -- the together copy says
+  // make groups BIGGER or use fewer/lighter letters, the keep-apart copy
+  // says make MORE groups or drop a rule -- so attributing a together
+  // failure to keep-apart hands the teacher a fix that makes the real
+  // problem worse. Decided from what is actually in play: a block bigger
+  // than one student means a together-letter is live; `apartIsLive` (the same
+  // definition the clique gate reads) means an apart-letter conflict is live.
+  //
+  // Task 5 resolves the third case Task 4 left as a stated placeholder:
+  // BOTH kinds of rule live at once. Neither single-rule code is safe to
+  // guess here -- their remedies are opposites (bigger groups make a
+  // together clash better and a keep-apart clash worse; more groups is the
+  // reverse), and the search genuinely cannot say which rule is the one
+  // actually blocking a fit, only that it could not find one. Guessing
+  // sends the teacher the wrong way exactly as often as the right one.
+  // BOTH_RULES_NO_ARRANGEMENT / BOTH_RULES_SEARCH_GAVE_UP say what is
+  // actually known: both rules are named, both remedies are offered, and
+  // neither is claimed to be the cause.
+  const togetherInPlay = blocks.some((block) => block.length > 1);
+  const apartInPlay = apartIsLive(adj);
+
+  if (togetherInPlay && apartInPlay) {
+    return fail(
+      gaveUp
+        ? { code: ERROR_CODES.bothRulesSearchGaveUp }
+        : {
+            code: ERROR_CODES.bothRulesNoArrangement,
+            groupsTried: groupsTried,
+          },
+    );
+  }
+
+  if (togetherInPlay) {
+    return fail(
+      gaveUp
+        ? { code: ERROR_CODES.togetherSearchGaveUp }
+        : {
+            code: ERROR_CODES.togetherNoArrangement,
+            groupsTried: groupsTried,
+          },
+    );
+  }
+
+  // apartInPlay must be true here: `placed === null` only happens when
+  // `assign` actually turned a placement away, and with togetherInPlay
+  // false every block is a singleton, which cannot fail on capacity alone
+  // (sizes always sums to present.length -- see targetSizes) -- only a
+  // live conflict can. Written as the fallback rather than
+  // `else if (apartInPlay)` so a future change to either flag's
+  // definition fails safe into the strongest claim's OPPOSITE (a refusal
+  // rather than a silent wrong success), not into silence.
+  return fail(
+    gaveUp
+      ? { code: ERROR_CODES.keepApartSearchGaveUp }
+      : {
+          code: ERROR_CODES.keepApartNoArrangement,
+          groupsTried: groupsTried,
+        },
+  );
+}
+
+/**
+ * Task 8b: run the SAME placement machinery `buildGroups` runs once,
+ * globally, for `off` and `mix` -- the together-unit-too-large check, the
+ * keep-apart clique fast path, the two-pass search, and its failure
+ * attribution -- against ONE subset of blocks and its own local sizes and
+ * adjacency.
+ *
+ * The checks before the search and the attribution after it are
+ * `placementRefusal` and `noArrangement`, the same two `deal` asks.
+ *
+ * Called once per side when neither sex spills, once for a host side plus
+ * whatever spilled onto it, or once for the whole roster in the fallback
+ * where NEITHER side has enough for a group of its own -- see the call
+ * site in `buildSeparateGroups` for all three shapes.
+ */
+function placeSexSide(
+  localBlocks: Block[],
+  localSizes: number[],
+  localAdj: Set<number>[],
+  present: Student[],
+  random: () => number,
+  nodeCap: number,
+): { ok: true; groups: number[][] } | Refusal {
+  const hopeless = placementRefusal(
+    localBlocks,
+    localSizes,
+    localAdj,
+    present,
+    nodeCap,
+  );
+  if (hopeless) return hopeless;
+
+  const { groups: placed, gaveUp } = placeBlocks(
+    localBlocks,
+    localSizes,
+    localAdj,
+    random,
+    present,
+    'separate',
+    nodeCap,
+  );
+
+  if (placed === null)
+    return noArrangement(localBlocks, localAdj, localSizes.length, gaveUp);
+
+  return { ok: true, groups: placed };
+}
+
+/** The codes that say a search ran out of budget, and so proved nothing. */
+const SEARCH_GAVE_UP: ReadonlySet<GroupingError['code']> = new Set([
+  ERROR_CODES.togetherSearchGaveUp,
+  ERROR_CODES.keepApartSearchGaveUp,
+  ERROR_CODES.bothRulesSearchGaveUp,
+]);
+
+/** What `separate` deals from, all of it settled by `deal` before any placing. */
+interface SeparateDeal {
+  readonly present: Student[];
+  readonly blocks: Block[];
+  readonly adj: Set<number>[];
+  readonly sizes: number[];
+  readonly mode: Mode;
+  readonly leftovers: Leftovers;
+  readonly random: () => number;
+  readonly nodeCap: number;
+  readonly planOnly: boolean;
+}
+
+/**
+ * Task 8b: separate-mode placement.
+ *
+ * Each sex runs the existing machinery on its own blocks (`placeSexSide`),
+ * sized either independently (`perGroup`) or by a share of the requested
+ * total (`groupCount`), and concatenates. A sex with an allocation of zero
+ * groups spills into the other's -- merged into ONE placement attempt
+ * together, so the apart-rule adjacency between a spilled block and the
+ * host's own blocks is checked by the SAME constrained search that already
+ * checks it for the host's own blocks, not bolted on afterwards (see
+ * `localAdjacency`, and the report for the full reasoning on why this
+ * matters).
+ *
+ * `sizes`, computed by the caller from the WHOLE roster, is used here only
+ * as the fallback for the rare case where NEITHER sex can have a group of
+ * its own (only reachable under `perGroup` -- see `allocateSexGroups`'s
+ * doc comment for the proof that `groupCount`'s largest-remainder always
+ * gives the one leftover group to some side when both have members).
+ * Every other branch computes its own, per-attempt sizes.
+ *
+ * Fix round 1, F-1/F-2. `attemptSplit`, below, is everything this function
+ * used to do unconditionally for the ONE split `allocateSexGroups`
+ * computed: build whichever shape of `attempts` that (boysGroups,
+ * girlsGroups) pair calls for (spill, or one attempt per side), place each
+ * through `placeSexSide`, and report success or the first failure. It is
+ * now parameterised so it can be asked about more than one split.
+ *
+ * `perGroup` still asks it about exactly one -- there is no allocation
+ * CHOICE to search over there (see `allocateSexGroups`), so a failure is
+ * reported directly, unchanged from before this fix. `groupCount` asks
+ * `allocationCandidates` for an ordered list and tries each in turn,
+ * stopping at the first success; if every candidate fails, `perGroup`-style
+ * direct reporting is still correct when only one candidate existed to try
+ * (no ambiguity, so no reason to withhold which side/rule failed) --
+ * `candidates.length === 1` is what distinguishes that from a genuine
+ * multi-candidate exhaustion, which reports `sexSeparateImpossible` or
+ * `sexSeparateSearchGaveUp` instead -- see their own doc comments, the
+ * former for why naming a side or a rule would be dishonest once several
+ * different splits have all been tried, the latter (Fix round 2) for why
+ * even a multi-candidate exhaustion is not always a proof.
+ */
+function buildSeparateGroups({
+  present,
+  blocks,
+  adj,
+  sizes,
+  mode,
+  leftovers,
+  random,
+  nodeCap,
+  planOnly,
+}: SeparateDeal): GroupingOutcome {
+  const sexOfBlock = (b: number): 'M' | 'F' =>
+    itemAt(present, itemAt(itemAt(blocks, b), 0)).sex as 'M' | 'F';
+  const boysIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'M');
+  const girlsIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'F');
+  const headcount = (idx: number[]) =>
+    idx.reduce((n, b) => n + itemAt(blocks, b).length, 0);
+  const boysCount = headcount(boysIdx);
+  const girlsCount = headcount(girlsIdx);
+
+  const spillWarning = (idx: number[], sex: 'M' | 'F'): GroupingWarning => ({
+    code: WARNING_CODES.sexSpillover,
+    students: idx.flatMap((b) =>
+      itemAt(blocks, b).map((i) => itemAt(present, i).number),
+    ),
+    sex,
+  });
+
+  /** Places each attempt in turn, stopping at the first that cannot be. */
+  const placeAttempts = (
+    attempts: readonly { idx: number[]; sizes: number[] }[],
+  ): { ok: true; groups: Student[][] } | Refusal => {
+    const groups: Student[][] = [];
+    for (const attempt of attempts) {
+      const localBlocks = attempt.idx.map((b) => itemAt(blocks, b));
+      const outcome = placeSexSide(
+        localBlocks,
+        attempt.sizes,
+        localAdjacency(adj, attempt.idx),
+        present,
+        random,
+        nodeCap,
+      );
+      if (!outcome.ok) return outcome;
+      for (const g of outcome.groups) {
+        groups.push(
+          g.flatMap((b) =>
+            itemAt(localBlocks, b).map((i) => itemAt(present, i)),
+          ),
+        );
+      }
+    }
+    return { ok: true, groups };
+  };
+
+  // Fix round 1: the branching below is UNCHANGED from before this fix --
+  // same four cases, same warnings, same `sizesForCount`/`ownSizes` calls
+  // -- only now reusable per candidate rather than run once. Returns the
+  // RAW result groups, pre-shuffle: the display-order shuffle happens once,
+  // outside this function, only for whichever candidate actually wins (see
+  // the loop below) -- doing it in here instead would spend a `random()`
+  // call on every FAILED candidate too, and the first candidate this is
+  // ever asked about is the proportional one, so that would change what
+  // today's already-succeeding inputs consume before this fix existed.
+  const attemptSplit = (
+    boysGroups: number,
+    girlsGroups: number,
+  ):
+    | { ok: true; groups: Student[][]; warnings: GroupingWarning[] }
+    | { ok: false; error: GroupingError } => {
+    const attempts: Array<{ idx: number[]; sizes: number[] }> = [];
+    const warnings: GroupingWarning[] = [];
+
+    if (boysGroups === 0 && girlsGroups === 0) {
+      // Neither sex has enough of its own kind for even one group at this
+      // size. There is no "other side's groups" for anyone to join, so
+      // this falls back to exactly what `off` would do with this roster:
+      // one placement, sized from the WHOLE roster. Warn about this only
+      // when the OTHER sex actually has members too -- if one sex is
+      // entirely absent, this is not a merge at all, just an ordinary
+      // undersized single-sex group (same shape `off` would produce with
+      // the same roster; see the "lone sex too small" test in
+      // grouping.test.ts).
+      //
+      // Whole-branch review, I-2: ONE `sexBothTooSmall` warning naming
+      // everyone, not two `sexSpillover` warnings (one per sex, each
+      // claiming its side "joined a group of" the other) -- both of those
+      // described the SAME single merged group, and read together they
+      // contradict each other (boys "joined" girls' group; girls "joined"
+      // boys' group; neither side actually had a pre-existing group here
+      // to join). See WARNING_CODES.sexBothTooSmall's doc comment.
+      attempts.push({ idx: blocks.map((_, i) => i), sizes });
+      if (boysCount > 0 && girlsCount > 0) {
+        warnings.push({
+          code: WARNING_CODES.sexBothTooSmall,
+          students: [...boysIdx, ...girlsIdx].flatMap((b) =>
+            itemAt(blocks, b).map((i) => itemAt(present, i).number),
+          ),
+        });
+      }
+    } else if (girlsCount > 0 && girlsGroups === 0) {
+      // Girls spill into boys' groups. Sized from boys' OWN headcount,
+      // then re-sized to fit the spill on top, spread across boys' groups
+      // the same way an ordinary leftover student already is -- see
+      // `sizesForCount`'s doc comment for why this is not simply
+      // `boysCount + girlsCount` at boys' own size/count.
+      const combined = sizesForCount(
+        boysCount + girlsCount,
+        boysGroups,
+        leftovers,
+      );
+      attempts.push({ idx: [...boysIdx, ...girlsIdx], sizes: combined });
+      warnings.push(spillWarning(girlsIdx, 'F'));
+    } else if (boysCount > 0 && boysGroups === 0) {
+      const combined = sizesForCount(
+        boysCount + girlsCount,
+        girlsGroups,
+        leftovers,
+      );
+      attempts.push({ idx: [...girlsIdx, ...boysIdx], sizes: combined });
+      warnings.push(spillWarning(boysIdx, 'M'));
+    } else {
+      // Neither sex spills: each gets its own, fully independent attempt.
+      if (boysCount > 0) {
+        attempts.push({
+          idx: boysIdx,
+          sizes: ownSizes(boysCount, boysGroups, mode, leftovers),
+        });
+      }
+      if (girlsCount > 0) {
+        attempts.push({
+          idx: girlsIdx,
+          sizes: ownSizes(girlsCount, girlsGroups, mode, leftovers),
         });
       }
     }
+
+    // A plan stops here, with every size decided and nobody placed (#743).
+    if (planOnly) {
+      return {
+        ok: true,
+        groups: attempts.flatMap((a) => a.sizes.map((): Student[] => [])),
+        warnings,
+      };
+    }
+    const placed = placeAttempts(attempts);
+    return placed.ok ? { ...placed, warnings } : placed;
+  };
+
+  // Runs the winning candidate's raw groups through the same randomised
+  // display-order shuffle `off`/`mix` apply to their own result (see the
+  // comment at buildGroups's own call to `shuffled`) and succeeds. The one
+  // and only place this function calls `shuffled`.
+  const finish = (attempt: {
+    groups: Student[][];
+    warnings: GroupingWarning[];
+  }): GroupingOutcome => {
+    if (planOnly) return succeed(attempt.groups, attempt.warnings);
+    const slots = shuffled(
+      attempt.groups.map((_, i) => i),
+      random,
+    );
+    return succeed(
+      slots.map((i) => itemAt(attempt.groups, i)),
+      attempt.warnings,
+    );
+  };
+
+  if (mode.kind === 'perGroup') {
+    const { boys, girls } = allocateSexGroups(boysCount, girlsCount, mode);
+    const attempt = attemptSplit(boys, girls);
+    return attempt.ok ? finish(attempt) : fail(attempt.error);
   }
+
+  // mode.kind === 'groupCount': the search (Fix round 1, F-1). Proportional
+  // first (`allocationCandidates`'s own first entry), then progressively
+  // less-fair splits, stopping at the first that places.
+  const candidates = allocationCandidates(boysCount, girlsCount, mode);
+  let lastError: GroupingError | undefined;
+  // Fix round 2. Whether ANY candidate's own failure was a gave-up one
+  // rather than a proof -- tracked across the WHOLE loop, not just the
+  // last candidate, because the final verdict below must report the
+  // weaker, honest claim the instant even one candidate never got
+  // exhausted, even when every OTHER candidate WAS proven impossible
+  // outright. Only three of `attemptSplit`'s possible errors are
+  // themselves a "gave up": `togetherUnitTooLarge` and `keepApartImpossible`
+  // are direct proofs with no search involved at all (see their own doc
+  // comments), and the `*NoArrangement` codes are what a search reports once
+  // it DOES run to completion -- so this checks for exactly the three
+  // `*SearchGaveUp` codes, nothing else.
+  let anyGaveUp = false;
+  for (const { boys, girls } of candidates) {
+    const attempt = attemptSplit(boys, girls);
+    if (attempt.ok) return finish(attempt);
+    lastError = attempt.error;
+    if (SEARCH_GAVE_UP.has(attempt.error.code)) anyGaveUp = true;
+  }
+
+  // Every candidate failed. Exactly one candidate tried (one side absent,
+  // or fewer than 2 groups requested -- see `allocationCandidates`) means
+  // there was no ambiguity to search: report that one attempt's own
+  // honest error directly, exactly as this function always has -- including
+  // when that one attempt's own error is itself a `*SearchGaveUp` code;
+  // there is no OTHER candidate to have proven anything either way, so
+  // there is nothing for `sexSeparateImpossible`/`sexSeparateSearchGaveUp`
+  // to add. More than one means several different ways of splitting the
+  // SAME requested total between the two sexes were all tried and all
+  // rejected -- naming any one of their individual errors would carry a
+  // side-scoped number that contradicts what the teacher actually typed,
+  // and blame a rule the search has, collectively, not isolated (see
+  // ERROR_CODES.sexSeparateImpossible's doc comment).
+  // `as GroupingError`, not `?? ...`: `candidates` always has >= 1 entry
+  // (`allocationCandidates` always includes `proportional`), and the loop
+  // above only reaches this line after every candidate's iteration set
+  // `lastError` without returning -- so it is never actually `undefined`
+  // here. `| undefined` is only in `lastError`'s own type because nothing
+  // in this module's types can express "set at least once by the time a
+  // loop over a non-empty array finishes" (see the module doc: no type
+  // checker enforces this repo's guarantees, a runtime one has to).
+  if (candidates.length === 1) return fail(lastError as GroupingError);
+  // Fix round 2. PREFER THE HONEST WEAKER CLAIM: `sexSeparateImpossible` is
+  // a proof (every candidate exhausted to completion, none work);
+  // `sexSeparateSearchGaveUp` is reported instead the moment ANY candidate
+  // gave up, even when every OTHER candidate above WAS proven impossible --
+  // the space this search covers was never actually fully explored, so
+  // "cannot be done" is not a claim this run has earned. Do NOT "optimise"
+  // this into reporting the proof whenever AT LEAST ONE candidate proved
+  // impossibility, and do NOT require ALL candidates to have given up
+  // before admitting defeat -- either change quietly reintroduces the
+  // overclaim this split exists to close (see sexSeparateImpossible's
+  // ERROR_CODES doc comment for the concrete teacher-facing lie that would
+  // be: "cannot be done" said with confidence when the search simply never
+  // looked far enough to know).
+  return fail(
+    anyGaveUp
+      ? { code: ERROR_CODES.sexSeparateSearchGaveUp }
+      : {
+          code: ERROR_CODES.sexSeparateImpossible,
+          groupsRequested: mode.count,
+        },
+  );
+}
+
+/**
+ * The groups the deal will make from `input`, known before it runs (#743):
+ * one EMPTY group per group the deal would place, so the board can show a
+ * card for each while it waits for the first shuffle. `null` where the deal
+ * refuses before it places anyone.
+ * It is the deal's own code stopped at the placement boundary, so the count
+ * shown and the count dealt cannot disagree; a refusal only placing can find
+ * (a search that gives up, no arrangement that keeps the rules) is the
+ * deal's to report.
+ */
+export function plannedGroups(
+  input: Omit<GroupingInput, 'random' | 'searchNodeCap'>,
+): Student[][] | null {
+  const planned = deal(
+    {
+      ...input,
+      random: () => {
+        throw new Error('a plan never reaches placement');
+      },
+    },
+    true,
+  );
+  return planned.ok ? planned.result.groups : null;
+}
+
+export function buildGroups(input: GroupingInput): GroupingOutcome {
+  return deal(input, false);
+}
+
+/**
+ * The deal. With `planOnly` it stops where placement starts and returns one
+ * EMPTY group per group it would place, having
+ * drawn nothing from `random` (#743).
+ */
+function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
+  const roster = readPresent(input);
+  if (!roster.ok) return roster;
+  const { present } = roster;
+
+  const { mode, leftovers, random, sexMode } = input;
+  const nodeCap = input.searchNodeCap ?? SEARCH_NODE_CAP;
+  const badMode = modeRefusal(mode, present.length);
+  if (badMode) return badMode;
+
+  const sizes = targetSizes(present.length, mode, leftovers);
+  const blocks = buildBlocks(present);
+  const badUnit = unitRefusal(sexMode, blocks, present);
+  if (badUnit) return badUnit;
 
   // Block-indexed conflict adjacency from apart-letters (see buildConflicts).
   // This IS what `assign` places against below -- there is no separate
@@ -1924,73 +2049,13 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
   // used everywhere a conflict is asked about.
   const adj = buildConflicts(present, blocks);
 
-  // "Is an apart-rule actually live" has two possible readings, and they
-  // disagree. `present.some((s) => s.apart !== null)` is true the moment ONE
-  // student carries a letter, even though a letter only one person holds
-  // constrains nobody -- buildConflicts never gives a lone holder an edge.
-  // Deriving it from the adjacency instead -- some block has a real conflict
-  // -- is the truthful reading: it can only be true when the search's own
-  // input actually contains a constraint. It is computed once, here, and
-  // both the clique gate immediately below and the failure attribution
-  // further down read this SAME flag, so the two can never disagree with
-  // each other about what "in play" means.
-  const apartInPlay = adj.some((conflicts) => conflicts.size > 0);
-
-  // Scoped to `sexMode !== 'separate'` (Task 8b), same reasoning as the
-  // togetherUnitTooLarge guard above: `sizes.length` here is the WHOLE
-  // roster's group count, the wrong basis once each sex is placed against
-  // its own, separately-sized attempt. A clique entirely within one sex's
-  // blocks needs comparing against THAT side's own group count, not the
-  // whole roster's -- and a clique spanning both sexes does not need
-  // `clique.length` groups under `separate` at all, since two blocks of
-  // different sexes are never seated together unless one of them spills
-  // (see the report for the full reasoning). `separate` runs this
-  // identical clique check itself, per placement attempt, against that
-  // attempt's own local adjacency and sizes -- see `placeSexSide`.
-  if (input.sexMode !== 'separate' && apartInPlay) {
-    const clique = largestMutualConflict(adj, nodeCap);
-    if (clique.length > sizes.length) {
-      return fail({
-        code: ERROR_CODES.keepApartImpossible,
-        // ONE representative per block, not every member of every block
-        // (Fix round 1, F-1). Every member would name students who are not
-        // mutually apart at all -- a block can hold students with no
-        // apart-letter of their own (they are there only because a
-        // together-letter binds them to a real letter-holder), and naming
-        // them alongside their blockmate asserts that two students who must
-        // be kept TOGETHER also need to be kept apart from each other. It
-        // also makes `students.length` bigger than `groupsNeeded`,
-        // self-contradicting the sentence it feeds: N mutually-apart
-        // students need N groups, not fewer.
-        //
-        // Every block reported here is guaranteed to have at least one
-        // apart-letter holder: `buildConflicts` only ever gives a block an
-        // edge because one of its members shares a letter with a member of
-        // another block, and a clique this gate reports always has at least
-        // two blocks (`clique.length > sizes.length >= 1`). So `.find`
-        // below always succeeds; the `?? blocks[b][0]` fallback is
-        // unreachable defensive code, not a real path. Numbers, because
-        // identity is the number (Student.number); renderError's resolver
-        // turns these into names for a page that has a roster to resolve
-        // them against.
-        students: clique.map((b) => {
-          const holder = itemAt(blocks, b).find(
-            (i) => itemAt(present, i).apart !== null,
-          );
-          return itemAt(present, holder ?? itemAt(itemAt(blocks, b), 0)).number;
-        }),
-        groupsNeeded: clique.length,
-      });
-    }
-  }
-
   // Task 8b. `separate` branches away here, before the single whole-roster
   // placement below: it places each sex's own blocks separately and
   // concatenates, which is a different shape of work entirely (see
   // `buildSeparateGroups`) -- everything from here to the end of this
   // function is `off` and `mix` only, unchanged by this task.
-  if (input.sexMode === 'separate') {
-    return buildSeparateGroups(
+  if (sexMode === 'separate') {
+    return buildSeparateGroups({
       present,
       blocks,
       adj,
@@ -2000,8 +2065,11 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
       random,
       nodeCap,
       planOnly,
-    );
+    });
   }
+
+  const hopeless = placementRefusal(blocks, sizes, adj, present, nodeCap);
+  if (hopeless) return hopeless;
 
   // Two-pass placement -- see `placeBlocks`. Pass 1 is the shuffled order,
   // unsorted apart from Task 7's boy-girl weave under `mix`, which is what
@@ -2023,83 +2091,10 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
     adj,
     random,
     present,
-    input.sexMode,
+    sexMode,
     nodeCap,
   );
-  if (placed === null) {
-    // Two different failures, and the difference is everything. The search
-    // either ran to completion — in which case no arrangement exists at this
-    // group count, and saying so is a proof — or it hit its budget, in which
-    // case nothing whatsoever has been established.
-    //
-    // What is NOT said here is who conflicts with whom. The old code handed
-    // back every name appearing in any pair and let the copy call them
-    // mutually inseparable; for a five-student ring that named two children
-    // who have no rule between them at all. A clique is the only thing that
-    // licenses that sentence, and by this line the clique gate has already
-    // declined to fire.
-    //
-    // Which RULE failed matters too (Fix round 1, F-1): a together clash and
-    // a keep-apart clash have opposite remedies -- the together copy says
-    // make groups BIGGER or use fewer/lighter letters, the keep-apart copy
-    // says make MORE groups or drop a rule -- so attributing a together
-    // failure to keep-apart hands the teacher a fix that makes the real
-    // problem worse. Decided from what is actually in play: a block bigger
-    // than one student means a together-letter is live; `apartInPlay`
-    // (computed once, above, and reused here rather than from a second,
-    // different definition) means an apart-letter conflict is live.
-    //
-    // Task 5 resolves the third case Task 4 left as a stated placeholder:
-    // BOTH kinds of rule live at once. Neither single-rule code is safe to
-    // guess here -- their remedies are opposites (bigger groups make a
-    // together clash better and a keep-apart clash worse; more groups is the
-    // reverse), and the search genuinely cannot say which rule is the one
-    // actually blocking a fit, only that it could not find one. Guessing
-    // sends the teacher the wrong way exactly as often as the right one.
-    // BOTH_RULES_NO_ARRANGEMENT / BOTH_RULES_SEARCH_GAVE_UP say what is
-    // actually known: both rules are named, both remedies are offered, and
-    // neither is claimed to be the cause.
-    const togetherInPlay = blocks.some((block) => block.length > 1);
-
-    if (togetherInPlay && apartInPlay) {
-      return fail(
-        gaveUp
-          ? { code: ERROR_CODES.bothRulesSearchGaveUp }
-          : {
-              code: ERROR_CODES.bothRulesNoArrangement,
-              groupsTried: sizes.length,
-            },
-      );
-    }
-
-    if (togetherInPlay) {
-      return fail(
-        gaveUp
-          ? { code: ERROR_CODES.togetherSearchGaveUp }
-          : {
-              code: ERROR_CODES.togetherNoArrangement,
-              groupsTried: sizes.length,
-            },
-      );
-    }
-
-    // apartInPlay must be true here: `placed === null` only happens when
-    // `assign` actually turned a placement away, and with togetherInPlay
-    // false every block is a singleton, which cannot fail on capacity alone
-    // (sizes always sums to present.length -- see targetSizes) -- only a
-    // live conflict can. Written as the fallback rather than
-    // `else if (apartInPlay)` so a future change to either flag's
-    // definition fails safe into the strongest claim's OPPOSITE (a refusal
-    // rather than a silent wrong success), not into silence.
-    return fail(
-      gaveUp
-        ? { code: ERROR_CODES.keepApartSearchGaveUp }
-        : {
-            code: ERROR_CODES.keepApartNoArrangement,
-            groupsTried: sizes.length,
-          },
-    );
-  }
+  if (placed === null) return noArrangement(blocks, adj, sizes.length, gaveUp);
 
   // Randomise which group is "oversized" so bunched leftovers do not always
   // land in group 1, and spread leftovers do not always favour the first

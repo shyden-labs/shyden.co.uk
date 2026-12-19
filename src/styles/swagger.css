@@ -44,7 +44,15 @@
   border-radius: var(--radius);
 }
 
+/*
+ * Try it out's buttons get a full row of their own from the start, on one
+ * line. Swagger adds Reset beside Cancel the moment an edited field loses
+ * focus; when that wrapped onto a new line, Execute moved 30px down between
+ * press and release at 320px and the first tap on it did nothing (#781).
+ */
 #swagger .opblock-section-header {
+  flex-wrap: wrap;
+  gap: 0.5rem;
   background: var(--glass);
 }
 
@@ -179,17 +187,7 @@
   color: var(--ink);
 }
 
-/*
- * Try it out's buttons get a full row of their own from the start, on one
- * line. Swagger adds Reset beside Cancel the moment an edited field loses
- * focus; when that wrapped onto a new line, Execute moved 30px down between
- * press and release at 320px and the first tap on it did nothing (#781).
- */
-#swagger .opblock-section-header {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
+/* …and these are the buttons themselves, on that row. */
 #swagger .opblock-section-header .try-out {
   flex-basis: 100%;
   display: flex;
