@@ -54,6 +54,16 @@ describe('readsAsLineWidth', () => {
     expect(readsAsLineWidth(2.909090909, 3, 2.75)).toBe(true);
   });
 
+  it('takes the 2px bezel the real phone reported, 5 device pixels at 2.625 (#1352)', () => {
+    expect(readsAsLineWidth(1.90476, 2, 2.625)).toBe(true);
+  });
+
+  it('refuses a bezel that is not drawn, and a 1px one, at 2.625', () => {
+    expect(readsAsLineWidth(0, 2, 2.625)).toBe(false);
+    expect(readsAsLineWidth(1, 2, 2.625)).toBe(false);
+    expect(readsAsLineWidth(0.761904762, 2, 2.625)).toBe(false);
+  });
+
   it('refuses a 2px ring, snapped or not, at the phone ratio', () => {
     expect(readsAsLineWidth(2, 3, 3.5)).toBe(false);
   });
