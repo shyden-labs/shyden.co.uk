@@ -80,12 +80,15 @@ export const declaredLabels = (text) => {
     });
   }
 
+  /** @type {unknown[]} */
   const updates =
     isRecord(doc) && Array.isArray(doc.updates) ? doc.updates : [];
 
   /** @type {unknown[]} */
   const labels = updates.flatMap((entry) =>
-    isRecord(entry) && Array.isArray(entry.labels) ? entry.labels : [],
+    isRecord(entry) && Array.isArray(entry.labels)
+      ? /** @type {unknown[]} */ (entry.labels)
+      : [],
   );
 
   const unreadable = labels.filter((label) => typeof label !== 'string');
@@ -153,8 +156,9 @@ export const repositoryLabels = async ({
   readOrigin,
 }) => {
   const repo = repositoryOf(env, readOrigin);
-  /** @type {{ name: string }[]} */
-  const labels = await githubGet(`/repos/${repo}/labels`, { env, fetch });
+  const labels = /** @type {{ name: string }[]} */ (
+    await githubGet(`/repos/${repo}/labels`, { env, fetch })
+  );
   return labels.map((label) => label.name);
 };
 

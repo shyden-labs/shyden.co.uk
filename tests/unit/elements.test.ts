@@ -29,9 +29,9 @@ describe('requiredById', () => {
   });
 
   it('names the id when the page has no such element', () => {
-    expect(() =>
-      requiredById(documentWith({}), 'cg-class', FakeInput),
-    ).toThrow('#cg-class is missing from the page');
+    expect(() => requiredById(documentWith({}), 'cg-class', FakeInput)).toThrow(
+      '#cg-class is missing from the page',
+    );
   });
 
   it('names the id and both kinds when the element is another kind', () => {

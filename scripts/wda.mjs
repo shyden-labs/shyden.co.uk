@@ -288,9 +288,11 @@ export async function startWda({
         child.kill('SIGTERM');
         /** @type {NodeJS.Timeout | undefined} */
         let stopTimer;
+        /** @type {Promise<'ceiling'>} */
         const ceiling = new Promise((resolve) => {
           stopTimer = setTimeout(resolve, WDA_STOP_CEILING_MS, 'ceiling');
         });
+        /** @type {unknown} */
         const outcome = await Promise.race([exitedPromise, ceiling]);
         clearTimeout(stopTimer);
         if (outcome === 'ceiling') {

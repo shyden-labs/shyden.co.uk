@@ -19,6 +19,7 @@
  * `--listing-only` asks for it by name.
  */
 
+import { parseJson } from './parse-json.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkoutPath } from './checkout-path.mjs';
@@ -33,18 +34,25 @@ import { GIT } from './programs.mjs';
 import { githubGet, repositoryOf } from './github-api.mjs';
 
 /**
+ * @typedef {{
+ *   title?: string, suites?: readonly ListedSuite[],
+ *   specs?: readonly { title: string }[],
+ * }} ListedSuite a suite in Playwright's own listing
+ */
+
+/**
  * Every test title a listing holds, as the builder writes a journey's title
  * (describes and test, the file dropped). A listing carries no results, so
  * `flattenReport`, which yields one row per result, cannot read it.
  *
- * @param {any} listing
+ * @param {{ suites?: readonly ListedSuite[] }} listing
  * @returns {Set<string>}
  */
 export const listedTitles = (listing) => {
   /** @type {Set<string>} */
   const titles = new Set();
   /**
-   * @param {any} suite
+   * @param {ListedSuite} suite
    * @param {string[]} path
    */
   const walk = (suite, path) => {
@@ -67,7 +75,7 @@ export const LISTING_CAVEAT =
  * @param {object} input
  * @param {import('./release-map.mjs').Release} input.release
  * @param {{ base: string, head: string, entries: import('./release-inventory.mjs').Entry[] }} input.inventory
- * @param {any} input.report the capture's report, or a listing when there is no manifest
+ * @param {unknown} input.report the capture's report, or a listing when there is no manifest
  * @param {any[] | null} input.manifest the capture's manifest rows, or null for a listing-only check
  * @param {string | null} input.devVerified the head's dev-verified state
  * @param {boolean} [input.check] validate the release file and write nothing
@@ -100,7 +108,9 @@ export const releaseContentOf = ({
     // CAPTURE; a listing answers only which run (#765).
     journeys:
       manifest === null
-        ? listedTitles(report)
+        ? listedTitles(
+            /** @type {{ suites?: readonly ListedSuite[] }} */ (report),
+          )
         : new Set(
             capturesOfThisRun(manifest, report).current.map(
               (/** @type {{ title: string }} */ r) => r.title,
@@ -187,7 +197,7 @@ const manifestRows = (file) =>
     .trim()
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line));
+    .map((line) => parseJson(line));
 
 /** The checkout's origin remote, the repository the release is of. */
 const originUrl = () =>
@@ -205,11 +215,12 @@ const originUrl = () =>
 export const devVerifiedOf = async (sha, options = {}) => {
   const env = options.env ?? process.env;
   const repo = repositoryOf(env, options.readOrigin ?? originUrl);
-  /** @type {{ context: string, state: string }[]} */
-  const statuses = await githubGet(`/repos/${repo}/commits/${sha}/statuses`, {
-    env,
-    fetch: options.fetch,
-  });
+  const statuses = /** @type {{ context: string, state: string }[]} */ (
+    await githubGet(`/repos/${repo}/commits/${sha}/statuses`, {
+      env,
+      fetch: options.fetch,
+    })
+  );
   return (
     statuses.find((status) => status.context === 'dev-verified')?.state ?? null
   );
@@ -261,7 +272,7 @@ export const main = async () => {
     const evidenceDir =
       mode === 'build' ? checkoutPath(values.evidence ?? '') : '';
     const outPath = mode === 'build' ? checkoutPath(values.out ?? '') : '';
-    const release = releaseOf(JSON.parse(readFileSync(releasePath, 'utf8')));
+    const release = releaseOf(parseJson(readFileSync(releasePath, 'utf8')));
     const inventory = inventoryFor({
       base: release.base,
       head,
@@ -275,7 +286,7 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: JSON.parse(readFileSync(listingPath, 'utf8')),
+        report: parseJson(readFileSync(listingPath, 'utf8')),
         manifest: null,
         devVerified: null,
         check: true,
@@ -292,7 +303,7 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: JSON.parse(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+        report: parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
         manifest: manifestRows(manifestPath),
         devVerified: null,
         check: true,
@@ -306,7 +317,7 @@ export const main = async () => {
     const content = releaseContentOf({
       release,
       inventory,
-      report: JSON.parse(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+      report: parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
       manifest: manifestRows(join(dir, EVIDENCE_MANIFEST)),
       devVerified: await devVerifiedOf(inventory.head),
     });

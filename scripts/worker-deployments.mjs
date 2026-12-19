@@ -15,6 +15,7 @@
  *
  * Reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as `cf deploy` does.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { argv } from 'node:process';
 import { die, messageOf } from './errors.mjs';
@@ -63,9 +64,10 @@ export const workersApi = ({ base, account, token, timeoutMs }) => {
       headers,
       signal: AbortSignal.timeout(timeoutMs),
     });
+    /** @type {unknown} */
     let answer;
     try {
-      answer = JSON.parse(await response.text());
+      answer = parseJson(await response.text());
     } catch {
       throw new Error(`Cloudflare answered HTTP ${response.status}, not JSON`);
     }

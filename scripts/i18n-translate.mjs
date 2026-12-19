@@ -29,6 +29,7 @@
  * Node 24 strips TypeScript natively, so the catalogues import directly with
  * no build step and no new dependency — the zero-cost constraint.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { argv, env, exit } from 'node:process';
@@ -178,9 +179,9 @@ export async function main() {
   const target = requested;
 
   // ── what would be sent ─────────────────────────────────────────────────────
-  const cache = existsSync(CACHE)
-    ? JSON.parse(readFileSync(CACHE, 'utf8'))
-    : {};
+  const cache = /** @type {Record<string, Record<string, string>>} */ (
+    existsSync(CACHE) ? parseJson(readFileSync(CACHE, 'utf8')) : {}
+  );
 
   /**
    * Every distinct sentence the translator is sent, from every catalogue the

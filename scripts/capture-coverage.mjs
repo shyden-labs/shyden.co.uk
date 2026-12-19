@@ -18,6 +18,7 @@
  *
  *   node scripts/capture-coverage.mjs <evidence-dir>
  */
+import { parseJson } from './parse-json.mjs';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { capturesOfThisRun, flattenReport } from './build-evidence-page.mjs';
@@ -65,13 +66,11 @@ export const main = () => {
     process.exitCode = 2;
     return;
   }
-  const report = JSON.parse(
-    readFileSync(join(inside, EVIDENCE_REPORT), 'utf8'),
-  );
+  const report = parseJson(readFileSync(join(inside, EVIDENCE_REPORT), 'utf8'));
   const manifest = readFileSync(join(inside, EVIDENCE_MANIFEST), 'utf8')
     .split('\n')
     .filter((line) => line.trim())
-    .map((line) => JSON.parse(line));
+    .map((line) => parseJson(line));
   const { judged, missing } = uncaptured({ report, manifest });
   const engines = new Set(judged.map((s) => s.project)).size;
   console.log(

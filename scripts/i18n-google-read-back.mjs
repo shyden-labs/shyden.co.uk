@@ -43,6 +43,7 @@
  * smallest first. The decisions live in `src/lib/i18n/read-back.ts`; this
  * file is wiring: read, fetch, write.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -156,8 +157,9 @@ async function save(store) {
 
 /** @param {string} key */
 async function readBack(key) {
-  /** @type {Record<string, Record<string, string>>} */
-  const drafts = JSON.parse(readFileSync(DRAFTS, 'utf8'));
+  const drafts = /** @type {Record<string, Record<string, string>>} */ (
+    parseJson(readFileSync(DRAFTS, 'utf8'))
+  );
   const units = unitsByLocale();
   // Every reading names the writers of its lines as the cache says now
   // (#754 AC10), so a re-drafted line is never filed under its old writer.
@@ -203,9 +205,10 @@ async function readBack(key) {
         ),
       });
       const raw = await response.text();
+      /** @type {unknown} */
       let body;
       try {
-        body = JSON.parse(raw);
+        body = parseJson(raw);
       } catch {
         body = raw;
       }
