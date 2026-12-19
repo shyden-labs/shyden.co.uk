@@ -4,7 +4,7 @@
 # so a two-second problem cannot cost a CI round trip. Typecheck joined in #390 (about ten
 # seconds): vitest strips types without checking them, so a type error passed
 # this hook and reached a pushed commit. PR #34 failed on a single over-long line in a
-# test file; `npm run format` ran first, so the build, the unit suite and the
+# test file; `npm run format:check` ran first, so the build, the unit suite and the
 # entire e2e corpus were skipped and the run verified nothing. See #35. Since
 # #163 the e2e shards run beside `checks` rather than after it, so a format
 # slip no longer skips them -- it still turns `build-and-test` red, and the
@@ -84,5 +84,5 @@ fail() {
 # new worktree starts that way (#717).
 [ -d node_modules/.bin ] || fail 'this checkout has no installed dependencies, so no check can run' 'npm ci'
 
-npm run format || fail 'Prettier found files that are not formatted' 'npx prettier --write .'
+npm run format:check || fail 'Prettier found files that are not formatted' 'npx prettier --write .'
 npm run typecheck || fail 'astro check found a type error' 'npm run typecheck'

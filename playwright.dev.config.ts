@@ -8,6 +8,7 @@ import {
 } from './tests/sanity-on-build';
 import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
 import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
+import { DEV_LINKS } from './scripts/release.ts';
 
 // Post-deploy sanity config: runs tests/dev/*.spec.ts against the REAL
 // deployed dev site (no local webServer unless SANITY_ON_BUILD, below).
@@ -22,12 +23,7 @@ import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
 // @deployed-only tests (#335). That build is a Worker gated like dev
 // (#1419), so it is served with a throwaway pass key and the run's pass goes
 // in a header, as the functions suite sends it.
-const build = onDevBuild({
-  PUBLIC_SHYTALK_URL: 'https://dev.shytalk.app',
-  PUBLIC_YAWELO_IDLE_URL: 'https://dev.yaweloidle.com',
-  PUBLIC_YAWELO_MEDIA_URL: 'https://dev-media.yaweloidle.com',
-  PUBLIC_SHYDESK_URL: 'https://shydesk.shydesk-non-prod.workers.dev',
-});
+const build = onDevBuild(DEV_LINKS);
 
 const pass = build ? await localRunPass() : process.env.DEV_PASS;
 

@@ -40,7 +40,7 @@ fetches one.
     npm install
     npm run dev          # http://localhost:4321
     npm run build        # → dist/
-    npm run format       # prettier --check .
+    npm run format:check # prettier --check .
 
 ### Dependencies allowed to run code at install time
 

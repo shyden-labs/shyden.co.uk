@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYWRIGHT_CLI } from '../../scripts/programs.mjs';
+import { ASTRO_CLI, PLAYWRIGHT_CLI } from '../../scripts/programs.mjs';
 import { main, type Ran } from '../../scripts/release.ts';
 import {
   type Call,
@@ -191,11 +191,94 @@ it.each([
 it.each([
   [[]],
   [['deploy']],
-  [['deploy', 'dev']],
+  [['deploy', 'staging']],
+  [['bookmark', 'dev']],
+  [['restore', 'preview']],
+  [['smoke', 'dev']],
   [['promote', 'test']],
   [['toString', 'test']],
 ])('refuses %j with its usage', (args) => {
   const { status, calls } = started(args);
   expect([status, calls]).toEqual([2, []]);
   expect(failed.join('\n')).toContain('usage: release.ts');
+});
+
+/** The other products' dev addresses, which every dev build links to. */
+const DEV_LINKS = {
+  PUBLIC_SHYTALK_URL: 'https://dev.shytalk.app',
+  PUBLIC_YAWELO_IDLE_URL: 'https://dev.yaweloidle.com',
+  PUBLIC_YAWELO_MEDIA_URL: 'https://dev-media.yaweloidle.com',
+  PUBLIC_SHYDESK_URL: 'https://shydesk.shydesk-non-prod.workers.dev',
+};
+const PREVIEW = {
+  PREVIEW_NAME: 't1419',
+  DATABASE_NAME: 'shyden-site-dev-t1419',
+  DATABASE_ID: '00000000-0000-4000-8000-000000001419',
+};
+const builds = (calls: readonly Call[]) =>
+  calls
+    .filter(({ args }) => args[0] === ASTRO_CLI)
+    .map(({ args, env }) => ({ args: args.slice(1), env }));
+
+describe('dev and the pull-request previews are built where they deploy', () => {
+  it('dev is built for dev, linking dev products, then deployed', () => {
+    const { status, calls } = started(['deploy', 'dev']);
+    expect([status, failed]).toEqual([0, []]);
+    expect(builds(calls)).toEqual([
+      { args: ['build', '--mode', 'dev'], env: DEV_LINKS },
+    ]);
+    expect(toCf(calls)).toEqual(['deploy --prebuilt --mode dev']);
+  });
+
+  it('a preview is built as one and deployed under its own name', () => {
+    const { status, calls } = started(['deploy', 'preview'], PREVIEW);
+    expect([status, failed]).toEqual([0, []]);
+    expect(builds(calls)).toEqual([
+      {
+        args: ['build', '--mode', 'dev'],
+        env: { ...DEV_LINKS, CLOUDFLARE_PREVIEW_BUILD: 'true' },
+      },
+    ]);
+    expect(toCf(calls)).toEqual([
+      'previews deploy --prebuilt --mode dev --preview-name t1419',
+    ]);
+  });
+
+  it('a preview with no name is refused before it is built', () => {
+    const { status, calls } = started(['deploy', 'preview']);
+    expect([status, calls, failed]).toEqual([
+      1,
+      [],
+      ['release: deploy needs $PREVIEW_NAME'],
+    ]);
+  });
+
+  it('nothing is deployed when the build fails', () => {
+    const { status, calls } = started(['deploy', 'dev'], {}, ({ args }) =>
+      args[0] === ASTRO_CLI ? { status: 1, stdout: '' } : undefined,
+    );
+    expect([status, toCf(calls), failed]).toEqual([
+      1,
+      [],
+      ['release: the dev build ended 1'],
+    ]);
+  });
+
+  it.each([
+    ['dev', {}, 'a39e3310-fb92-4147-8239-71feb613ab18'],
+    ['preview', PREVIEW, PREVIEW.DATABASE_ID],
+  ])('%s migrates its own database', (name, env, id) => {
+    const { status, calls } = started(['migrate', name], env);
+    expect(status).toBe(0);
+    expect(toCf(calls)).toEqual([`d1 migrations apply ${id} --mode dev`]);
+  });
+
+  it('a preview with no database is refused, never given the shared one', () => {
+    const { status, calls } = started(['migrate', 'preview']);
+    expect([status, calls, failed]).toEqual([
+      1,
+      [],
+      ['release: migrate needs $DATABASE_ID'],
+    ]);
+  });
 });

@@ -500,7 +500,7 @@ const lockedVersion = (name: string): string => {
  * prettier-plugin-astro is pinned to one exact version: the one the lockfile
  * resolves.
  *
- * The plugin's output is part of what `npm run format` checks, so a new
+ * The plugin's output is part of what `npm run format:check` checks, so a new
  * release can dirty files no pull request touched. 1.0.1 did worse (#296): it
  * re-indented multi-line CSS comments in `.astro` `<style>` blocks on EVERY
  * `--write`, so no commit could satisfy the format gate, and the repo held at

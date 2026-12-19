@@ -9,7 +9,7 @@
  * one test both phones run (#839). Every figure that moves is printed.
  *
  * A record, not a suite: it reads files and writes one, and runs on the
- * laptop like `npm run format`. The guard that judges the result is
+ * laptop like `npm run format:check`. The guard that judges the result is
  * `tests/guards/ios-ceilings.test.ts`, which is CI's. The readers are
  * TypeScript with extensionless imports, so they load through the Vite
  * server `vitest/node` exports.

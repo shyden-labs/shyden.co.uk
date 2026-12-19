@@ -13,7 +13,8 @@ import { bindings, defineConfig, type WorkerConfig } from 'cf/config';
  * - `workersDev` is off in production only: the front door forwards
  *   `dev.` and `test.` to the non-prod Workers' workers.dev addresses
  *   (global rule, DEV behind Cloudflare Access).
- * - `previewUrls` is on for dev only: its pull-request previews.
+ * - `previewUrls` is on for dev only: its pull-request previews. A preview
+ *   binds the database made for it, never dev's shared one (#1419).
  * - Every mode runs the Worker before static assets, as Pages ran
  *   its middleware on every request: dev's sign-in, the www redirect and
  *   production's private API docs check (`/api/docs/private` is a static
@@ -65,9 +66,30 @@ function localSettings(mode: Mode, names: string) {
   );
 }
 
+/** A preview's own database, as repo-template's preview workflow names it. */
+export interface PreviewSettings {
+  DATABASE_NAME?: string | undefined;
+  DATABASE_ID?: string | undefined;
+}
+
+/** The database `mode` keeps its reports in: the preview's own, for one. */
+function reportsDatabase(mode: Mode, preview: PreviewSettings | undefined) {
+  const { database, databaseId } = ENVIRONMENTS[mode];
+  if (!preview) return bindings.d1({ name: database, id: databaseId });
+  if (mode !== 'dev')
+    throw new Error(`cloudflare.config: mode ${mode} has no preview`);
+  const { DATABASE_NAME: name, DATABASE_ID: id } = preview;
+  if (!name || !id)
+    throw new Error(
+      'cloudflare.config: a preview needs DATABASE_NAME and DATABASE_ID',
+    );
+  return bindings.d1({ name, id });
+}
+
 export function cloudflareConfig(
   mode: string | undefined,
   localNames = '',
+  preview?: PreviewSettings,
 ): WorkerConfig {
   if (!isMode(mode)) {
     throw new Error(
@@ -88,10 +110,7 @@ export function cloudflareConfig(
       // The environment, told rather than guessed from a hostname
       // (Twelve-Factor App, III. Config): the gate reads it (#1419).
       ENVIRONMENT: bindings.text(mode),
-      REPORTS: bindings.d1({
-        name: environment.database,
-        id: environment.databaseId,
-      }),
+      REPORTS: reportsDatabase(mode, preview),
       REPORT_COUNTER_SECRET: bindings.secret(),
       ...localSettings(mode, localNames),
     },
@@ -99,5 +118,9 @@ export function cloudflareConfig(
 }
 
 export default defineConfig((ctx) => ({
-  worker: cloudflareConfig(ctx.mode, process.env[LOCAL_SETTINGS_ENV]),
+  worker: cloudflareConfig(
+    ctx.mode,
+    process.env[LOCAL_SETTINGS_ENV],
+    ctx.isPreview ? process.env : undefined,
+  ),
 }));

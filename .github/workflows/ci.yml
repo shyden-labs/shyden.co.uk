@@ -180,7 +180,7 @@ jobs:
         run: node scripts/dependabot-labels.mjs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: npm run format
+      - run: npm run format:check
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:unit

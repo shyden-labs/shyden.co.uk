@@ -112,7 +112,7 @@ describe('the suites beside the unit suite', () => {
   // order.
   it('are not run by npm test, which runs only what the laptop may run', () => {
     expect(scripts()['test']).toBe(
-      'npm run format && npm run typecheck && npm run test:unit',
+      'npm run format:check && npm run typecheck && npm run test:unit',
     );
   });
 

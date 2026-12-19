@@ -5,7 +5,7 @@ import { withoutCommentLines } from './source-text';
 /**
  * The pre-push hook exists, is wired, and still runs what it was built to run.
  *
- * PR #34 failed CI on `npm run format` — one line over Prettier's print width
+ * PR #34 failed CI on `npm run format:check` — one line over Prettier's print width
  * in a new test file. `format` was then the FIRST step of `build-and-test`, so
  * `build`, the unit suite and the whole e2e corpus were skipped: a ~15 minute
  * run that verified nothing and reported a two-second problem. Since #163 the
@@ -107,7 +107,7 @@ describe('the pre-push hook', () => {
     //
     // And `test:unit` left (#713): no test suite runs at push, not even unit
     // (operator, 2026-10-12, a global rule).
-    expect(invokedNpmScripts()).toEqual(['format', 'typecheck']);
+    expect(invokedNpmScripts()).toEqual(['format:check', 'typecheck']);
   });
 
   it('executes nothing but its checks, in order (#713)', () => {
@@ -158,7 +158,7 @@ describe('the pre-push hook', () => {
       'exit',
       '}',
       '[',
-      'npm run format',
+      'npm run format:check',
       'npm run typecheck',
     ]);
   });
