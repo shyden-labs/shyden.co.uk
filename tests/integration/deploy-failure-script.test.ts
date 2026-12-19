@@ -220,7 +220,7 @@ describe('a failed deploy with no open notice', () => {
   });
 });
 
-describe('only a failure on develop is reported', () => {
+describe('only a failure on a branch dev deploys itself is reported', () => {
   it('a run in which nothing failed says so, and nothing else', async () => {
     const { code, out } = await run({
       NEEDS: JSON.stringify({
@@ -238,7 +238,7 @@ describe('only a failure on develop is reported', () => {
     const { code, out } = await run({ GITHUB_REF_NAME: '725-plant' });
     expect(code, out).toBe(0);
     expect(out).toBe(
-      'Failed: deploy-dev.\nFall-back: none.\nA failure on 725-plant, not develop: no notice.\n',
+      'Failed: deploy-dev.\nFall-back: none.\nA failure on 725-plant, which dev is not deployed from: no notice.\n',
     );
   });
 
@@ -402,7 +402,7 @@ describe('a production release that fails its live check (#748)', () => {
         ? {}
         : { 'fall-back': { result: fallBack, outputs: {} } }),
     });
-  const prod = (needs: string, ref = 'main') => ({
+  const prod = (needs: string, ref = 'v1.4.0') => ({
     DEPLOY_PIPELINE: 'prod',
     GITHUB_REF_NAME: ref,
     NEEDS: needs,
@@ -415,7 +415,7 @@ describe('a production release that fails its live check (#748)', () => {
     expect(issue.title).toBe(PROD_TITLE);
     expect(issue.assignees).toEqual(['ShydenMcM']);
     expect(String(issue.body).split('\n')[0]).toBe(
-      'A production release from `main` failed.',
+      'The production release `v1.4.0` failed.',
     );
     expect(String(issue.body)).toContain(
       `- Fall-back: waiting for approval in \`prod\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: https://github.com/shyden-labs/shyden.co.uk/actions/runs/${RUN}`,
@@ -446,16 +446,18 @@ describe('a production release that fails its live check (#748)', () => {
     expect(
       String(posted('POST', `${REPO}/issues/900/comments`).body),
     ).toContain(
-      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`main\` (commit \`${SHA}\`) and the live site now differ.`,
+      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`v1.4.0\` (commit \`${SHA}\`) and the live site now differ.`,
     );
     expect(outcome.out).toContain('Commented on the open notice, #900.');
   });
 
-  it('a prod failure on any branch but main sends nothing', async () => {
+  it('a prod failure on anything but a release tag sends nothing', async () => {
     const { code, out } = await run(prod(prodNeeds(), 'develop'));
     expect(code, out).toBe(0);
     expect(asked()).toEqual([]);
-    expect(out).toContain('A failure on develop, not main: no notice.');
+    expect(out).toContain(
+      'A failure on develop, which production is not deployed from: no notice.',
+    );
   });
 
   it('a pipeline it does not know stops before any request', async () => {

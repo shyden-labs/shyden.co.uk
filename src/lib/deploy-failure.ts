@@ -31,29 +31,31 @@ export type Pipeline = 'dev' | 'prod';
 
 export const PIPELINES = {
   dev: {
-    ref: 'develop',
+    // A branch someone dispatched is theirs to read; these two deploy themselves.
+    refs: /^(?:develop|main)$/,
     title: NOTICE_TITLE,
     deployJob: 'deploy-dev',
     checkJob: 'verify-dev',
     site: 'Dev',
     liveSite: 'dev',
     change: 'deploy',
-    opening:
-      'A deploy of `develop` to dev failed, so dev.shyden.co.uk is behind `develop`.',
-    closing:
-      "If the cause is outside our code, dispatch `deploy-dev.yml` on develop's head (CLAUDE.md, Releasing). This issue is retired by hand once `dev-verified` is on develop's head.",
+    opening: (ref: string) =>
+      `A deploy of \`${ref}\` to dev failed, so dev.shyden.co.uk is behind \`${ref}\`.`,
+    closing: (ref: string) =>
+      `If the cause is outside our code, dispatch \`deploy-dev.yml\` on ${ref}'s head (CLAUDE.md, Releasing). This issue is retired by hand once a deploy of \`${ref}\` has passed its live check.`,
   },
   prod: {
-    ref: 'main',
+    // The one kind of ref `release-tag-only` lets production deploy from (#1420).
+    refs: /^v\d+\.\d+\.\d+$/,
     title: 'A production release failed',
     deployJob: 'deploy-prod',
     checkJob: 'smoke-and-verify',
     site: 'Production',
     liveSite: 'the live site',
     change: 'release',
-    opening: 'A production release from `main` failed.',
-    closing:
-      'A check can fail for a reason that is not the release: read the error first. Then fix forward and release again, or revert the release on `main`. This issue is retired by hand once production serves a release that passed its live check.',
+    opening: (ref: string) => `The production release \`${ref}\` failed.`,
+    closing: () =>
+      'A check can fail for a reason that is not the release: read the error first. Then fix forward and release again. This issue is retired by hand once production serves a release that passed its live check.',
   },
 } as const;
 
@@ -107,9 +109,10 @@ const fallBackLine = (
   pipeline: Pipeline,
   runUrl: string,
   sha: string,
+  ref: string,
 ): string[] => {
   if (fallBack.state === 'none') return [];
-  const { site, ref, liveSite, change } = PIPELINES[pipeline];
+  const { site, liveSite, change } = PIPELINES[pipeline];
   const deployment =
     fallBack.to === undefined
       ? 'deployment (id not recorded)'
@@ -229,6 +232,7 @@ export const lastErrorLine = (log: string): string | undefined => {
  * one that names what it could not read says where to look.
  */
 export const noticeBody = ({
+  ref,
   runUrl,
   sha,
   failure,
@@ -237,6 +241,8 @@ export const noticeBody = ({
   pipeline = 'dev',
   fallBack = { state: 'none' },
 }: {
+  /** What was deployed: a branch, or a production release's tag. */
+  ref: string;
   runUrl: string;
   sha: string;
   failure: Failure | undefined;
@@ -254,16 +260,16 @@ export const noticeBody = ({
       ? 'none read'
       : `\`${errorLine.replaceAll('`', "'")}\``;
   return [
-    PIPELINES[pipeline].opening,
+    PIPELINES[pipeline].opening(ref),
     '',
     `- Run: ${runUrl}`,
     `- Commit: \`${sha}\``,
     `- Failed: ${failed}`,
     `- Last error line: ${error}`,
     ...unread.map((what) => `- Could not be read: ${what}`),
-    ...fallBackLine(fallBack, pipeline, runUrl, sha),
+    ...fallBackLine(fallBack, pipeline, runUrl, sha, ref),
     '',
-    PIPELINES[pipeline].closing,
+    PIPELINES[pipeline].closing(ref),
   ].join('\n');
 };
 

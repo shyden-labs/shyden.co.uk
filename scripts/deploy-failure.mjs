@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Tell the operator a develop deploy failed (#725). Run by the
+ * Tell the operator a deploy failed (#725). Run by the
  * `report-failure` job of `.github/workflows/deploy-dev.yml` after every other
  * job, whatever they did, handed their results in `NEEDS`
  * (`${{ toJSON(needs) }}`). It sends nothing unless one of them failed on
- * `develop`: a dispatched branch's failure is its dispatcher's to read.
+ * a ref its pipeline deploys by itself: a dispatched branch's failure is its
+ * dispatcher's to read.
  *
  *   node scripts/deploy-failure.mjs
  *
@@ -17,8 +18,8 @@
  * list it cannot read means a new issue: a second notice beats none. Only a
  * notice GitHub refuses, or one opened without its assignee, exits 1.
  *
- * `DEPLOY_PIPELINE` is `dev` (the default: `deploy-dev.yml`, on `develop`) or
- * `prod` (`deploy-prod.yml`, on `main`, #748). Each has its own notice title.
+ * `DEPLOY_PIPELINE` is `dev` (the default: `deploy-dev.yml`, on `develop` or
+ * `main`) or `prod` (`deploy-prod.yml`, on a `vX.Y.Z` tag, #748, #1468). Each has its own notice title.
  * The notice also says what the fall-back to the deployment live before the
  * change does (`fallBackOf`): waiting for its approval, done, or failed. A
  * fall-back that ran sends a notice even where nothing else failed, so the
@@ -93,7 +94,7 @@ const report = async () => {
     throw new Error('DEPLOY_PIPELINE is neither dev nor prod');
   /** @type {'dev' | 'prod'} */
   const pipeline = named;
-  const { ref: deploysFrom, title } = PIPELINES[pipeline];
+  const { refs, site, title } = PIPELINES[pipeline];
   const ref = setting('GITHUB_REF_NAME', /^\S+$/);
   /** @type {import('../src/lib/deploy-failure.ts').FallBack} */
   let fallBack = { state: 'none' };
@@ -110,8 +111,10 @@ const report = async () => {
     // Unreadable is never "nothing failed": the notice goes, saying so.
     unread.push(`the run's needs (${messageOf(error)})`);
   }
-  if (ref !== deploysFrom) {
-    console.log(`A failure on ${ref}, not ${deploysFrom}: no notice.`);
+  if (!refs.test(ref)) {
+    console.log(
+      `A failure on ${ref}, which ${site.toLowerCase()} is not deployed from: no notice.`,
+    );
     return;
   }
 
@@ -142,6 +145,7 @@ const report = async () => {
     }
   }
   const body = noticeBody({
+    ref,
     runUrl: `${server}/${repository}/actions/runs/${run}`,
     sha,
     failure,
