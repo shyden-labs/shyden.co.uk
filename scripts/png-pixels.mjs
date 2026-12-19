@@ -63,24 +63,43 @@ export const decodePng = (file) => {
       `unsupported PNG (depth ${depth}, colour type ${type}, interlace ${interlace}): ` +
         'baselines are 8-bit RGB or RGBA, not interlaced',
     );
-  const raw = inflateSync(Buffer.concat(data));
-  const stride = width * channels;
+  const pixels = unfilter(
+    inflateSync(Buffer.concat(data)),
+    width * channels,
+    height,
+    channels,
+  );
+  return { width, height, channels, pixels };
+};
+
+/**
+ * The bytes of `height` rows of `stride` bytes, each row undone from the
+ * filter its first byte names.
+ *
+ * @param {Buffer} raw
+ * @param {number} stride
+ * @param {number} height
+ * @param {number} channels
+ * @returns {Buffer}
+ */
+const unfilter = (raw, stride, height, channels) => {
   const pixels = Buffer.alloc(height * stride);
+  /** @type {(x: number, y: number) => number} */
+  const at = (x, y) => (x < 0 || y < 0 ? 0 : (pixels[y * stride + x] ?? 0));
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
+    const row = y * (stride + 1);
     for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? (pixels[y * stride + x - channels] ?? 0) : 0;
-      const up = y > 0 ? (pixels[(y - 1) * stride + x] ?? 0) : 0;
-      const corner =
-        x >= channels && y > 0
-          ? (pixels[(y - 1) * stride + x - channels] ?? 0)
-          : 0;
-      const value = raw[y * (stride + 1) + 1 + x] ?? 0;
-      pixels[y * stride + x] =
-        (value + predict(filter, left, up, corner)) & 255;
+      const before = x - channels;
+      const guess = predict(
+        raw[row],
+        at(before, y),
+        at(x, y - 1),
+        at(before, y - 1),
+      );
+      pixels[y * stride + x] = ((raw[row + 1 + x] ?? 0) + guess) & 255;
     }
   }
-  return { width, height, channels, pixels };
+  return pixels;
 };
 
 /**

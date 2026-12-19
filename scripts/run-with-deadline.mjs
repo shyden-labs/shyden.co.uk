@@ -59,7 +59,12 @@ function printed(error) {
       /** @type {unknown} */ (error)
     );
   const streams = ['stderr', 'stdout']
-    .map((name) => [name, (fields[name] ?? '').toString().trim()])
+    .map((name) => [
+      name,
+      Buffer.from(fields[name] ?? '')
+        .toString()
+        .trim(),
+    ])
     .filter(([, text]) => text !== '')
     .map(([name, text]) => `${String(name)} ${JSON.stringify(text)}`);
   return ` with exit status ${String(error.status)}: ${

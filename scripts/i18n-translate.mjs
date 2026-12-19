@@ -129,6 +129,43 @@ export async function draftAll(sources, options, deepl, landed) {
 }
 
 /**
+ * The one locale the command line names, or the refusal of it.
+ *
+ * Returned as the LOCALE the checks have just proved it to be: `argv` gives a
+ * `string`, and the predicate below is what narrows it, where a cast would go
+ * on asserting something nothing had checked.
+ *
+ * @param {readonly string[]} args
+ * @param {boolean} both whether `--send` and `--prune` were both given
+ */
+function requestedLocale(args, both) {
+  const requested = args.find((a) => !a.startsWith('--'));
+
+  // Refused, not ignored: a mistyped `--prune` read as no option at all is a
+  // dry run, which at a glance looks like the prune it was meant to be.
+  const unknown = args.filter(
+    (a) => a.startsWith('--') && !OPTIONS.includes(a),
+  );
+  if (unknown.length > 0)
+    die(`unknown option ${unknown.join(', ')} — ${USAGE}`);
+  if (both)
+    die('--send and --prune cannot be combined: a send prunes as it writes');
+  if (!requested) die(USAGE);
+  const locales = args.filter((a) => !a.startsWith('--'));
+  if (locales.length > 1)
+    die(
+      `name one locale, not ${locales.length} (${locales.join(', ')}) — ${USAGE}`,
+    );
+  if (!isTranslatable(requested))
+    die(
+      `${requested} is not an MVP locale (${TRANSLATABLE_LOCALES.join(', ')})`,
+    );
+  if (requested === 'en') die('en is the source language, not a target');
+
+  return requested;
+}
+
+/**
  * Draft the locale named on the command line, or report what a draft would
  * cost.
  *
@@ -144,39 +181,7 @@ export async function main() {
   const args = argv.slice(2);
   const send = args.includes('--send');
   const prune = args.includes('--prune');
-  const requested = args.find((a) => !a.startsWith('--'));
-
-  // Refused, not ignored: a mistyped `--prune` read as no option at all is a
-  // dry run, which at a glance looks like the prune it was meant to be.
-  const unknown = args.filter(
-    (a) => a.startsWith('--') && !OPTIONS.includes(a),
-  );
-  if (unknown.length > 0)
-    die(`unknown option ${unknown.join(', ')} — ${USAGE}`);
-  if (send && prune)
-    die('--send and --prune cannot be combined: a send prunes as it writes');
-  if (!requested) die(USAGE);
-  const locales = args.filter((a) => !a.startsWith('--'));
-  if (locales.length > 1)
-    die(
-      `name one locale, not ${locales.length} (${locales.join(', ')}) — ${USAGE}`,
-    );
-  if (!isTranslatable(requested))
-    die(
-      `${requested} is not an MVP locale (${TRANSLATABLE_LOCALES.join(', ')})`,
-    );
-  if (requested === 'en') die('en is the source language, not a target');
-
-  /**
-   * The validated target, as the LOCALE it has just been proved to be.
-   *
-   * `argv` gives a `string`; every function below takes the locale union, and
-   * `Array.prototype.includes` narrows nothing on its own. The predicate above
-   * is what makes this a rename rather than a cast that could outlive its own
-   * check -- move a guard and this stops compiling, where a cast would go on
-   * asserting something nothing had checked.
-   */
-  const target = requested;
+  const target = requestedLocale(args, send && prune);
 
   // ── what would be sent ─────────────────────────────────────────────────────
   const cache = /** @type {Record<string, Record<string, string>>} */ (
