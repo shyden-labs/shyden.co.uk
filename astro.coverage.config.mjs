@@ -1,7 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import base from './astro.config.mjs';
-import { BUNDLES_DIR, RECORDINGS_DIR } from './tests/browser-coverage/places.ts';
+import {
+  BUNDLES_DIR,
+  RECORDINGS_DIR,
+} from './tests/browser-coverage/places.ts';
 
 const BUNDLES = join(RECORDINGS_DIR, BUNDLES_DIR);
 
