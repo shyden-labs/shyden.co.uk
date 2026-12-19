@@ -260,10 +260,6 @@ export function renderProjector(
     board.classList.toggle('scrolls', stage.scrollHeight > stage.clientHeight);
   };
 
-  // Declared before `enter` because the fullscreen grant handler inside it
-  // has to be able to call this -- see that handler's own comment.
-  let leave: () => Promise<void>;
-
   /**
    * Cancel a reveal in progress AND undo its half-finished state.
    *
@@ -365,7 +361,7 @@ export function renderProjector(
     refit();
   };
 
-  leave = async () => {
+  const leave = async () => {
     if (!open && !doc.fullscreenElement) return;
     if (!open && doc.fullscreenElement) {
       // The late-grant case: already left, but a fullscreen request landed

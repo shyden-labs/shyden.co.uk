@@ -75,7 +75,9 @@ export const declaredLabels = (text) => {
   try {
     doc = parse(text);
   } catch (error) {
-    throw new Error(`cannot parse ${DEPENDABOT}: ${messageOf(error)}`);
+    throw new Error(`cannot parse ${DEPENDABOT}: ${messageOf(error)}`, {
+      cause: error,
+    });
   }
 
   const updates =

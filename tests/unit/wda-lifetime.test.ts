@@ -61,8 +61,8 @@ function harness({
     findXctestrun: vi.fn(() => (built ? XCTESTRUN : null)),
     hasSource: vi.fn(() => true),
     alive: vi.fn(() => aliveNow),
-    answers: vi.fn(async (_url: string): Promise<void> => {}),
-    announce: vi.fn((_text: string) => {}),
+    answers: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
+    announce: vi.fn<(text: string) => void>(),
   };
   return {
     child,
@@ -395,7 +395,7 @@ describe('startWda', () => {
     };
 
     it('asks the tunnel URL for /status and hands WDA on at 200', async () => {
-      const fetch = vi.fn((_url: string) =>
+      const fetch = vi.fn<(url: string) => Promise<Response>>(() =>
         Promise.resolve(new Response('{}', { status: 200 })),
       );
       vi.stubGlobal('fetch', fetch);

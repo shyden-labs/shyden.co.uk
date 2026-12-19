@@ -7,4 +7,4 @@ import { localGitVars } from './git-env';
  * the suite is run by hand. A pre-push hook in a linked worktree hands the run
  * an absolute GIT_DIR, and the scratch-repository tests wrote through it.
  */
-for (const name of localGitVars()) delete process.env[name];
+for (const name of localGitVars()) Reflect.deleteProperty(process.env, name);

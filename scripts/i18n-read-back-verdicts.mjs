@@ -107,7 +107,7 @@ async function main() {
 }
 
 if (import.meta.main)
-  await main().catch((error) => {
+  await main().catch((/** @type {unknown} */ error) => {
     console.error(`✗ ${messageOf(error)}`);
     process.exitCode = 1;
   });

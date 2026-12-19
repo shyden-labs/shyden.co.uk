@@ -729,7 +729,7 @@ export function landingVerdict(
   record: LandingRecord | undefined,
   elapsedMs: number,
   ceilingMs: number,
-): string | null | 'wait' {
+): string | null {
   if (record?.clicked) return null;
   if (record?.stray) return `the touch reached ${record.stray} instead`;
   if (elapsedMs <= ceilingMs) return 'wait';

@@ -43,13 +43,13 @@ describe('scripts/i18n-back-translate.mjs', () => {
   afterEach(async () => {
     // `close` alone waits out any keep-alive socket the script's fetch left.
     server?.closeAllConnections();
-    await new Promise<void>((done) =>
-      server
-        ? server.close(() => {
-            done();
-          })
-        : done(),
-    );
+    await new Promise<void>((done) => {
+      if (!server) done();
+      else
+        server.close(() => {
+          done();
+        });
+    });
     server = undefined;
     rmSync(dir, { recursive: true, force: true });
   });
@@ -121,7 +121,8 @@ describe('scripts/i18n-back-translate.mjs', () => {
   ): Promise<{ status: number | null; output: string }> {
     const childEnv: NodeJS.ProcessEnv = { ...process.env };
     for (const name of Object.keys(childEnv))
-      if (name.startsWith('BACK_TRANSLATE_')) delete childEnv[name];
+      if (name.startsWith('BACK_TRANSLATE_'))
+        Reflect.deleteProperty(childEnv, name);
     // Never the real job summary: a test run inside CI would write into it.
     childEnv.GITHUB_STEP_SUMMARY = join(dir, 'summary.md');
     Object.assign(childEnv, env);

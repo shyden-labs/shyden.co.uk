@@ -313,7 +313,8 @@ export function installDbStandIn(options: DbStandInOptions): void {
             message: 'the stand-in ended this subscription',
           });
           setTimeout(() => {
-            error ? error(failure) : reportError(failure);
+            if (error) error(failure);
+            else reportError(failure);
           }, CONFIRM_AFTER_MS * 2);
           return () => {};
         }

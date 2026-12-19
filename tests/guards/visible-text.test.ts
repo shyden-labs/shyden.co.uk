@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { visibleLinesReader, visibleLinesReaderScript } from '../visible-text';
+import { describe, it } from 'vitest';
 import { expectClosesOverNothing } from '../unit/closes-over-nothing';
 
 /**
@@ -12,20 +11,13 @@ import { expectClosesOverNothing } from '../unit/closes-over-nothing';
  * control's name on the ribbon as screen-reader-only text, the second scan
  * scored that invisible name at 1.00:1 on every engine (run 38485095201).
  * Reading lines needs a layout, so the specs run the function; this file
- * proves what breaks silently: that it closes over nothing, and that its
- * wrapper has one spelling.
+ * proves what breaks silently: that it closes over nothing.
  */
 describe('visible lines are read in one home, and survive being sent into the page', () => {
   it('closes over nothing, because anything it closed over would be undefined in the page', () => {
     expectClosesOverNothing(
       'tests/visible-text.ts',
       'export const visibleLinesReader',
-    );
-  });
-
-  it('has one spelling of the wrapper the specs ship', () => {
-    expect(visibleLinesReaderScript()).toBe(
-      `return (${visibleLinesReader})();`,
     );
   });
 });

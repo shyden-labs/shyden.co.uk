@@ -39,8 +39,8 @@ const fakeDocument = {
   },
 };
 
-const build = <T>(builder: (doc: Document) => T) =>
-  builder(fakeDocument as unknown as Document) as unknown as FakeElement;
+const build = (builder: (doc: Document) => unknown) =>
+  builder(fakeDocument as unknown as Document) as FakeElement;
 
 describe('the projected board builds its pieces (#1338)', () => {
   it("builds a group's mark: decorative, its shape then its number", () => {

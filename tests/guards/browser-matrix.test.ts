@@ -527,13 +527,13 @@ const importConfig = async (
   const before = { ...process.env };
   try {
     for (const [key, value] of Object.entries(env))
-      if (value === undefined) delete process.env[key];
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
       else process.env[key] = value;
     vi.resetModules();
     return (await import(resolve(file))).default as PlaywrightTestConfig;
   } finally {
     for (const key of Object.keys(process.env))
-      if (!(key in before)) delete process.env[key];
+      if (!(key in before)) Reflect.deleteProperty(process.env, key);
     Object.assign(process.env, before);
   }
 };

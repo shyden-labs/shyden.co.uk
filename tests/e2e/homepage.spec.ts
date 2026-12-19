@@ -1149,7 +1149,9 @@ test.describe('the language band sits under the header (#599)', () => {
             ({ x, y }) => {
               const hit = document.elementFromPoint(x, y);
               if (!hit) return 'nothing';
-              const classes = String(hit.className).trim().split(/\s+/);
+              const classes = (hit.getAttribute('class') ?? '')
+                .trim()
+                .split(/\s+/);
               const name = [hit.tagName.toLowerCase(), ...classes]
                 .filter(Boolean)
                 .join('.');

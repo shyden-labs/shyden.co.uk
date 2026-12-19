@@ -204,7 +204,9 @@ describe('choosing from the picker reads the window, not the whole screen (#1086
 
   it('fails naming the select when the tap opened no picker', async () => {
     const { choose, ceiling, taps } = await phone({ opens: false });
-    const choosing = choose('Fast').catch((error: Error) => error.message);
+    const choosing = choose('Fast').catch(
+      (error: unknown) => (error as Error).message,
+    );
     await vi.advanceTimersByTimeAsync(ceiling + 1_000);
     expect(await choosing).toMatch(/sel: a real tap did not open Chrome/);
     expect(taps()).toEqual([]);

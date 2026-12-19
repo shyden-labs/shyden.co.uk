@@ -176,5 +176,5 @@ if (import.meta.main) {
     .then((done) => {
       console.log(done);
     })
-    .catch((error) => die(messageOf(error)));
+    .catch((/** @type {unknown} */ error) => die(messageOf(error)));
 }

@@ -281,4 +281,5 @@ async function main() {
   );
 }
 
-if (import.meta.main) await main().catch((error) => die(messageOf(error)));
+if (import.meta.main)
+  await main().catch((/** @type {unknown} */ error) => die(messageOf(error)));

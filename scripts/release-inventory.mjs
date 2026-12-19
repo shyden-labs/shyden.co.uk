@@ -78,6 +78,7 @@ export const readCommits = ({ base, head, git }) => {
       throw error;
     throw new Error(
       `release-inventory: ${base} is not an ancestor of ${head}, so no line of commits runs from one to the other`,
+      { cause: error },
     );
   }
   return linesOf(

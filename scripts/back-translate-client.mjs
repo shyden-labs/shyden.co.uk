@@ -33,6 +33,7 @@ export async function call(url, init = {}) {
     const cause = error instanceof Error ? (error.cause ?? error) : error;
     throw new Error(
       `${init.method ?? 'GET'} ${url} could not be reached: ${messageOf(cause)}`,
+      { cause: error },
     );
   }
   const text = await response.text();

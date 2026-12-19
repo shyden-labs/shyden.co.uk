@@ -100,7 +100,7 @@ const clickable = async (
   selector: string,
 ) => {
   await page.waitForFunction((sel) => {
-    const el = document.querySelector(sel) as HTMLElement | null;
+    const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden) return false;
     const r = el.getBoundingClientRect();
     const top = document.elementFromPoint(

@@ -28,7 +28,8 @@ const FAILED = {
 const JOBS = `/actions/runs/${FAILED.id}/jobs?filter=latest&per_page=100`;
 const LOG = '/actions/jobs/129018109738/logs';
 
-type Answer = unknown | Error;
+/** What GitHub answers: a body, or the Error the call fails with. */
+type Answer = unknown;
 
 /** A client whose answers are `routes`; every request is recorded. */
 const standIn = (routes: Record<string, Answer>) => {

@@ -190,29 +190,25 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     vi.stubEnv('NEEDS', 'not json');
     routes[JOBS] = { status: 500, body: { message: 'boom' } };
     expect(await main([])).toBe(0);
-    const notice = String(
-      (
-        present(
-          asked.find(({ at }) => at === NEW_ISSUE),
-          'asked.find(({ at }) => at === NEW_ISSUE)',
-        ).body as { body: string }
-      ).body,
-    );
+    const notice = (
+      present(
+        asked.find(({ at }) => at === NEW_ISSUE),
+        'asked.find(({ at }) => at === NEW_ISSUE)',
+      ).body as { body: string }
+    ).body;
     expect(notice).toContain("the run's needs (");
     expect(notice).toContain("the run's jobs (GitHub answered HTTP 500)");
   });
 
   it('names a log it cannot read', async () => {
-    delete routes[LOG];
+    Reflect.deleteProperty(routes, LOG);
     expect(await main([])).toBe(0);
-    const notice = String(
-      (
-        present(
-          asked.find(({ at }) => at === NEW_ISSUE),
-          'asked.find(({ at }) => at === NEW_ISSUE)',
-        ).body as { body: string }
-      ).body,
-    );
+    const notice = (
+      present(
+        asked.find(({ at }) => at === NEW_ISSUE),
+        'asked.find(({ at }) => at === NEW_ISSUE)',
+      ).body as { body: string }
+    ).body;
     expect(notice).toContain("the failed job's log (GitHub answered HTTP 404)");
   });
 

@@ -112,7 +112,7 @@ describe('query: the functions tests reach D1 through the dev server (#737)', ()
     const silent = ((_: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) =>
         init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason);
+          reject(init.signal?.reason as Error);
         }),
       )) as typeof globalThis.fetch;
     await expect(

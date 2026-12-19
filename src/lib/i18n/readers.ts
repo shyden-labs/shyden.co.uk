@@ -1,3 +1,4 @@
+import { excerpt } from '../excerpt.ts';
 import { itemAt } from '../item-at.ts';
 import { cell, type BackTranslationUnit } from './back-translate.ts';
 import {
@@ -410,9 +411,7 @@ export const azureBody = (texts: readonly string[]): { Text: string }[] =>
 /** Azure's readings, checked rather than trusted: one per line sent. */
 export function azureTexts(response: unknown, expected: number): string[] {
   if (!Array.isArray(response))
-    throw new Error(
-      `Azure answered without a list: ${String(JSON.stringify(response)).slice(0, 200)}`,
-    );
+    throw new Error(`Azure answered without a list: ${excerpt(response)}`);
   if (response.length !== expected)
     throw new Error(
       `Azure returned ${response.length} readings for ${expected} lines`,

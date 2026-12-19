@@ -92,11 +92,11 @@ const signedOff = (titles: readonly string[]): Record<string, StoredBody> => ({
  * Every test also fails if the page script throws. In strict mode a write
  * into a frozen snapshot is a TypeError, so this names that mistake outright.
  */
-const test = base.extend<{ pageErrors: void }>({
+const test = base.extend<{ pageErrors: undefined }>({
   pageErrors: [
     async ({ page }, use) => {
       const errors = recordErrors(page);
-      await use();
+      await use(undefined);
       await errors.expectNoUncaught(
         'the evidence page script threw while it was driven',
       );
@@ -361,7 +361,8 @@ for (const { order, when } of ORDERS) {
         const seen: string[] = [];
         const read = ref.get().then(
           () => seen.push('read resolved'),
-          (failure: { code: string }) => seen.push(`read ${failure.code}`),
+          (failure: unknown) =>
+            seen.push(`read ${(failure as { code: string }).code}`),
         );
         ref.onSnapshot(() => seen.push('delivered'));
         await read;

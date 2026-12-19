@@ -6,6 +6,7 @@
  * CLI-only (`cli-only.test.ts`), and every import carries its `.ts`
  * extension, because plain Node loads this file with no build step.
  */
+import { excerpt } from './excerpt.ts';
 import { cloudflareConfig } from '../../cloudflare.config.ts';
 import { catalogueLeaves } from './catalogue-leaves.ts';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './i18n/locales.ts';
@@ -168,15 +169,13 @@ function checkedRow(result: unknown, at: number): ReportRow {
 export function reportRows(output: unknown): ReportRow[] {
   if (!Array.isArray(output) || output.length !== 1)
     throw new Error(
-      `expected cf to answer one statement, got ${String(JSON.stringify(output)).slice(0, 200)}`,
+      `expected cf to answer one statement, got ${excerpt(output)}`,
     );
   const [statement]: unknown[] = output;
   const answer: Record<string, unknown> =
     statement && typeof statement === 'object' ? { ...statement } : {};
   if (answer.success !== true || !Array.isArray(answer.results))
-    throw new Error(
-      `the SELECT did not succeed: ${String(JSON.stringify(statement)).slice(0, 200)}`,
-    );
+    throw new Error(`the SELECT did not succeed: ${excerpt(statement)}`);
   return answer.results
     .map((row, at) => checkedRow(row, at))
     .sort(

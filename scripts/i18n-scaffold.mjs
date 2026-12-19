@@ -135,6 +135,7 @@ function render(value, path, indent, locale) {
       throw new Error(
         `${path}: ${messageOf(error)} — "npm run i18n:translate -- ${locale.target} ` +
           '--send" drafts any sentence that is missing',
+        { cause: error },
       );
     }
   }

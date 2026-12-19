@@ -382,7 +382,7 @@ export function renderIo(
     imported.textContent = t.ioImported({ total: roster.length });
   };
 
-  importInput.addEventListener('change', async () => {
+  const readChosenFile = async (): Promise<void> => {
     const file = importInput.files?.[0];
     if (!file) return;
     // Cleared BEFORE the read, not after. Clearing the value is what lets
@@ -432,7 +432,8 @@ export function renderIo(
     confirmNo.onclick = () => {
       clearPanels();
     };
-  });
+  };
+  importInput.addEventListener('change', () => void readChosenFile());
 
   exportRoster.addEventListener('click', () => {
     const className = handlers.getClassName();

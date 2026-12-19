@@ -23,8 +23,13 @@ import { withoutTsComments } from '../unit/source-text';
 import { filesUnder, searched, nonEmpty } from '../source-files';
 
 /** `tsconfig.json` is JSONC: it carries the reason for every option. */
-const tsconfig = (): Record<string, any> =>
-  JSON.parse(withoutTsComments(readFileSync('tsconfig.json', 'utf8')));
+const tsconfig = () =>
+  JSON.parse(withoutTsComments(readFileSync('tsconfig.json', 'utf8'))) as {
+    compilerOptions?: { checkJs?: boolean; allowJs?: boolean };
+    extends?: string;
+    include?: string[];
+    exclude?: string[];
+  };
 
 const scripts = (): string[] =>
   nonEmpty(

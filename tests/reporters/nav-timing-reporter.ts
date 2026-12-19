@@ -1,11 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import type {
-  FullResult,
-  Reporter,
-  TestCase,
-  TestResult,
-} from '@playwright/test/reporter';
+import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { describePathOf, projectNameOf } from './test-identity';
 
 /**
@@ -134,7 +129,7 @@ export default class NavTimingReporter implements Reporter {
     }
   }
 
-  onEnd(_result: FullResult): void {
+  onEnd(): void {
     if (!this.file) return;
     const report: NavTimingReport = {
       navigations: this.navigations,

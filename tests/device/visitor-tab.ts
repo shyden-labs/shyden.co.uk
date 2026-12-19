@@ -104,6 +104,7 @@ export async function openVisitorTab(
       `Chrome opened no tab within ${VISITOR_TAB_TIMEOUT_MS}ms of the about:blank VIEW intent ` +
         `(#807); tabs open: ${context.pages().length}; Playwright said: ` +
         messageOf(error),
+      { cause: error },
     );
   }
 }

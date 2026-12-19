@@ -49,6 +49,7 @@ export function treeReading(
     throw new Error(
       `the tree reading at ${path} cannot be read (${String(error)}); ` +
         'tests/tree-reading-setup.ts writes it before any test runs.',
+      { cause: error },
     );
   }
   const reading = parsed as {

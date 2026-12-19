@@ -2,7 +2,7 @@ import { BUILT_SITE } from '../../built-site';
 import type { Page } from '@playwright/test';
 import { itemAt } from '../../../src/lib/item-at.ts';
 import { test, expect } from '../fixtures';
-import { visibleLinesReaderScript } from '../../visible-text';
+import { visibleLinesReader } from '../../visible-text';
 import { shoot } from '../evidence';
 import { captureAfterPaint } from '../painted';
 import { filesUnder, searched } from '../../source-files';
@@ -68,78 +68,78 @@ const scoreRuns = async (
   page: Page,
   path: string,
 ): Promise<{ runs: Run[]; seen: number }> => {
-  const { found: runs, seen } = await page.evaluate((readerScript) => {
-    // What a visitor can see of a text node (`tests/visible-text.ts`): a
-    // clipped screen-reader name shows nothing, so it is not scored.
-    const visibleLines = new Function(readerScript)() as (
-      node: Text,
-    ) => DOMRect[];
-    const opaque = (el: Element) => {
-      const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
-      return c !== null && (c.length === 3 || Number(c[3]) === 1);
-    };
-    const onRibbon = (el: Element) => {
-      for (
-        let e: Element | null = el;
-        e && e !== document.body;
-        e = e.parentElement
-      )
-        if (opaque(e)) return false;
-      return true;
-    };
-    // The opacity the text is drawn at: its own times every ancestor's.
-    const opacity = (el: Element) => {
-      let drawn = 1;
-      for (let e: Element | null = el; e; e = e.parentElement)
-        drawn *= Number(getComputedStyle(e).opacity);
-      return drawn;
-    };
-    // The ribbon is placed against the top of the document, not the body.
-    const ribbon =
-      parseFloat(getComputedStyle(document.body, '::after').height) - scrollY;
-    const found: {
-      text: string;
-      ink: string;
-      opacity: number;
-      rects: [number, number, number, number][];
-    }[] = [];
-    // Readable text anywhere on the first screen, over the band or not: the
-    // producer the narrowed population above is taken from.
-    let seen = 0;
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!parent || !node.textContent?.trim()) continue;
-      if (!onRibbon(parent)) continue;
-      const readable = visibleLines(node as Text).filter(
-        (r) => r.width > 4 && r.height > 4 && r.bottom <= innerHeight,
+  const { found: runs, seen } = await page.evaluate(
+    (visibleLines) => {
+      // What a visitor can see of a text node (`tests/visible-text.ts`): a
+      // clipped screen-reader name shows nothing, so it is not scored.
+      const opaque = (el: Element) => {
+        const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+        return c !== null && (c.length === 3 || Number(c[3]) === 1);
+      };
+      const onRibbon = (el: Element) => {
+        for (
+          let e: Element | null = el;
+          e && e !== document.body;
+          e = e.parentElement
+        )
+          if (opaque(e)) return false;
+        return true;
+      };
+      // The opacity the text is drawn at: its own times every ancestor's.
+      const opacity = (el: Element) => {
+        let drawn = 1;
+        for (let e: Element | null = el; e; e = e.parentElement)
+          drawn *= Number(getComputedStyle(e).opacity);
+        return drawn;
+      };
+      // The ribbon is placed against the top of the document, not the body.
+      const ribbon =
+        parseFloat(getComputedStyle(document.body, '::after').height) - scrollY;
+      const found: {
+        text: string;
+        ink: string;
+        opacity: number;
+        rects: [number, number, number, number][];
+      }[] = [];
+      // Readable text anywhere on the first screen, over the band or not: the
+      // producer the narrowed population above is taken from.
+      let seen = 0;
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
       );
-      if (readable.length) seen += 1;
-      const rects = readable
-        .filter((r) => r.top < ribbon)
-        .map((r): [number, number, number, number] => [
-          r.x + 1,
-          r.y + 1,
-          r.width - 2,
-          r.height - 2,
-        ]);
-      if (rects.length)
-        found.push({
-          text: node.textContent.trim().slice(0, 40),
-          ink: getComputedStyle(parent).color,
-          opacity: opacity(parent),
-          rects,
-        });
-    }
-    const hide = document.createElement('style');
-    hide.textContent =
-      '* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }';
-    document.head.append(hide);
-    return { found, seen };
-  }, visibleLinesReaderScript());
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || !node.textContent?.trim()) continue;
+        if (!onRibbon(parent)) continue;
+        const readable = visibleLines(node as Text).filter(
+          (r) => r.width > 4 && r.height > 4 && r.bottom <= innerHeight,
+        );
+        if (readable.length) seen += 1;
+        const rects = readable
+          .filter((r) => r.top < ribbon)
+          .map((r): [number, number, number, number] => [
+            r.x + 1,
+            r.y + 1,
+            r.width - 2,
+            r.height - 2,
+          ]);
+        if (rects.length)
+          found.push({
+            text: node.textContent.trim().slice(0, 40),
+            ink: getComputedStyle(parent).color,
+            opacity: opacity(parent),
+            rects,
+          });
+      }
+      const hide = document.createElement('style');
+      hide.textContent =
+        '* { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }';
+      document.head.append(hide);
+      return { found, seen };
+    },
+    await page.evaluateHandle(visibleLinesReader),
+  );
   // In CSS pixels: the mobile and Safari projects emulate a 2-3x display,
   // and a device-pixel image read at CSS coordinates samples the wrong
   // place (it reported 1.82:1 for text chromium measured at 6:1). Taken after

@@ -1,3 +1,4 @@
+import { excerpt } from '../excerpt.ts';
 import { itemAt } from '../item-at.ts';
 import { CSV_LOCALES } from '../csv-locale.ts';
 import { en } from './en.ts';
@@ -346,9 +347,7 @@ export function engineLanguages(response: unknown): EngineLanguage[] {
   };
   if (!Array.isArray(response) || !response.every(isLanguage))
     throw new Error(
-      `expected GET /languages to answer a list of { code, targets }, got ${String(
-        JSON.stringify(response),
-      ).slice(0, 200)}`,
+      `expected GET /languages to answer a list of { code, targets }, got ${excerpt(response)}`,
     );
   return response.map(({ code, targets }) => ({ code, targets: [...targets] }));
 }
@@ -422,9 +421,7 @@ export function translatedTexts(response: unknown, expected: number): string[] {
   const texts = answer.translatedText;
   if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string'))
     throw new Error(
-      `expected translatedText to be a list of ${expected} strings, got ${String(
-        JSON.stringify(texts),
-      ).slice(0, 200)}`,
+      `expected translatedText to be a list of ${expected} strings, got ${excerpt(texts)}`,
     );
   if (texts.length !== expected)
     throw new Error(
@@ -444,7 +441,7 @@ export function engineConfig(
   apiKey?: string;
 } {
   const raw = env.BACK_TRANSLATE_URL ?? '';
-  let protocol = '';
+  let protocol: string;
   try {
     protocol = new URL(raw).protocol;
   } catch {

@@ -120,7 +120,7 @@ export const spillPastCard = (
       const spill = Math.max(rect.right - innerRight, innerLeft - rect.left);
       if (spill > over) {
         over = spill;
-        who = String(el.className).split(' ')[0] || el.tagName;
+        who = (el.getAttribute('class') ?? '').split(' ')[0] || el.tagName;
       }
     }
     return { over, who };

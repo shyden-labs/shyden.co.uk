@@ -590,7 +590,7 @@ test.describe('classroom groups — mobile-first layout', () => {
               await tapOn(toggle);
               await expect(toggle).toHaveAttribute(
                 'aria-expanded',
-                `${String(loaded)}`,
+                String(loaded),
               );
             }
             // …and every section open at once, which no earlier test did.

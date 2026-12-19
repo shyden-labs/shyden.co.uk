@@ -1,3 +1,4 @@
+import { excerpt } from '../excerpt.ts';
 import { itemAt } from '../item-at.ts';
 import {
   backTranslationUnits,
@@ -299,9 +300,7 @@ export function googleTexts(response: unknown, expected: number): string[] {
     : undefined;
   if (!texts?.every((text) => typeof text === 'string'))
     throw new Error(
-      `expected data.translations to be a list of ${expected} { translatedText }, got ${String(
-        JSON.stringify(translations),
-      ).slice(0, 200)}`,
+      `expected data.translations to be a list of ${expected} { translatedText }, got ${excerpt(translations)}`,
     );
   if (texts.length !== expected)
     throw new Error(
@@ -326,9 +325,7 @@ export function googleRefusal(
   if (typeof error.message !== 'string')
     return {
       quota: status === 429,
-      message: `Google refused (${status}): ${String(
-        typeof body === 'string' ? body : JSON.stringify(body),
-      ).slice(0, 200)}`,
+      message: `Google refused (${status}): ${typeof body === 'string' ? body.slice(0, 200) : excerpt(body)}`,
     };
   const reasons = [
     ...(Array.isArray(error.errors) ? error.errors : []),

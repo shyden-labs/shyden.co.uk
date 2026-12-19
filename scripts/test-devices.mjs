@@ -410,6 +410,7 @@ function readJson(file, description) {
   } catch (error) {
     throw new Error(
       `expected to read ${description} at ${path.relative(ROOT, file)}: ${messageOf(error)}`,
+      { cause: error },
     );
   }
   try {
@@ -417,6 +418,7 @@ function readJson(file, description) {
   } catch (error) {
     throw new Error(
       `expected ${description} at ${path.relative(ROOT, file)} to be valid JSON: ${messageOf(error)}`,
+      { cause: error },
     );
   }
 }
@@ -1646,7 +1648,7 @@ async function closeRunTabs() {
 }
 
 /** @param {readonly string[]} groupNames */
-async function cleanupAdbTunnels(groupNames) {
+function cleanupAdbTunnels(groupNames) {
   for (const args of adbCleanupCalls(groupNames)) {
     try {
       adb(args);
@@ -1834,7 +1836,7 @@ const cleanup = once(async () => {
     }
   }
   if (runGroupNames.includes('android')) await closeRunTabs();
-  await cleanupAdbTunnels(runGroupNames);
+  cleanupAdbTunnels(runGroupNames);
 });
 
 /**
@@ -1866,7 +1868,7 @@ const cleanup = once(async () => {
 export function cleanUpOnSignal(
   clean,
   {
-    once = (signal, handler) => process.once(signal, handler),
+    once = (signal, handler) => process.once(signal, () => void handler()),
     write = (line) => process.stdout.write(line),
     exit = (code) => process.exit(code),
   } = {},
@@ -1968,7 +1970,7 @@ async function main() {
     if (existsSync(file)) unlinkSync(file);
   }
   for (const key of Object.keys(dashboardGroupsState))
-    delete (/** @type {Record<string, unknown>} */ (dashboardGroupsState)[key]);
+    Reflect.deleteProperty(dashboardGroupsState, key);
 
   const startedAt = Date.now();
 

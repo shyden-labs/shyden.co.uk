@@ -109,6 +109,7 @@ export async function query(
     if (error instanceof Error && error.name === 'TimeoutError')
       throw new Error(
         `queued ${ceilingMs} ms on the dev server's D1 at ${BASE_URL} without an answer: ${sql}`,
+        { cause: error },
       );
     throw error;
   }

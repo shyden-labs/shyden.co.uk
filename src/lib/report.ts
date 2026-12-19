@@ -698,10 +698,8 @@ export async function reportHealth(
     return json({ ok }, 503);
   }
   try {
-    const { results } = await env.REPORTS.prepare(HEALTH_QUERY).all<{
-      tbl: string;
-      name: string;
-    }>();
+    const answer = await env.REPORTS.prepare(HEALTH_QUERY).all();
+    const results = answer.results as { tbl: string; name: string }[];
     const of = (table: string) =>
       results.filter(({ tbl }) => tbl === table).map(({ name }) => name);
     const reports = schemaMatches(of('reports'));

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { visibleLinesReaderScript } from '../visible-text';
+import { visibleLinesReader } from '../visible-text';
 
 /**
  * The rendered-text scan's readers, moved out of rendered-text.spec.ts so the
@@ -131,69 +131,69 @@ export const INTENTIONAL_JOINS: Array<{
  * inside it. Hidden text is left out of the neighbours too, so the visible
  * text either side of it is compared directly.
  */
-export const visualJoins = (page: Page) =>
-  page.evaluate((readerScript) => {
-    // What a visitor can see of a text node, read in its one home
-    // (`tests/visible-text.ts`) and shipped in as text.
-    const visibleLines = new Function(readerScript)() as (
-      node: Text,
-    ) => DOMRect[];
-    const out: Array<{ left: string; right: string; tag: string }> = [];
-    const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT']);
+export const visualJoins = async (page: Page) =>
+  page.evaluate(
+    (visibleLines) => {
+      // What a visitor can see of a text node, read in its one home
+      // (`tests/visible-text.ts`) and handed to this function.
+      const out: Array<{ left: string; right: string; tag: string }> = [];
+      const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT']);
 
-    type Seen = { text: string; lines: DOMRect[] };
+      type Seen = { text: string; lines: DOMRect[] };
 
-    // What a visitor sees of a node: its text, and the lines that text sits
-    // on, in document order. Only text nodes have lines, so an element's own
-    // border box never stands in for one.
-    const seenCache = new Map<Node, Seen>();
-    const seen = (node: Node): Seen => {
-      const cached = seenCache.get(node);
-      if (cached) return cached;
-      let result: Seen = { text: '', lines: [] };
+      // What a visitor sees of a node: its text, and the lines that text sits
+      // on, in document order. Only text nodes have lines, so an element's own
+      // border box never stands in for one.
+      const seenCache = new Map<Node, Seen>();
+      const seen = (node: Node): Seen => {
+        const cached = seenCache.get(node);
+        if (cached) return cached;
+        let result: Seen = { text: '', lines: [] };
 
-      if (node instanceof Text) {
-        const lines = visibleLines(node);
-        if (lines.length) result = { text: node.data, lines };
-      } else if (node instanceof Element && !skip.has(node.tagName)) {
-        const parts = [...node.childNodes].map(seen);
-        result = {
-          text: parts.map((part) => part.text).join(''),
-          lines: parts.flatMap((part) => part.lines),
-        };
-      }
-
-      seenCache.set(node, result);
-      return result;
-    };
-
-    const walk = (el: Element) => {
-      if (skip.has(el.tagName)) return;
-      const kids = [...el.childNodes].map(seen).filter((kid) => kid.text);
-
-      for (let i = 0; i < kids.length - 1; i++) {
-        const left = kids[i];
-        const right = kids[i + 1];
-        if (!left?.text.trim() || !right?.text.trim()) continue;
-        // A space on either side of the join means the join is fine.
-        if (/\s$/.test(left.text) || /^\s/.test(right.text)) continue;
-
-        const a = left.lines.at(-1);
-        const b = right.lines[0];
-        if (!a || !b) continue;
-
-        const sameLine =
-          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
-        if (sameLine && b.left - a.right < 1) {
-          out.push({ tag: el.tagName, left: left.text, right: right.text });
+        if (node instanceof Text) {
+          const lines = visibleLines(node);
+          if (lines.length) result = { text: node.data, lines };
+        } else if (node instanceof Element && !skip.has(node.tagName)) {
+          const parts = [...node.childNodes].map(seen);
+          result = {
+            text: parts.map((part) => part.text).join(''),
+            lines: parts.flatMap((part) => part.lines),
+          };
         }
-      }
-      for (const child of el.children) walk(child);
-    };
 
-    walk(document.body);
-    return out;
-  }, visibleLinesReaderScript());
+        seenCache.set(node, result);
+        return result;
+      };
+
+      const walk = (el: Element) => {
+        if (skip.has(el.tagName)) return;
+        const kids = [...el.childNodes].map(seen).filter((kid) => kid.text);
+
+        for (let i = 0; i < kids.length - 1; i++) {
+          const left = kids[i];
+          const right = kids[i + 1];
+          if (!left?.text.trim() || !right?.text.trim()) continue;
+          // A space on either side of the join means the join is fine.
+          if (/\s$/.test(left.text) || /^\s/.test(right.text)) continue;
+
+          const a = left.lines.at(-1);
+          const b = right.lines[0];
+          if (!a || !b) continue;
+
+          const sameLine =
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+          if (sameLine && b.left - a.right < 1) {
+            out.push({ tag: el.tagName, left: left.text, right: right.text });
+          }
+        }
+        for (const child of el.children) walk(child);
+      };
+
+      walk(document.body);
+      return out;
+    },
+    await page.evaluateHandle(visibleLinesReader),
+  );
 
 /**
  * Cases for the join detector itself.

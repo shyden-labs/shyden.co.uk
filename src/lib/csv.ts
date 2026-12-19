@@ -387,7 +387,7 @@ export function parseRoster(
   const problems: CsvProblem[] = [];
   // A UTF-8 BOM is what Excel writes. Left in place it becomes part of the
   // first header word, and the number column is then not found at all.
-  const body = text.replace(/^﻿/, '');
+  const body = text.replace(/^\uFEFF/, '');
 
   if (body.trim() === '') {
     return {
@@ -615,7 +615,7 @@ export function parseRoster(
  * file that is equally Y is a guess dressed as a fact.
  */
 export function detectLocale(text: string): Locale | null {
-  const body = text.replace(/^﻿/, '');
+  const body = text.replace(/^\uFEFF/, '');
   if (body.trim() === '') return null;
 
   let header: string[] | null = null;

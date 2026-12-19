@@ -42,7 +42,7 @@ async function pass(aud = DEV_DOOR_HOST, at = now()): Promise<string> {
 }
 
 function origin() {
-  return vi.fn((_request?: Request) =>
+  return vi.fn<(request?: Request) => Promise<Response>>(() =>
     Promise.resolve(
       new Response('page', { status: 200, headers: { 'x-from': 'origin' } }),
     ),

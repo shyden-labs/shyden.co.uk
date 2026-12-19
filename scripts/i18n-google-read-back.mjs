@@ -169,7 +169,7 @@ async function readBack(key) {
   // A reading of a text no line says any more is dropped first.
   for (const locale of READ_ORDER)
     for (const text of coverage(locale, units[locale], store).stale)
-      delete store.readings[locale][text];
+      Reflect.deleteProperty(store.readings[locale], text);
 
   const plan = readingPlan(units, store, approvedFirst(VERIFIED, units));
   const total = plan.reduce((sum, { chars }) => sum + chars, 0);
@@ -315,7 +315,7 @@ async function main() {
 }
 
 if (import.meta.main)
-  await main().catch((error) => {
+  await main().catch((/** @type {unknown} */ error) => {
     console.error(`✗ ${messageOf(error)}`);
     process.exitCode = 1;
   });

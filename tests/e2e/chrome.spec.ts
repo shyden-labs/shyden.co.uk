@@ -204,14 +204,14 @@ test.describe('header + footer', () => {
     const headerLinks = await page
       .locator('header a')
       .evaluateAll((els) =>
-        els.map((e) => e.className || e.textContent.trim()),
+        els.map((e) => e.getAttribute('class') || e.textContent.trim()),
       );
     const withTabindex = await page
       .locator('header a[tabindex]')
       .evaluateAll((els) =>
         els.map(
           (e) =>
-            `${e.className || e.textContent.trim()}=${String(e.getAttribute('tabindex'))}`,
+            `${e.getAttribute('class') || e.textContent.trim()}=${String(e.getAttribute('tabindex'))}`,
         ),
       );
     expect(

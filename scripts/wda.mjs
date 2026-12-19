@@ -72,7 +72,7 @@ function run(file, args, { timeoutMs }) {
         if (error)
           reject(
             new Error(
-              `${file} ${args.slice(0, 2).join(' ')} failed (ceiling ${timeoutMs / 1000} s): ${error.message}\n${String(stderr).slice(-800)}`,
+              `${file} ${args.slice(0, 2).join(' ')} failed (ceiling ${timeoutMs / 1000} s): ${error.message}\n${stderr.slice(-800)}`,
             ),
           );
         else resolve(stdout);
@@ -331,6 +331,7 @@ export async function startWda({
     } catch (error) {
       throw new Error(
         `WebDriverAgent is up but its tunnel ${handle.url} did not answer: ${messageOf(error)}`,
+        { cause: error },
       );
     }
   } catch (error) {
@@ -352,6 +353,7 @@ async function wdaAnswers(url) {
     const code = cause?.code ? ` ${cause.code}` : '';
     throw new Error(
       `GET /status: ${messageOf(error)}${code} (ceiling ${WDA_ANSWER_CEILING_MS / 1000} s)`,
+      { cause: error },
     );
   }
   if (!response.ok) throw new Error(`GET /status answered ${response.status}`);

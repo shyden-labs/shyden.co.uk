@@ -53,7 +53,7 @@ const ANDROID_SUITE = {
 };
 
 // `installsAClock` is the phone fixtures' worker option (tests/e2e/fixtures.ts, #854).
-export default defineConfig<Record<never, never>, { installsAClock: boolean }>({
+export default defineConfig<object, { installsAClock: boolean }>({
   testDir: './tests',
   // A stray `test.only` fails the run in CI rather than narrowing it (#390).
   forbidOnly: !!process.env.CI,
