@@ -3,7 +3,7 @@ import { PRIVACY_EN, PRIVACY_ID } from '../../src/lib/legal/privacy';
 import { typeInto } from '../real-typing';
 import { chooseOption } from '../real-select';
 import { supportTestAddress } from './support-address';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { makeGroups } from '../make-groups';
 import {
   LOCALES,
@@ -270,6 +270,84 @@ test(
     stage('thread shown');
   },
 );
+
+// The form speaks the page's language (#1301): the page hands ShyDesk's piece
+// its locale, and the piece draws itself in ShyDesk's own words for it
+// (shyden-labs/shydesk#309). The expected words are the list ShyDesk serves, keyed
+// by the English, so a reworded label is not a failure here; each must differ
+// from its English, so a list of English cannot pass. The words are held back
+// until the loading line is read, because on a fast line it is gone first.
+const FORM_FIELDS = ['Subject', 'Message', 'Photos and videos'];
+
+/**
+ * A select whose label wraps it, found by how its name starts: the label's
+ * text holds every option, and the select's own name ends with the chosen one
+ * (ShyDesk measured it on five browsers, shyden-labs/shydesk#363).
+ */
+const selectNamed = (form: Locator, name: string): Locator =>
+  form.getByRole('combobox', {
+    name: new RegExp(
+      `^${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+    ),
+  });
+
+for (const locale of LOCALES.filter((l) => l !== 'en'))
+  test(
+    `the support form on dev speaks ${locale}`,
+    {
+      tag: '@deployed-only',
+      annotation: {
+        type: 'deployed-only',
+        description:
+          'dev ShyDesk accepts https://dev.shyden.co.uk alone as an origin, so a preview of the build cannot draw its form',
+      },
+    },
+    async ({ page }) => {
+      test.setTimeout(60_000);
+      let release = () => {};
+      const loadingRead = new Promise<void>((done) => (release = done));
+      await page.route(/\/embed-text\//, async (route) => {
+        await loadingRead;
+        await route.continue();
+      });
+      const answered = page.waitForResponse(/\/embed-text\//, {
+        timeout: 20_000,
+      });
+      await page.goto(localisePath('/support', locale));
+      const form = page.locator('shydesk-support');
+      const loading = await form.getByText(/…$/).innerText();
+      release();
+
+      const answer = await answered;
+      expect(answer.url()).toContain(`/embed-text/${locale}.json`);
+      const words = (await answer.json()) as Record<string, string>;
+      const inLocale = (english: string): string => {
+        const word = words[english];
+        expect(word, `${locale} has words for "${english}"`).toBeTruthy();
+        expect(word, `"${english}" in ${locale}`).not.toBe(english);
+        return word ?? '';
+      };
+
+      expect.soft(loading).toBe(inLocale('Loading the support form…'));
+      const fields = [
+        { english: 'Category', field: selectNamed(form, inLocale('Category')) },
+        ...FORM_FIELDS.map((english) => ({
+          english,
+          field: form.getByLabel(inLocale(english), { exact: true }),
+        })),
+      ];
+      for (const { english, field } of fields)
+        await expect
+          .soft(field, `the "${english}" field, named in ${locale}`)
+          .toBeVisible({ timeout: 10_000 });
+      await expect
+        .soft(
+          form.getByRole('button', { name: inLocale('Send'), exact: true }),
+          `the Send button, named in ${locale}`,
+        )
+        .toBeEnabled({ timeout: 20_000 });
+    },
+  );
 
 // AC5's other half (#1032): the support form as dev ShyDesk draws it, in its
 // shadow DOM, takes a 44 px touch on every control, adds no sideways scroll
