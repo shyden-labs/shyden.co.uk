@@ -1,51 +1,14 @@
 import { defineConfig } from '@playwright/test';
-import { DEV_DOOR_HOST } from './functions/_lib/dev-door.ts';
-import { mintPass } from './scripts/dev-pass/pass.ts';
-import {
-  BASE_URL,
-  TEST_PASS_ENV,
-  TEST_PASS_KEYS_ENV,
-} from './tests/functions/local.mjs';
+import { BASE_URL } from './tests/functions/local.mjs';
+import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
 import { engineProjects } from './tests/engines';
 
-/**
- * The run's key and pass are made once, in the first process to load this
- * config, and carried in the environment: the server and every worker inherit
- * it, so all of them agree on one key (#1262 AC2). A machine pass lasts an hour.
- */
-async function runPass(): Promise<string> {
-  const made = process.env[TEST_PASS_ENV];
-  if (made) return made;
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
-  const { x } = await crypto.subtle.exportKey('jwk', pair.publicKey);
-  process.env[TEST_PASS_KEYS_ENV] = JSON.stringify({ 'functions-local': x });
-  const pass = await mintPass(
-    { aud: DEV_DOOR_HOST, sub: 'functions-suite', kind: 'machine' },
-    { kid: 'functions-local', privateKey: pair.privateKey },
-    Math.floor(Date.now() / 1000),
-  );
-  process.env[TEST_PASS_ENV] = pass;
-  return pass;
-}
-
-const pass = await runPass();
-
-/**
- * The environment a browser is launched with: everything but the run's key and
- * pass, which belong to the server and the request headers, never a browser.
- */
-const launchEnv = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => name !== TEST_PASS_ENV && name !== TEST_PASS_KEYS_ENV,
-  ),
-);
+const pass = await localRunPass();
+const launchEnv = launchEnvWithoutPass();
 
 /**
  * The Functions-runtime suite (#97, spec 10): real submissions to the real
- * Pages Functions on workerd, through `wrangler pages dev`. One worker,
+ * Worker on workerd, through `astro preview` of the dev build (#1419). One worker,
  * because every test shares one server and one local database. Every engine
  * the e2e suite renders on (#350): a form posted by a real browser is the
  * claim, and each engine posts it its own way.
@@ -68,7 +31,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     // Without this Playwright SIGKILLs the server, and a killed process never
-    // writes its coverage (#913). serve.mjs passes SIGTERM on to wrangler and
+    // writes its coverage (#913). serve.mjs passes SIGTERM on to the preview and
     // exits when it does; past 10 s Playwright still kills it.
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },

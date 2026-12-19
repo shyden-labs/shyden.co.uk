@@ -12,8 +12,10 @@
  */
 
 /** The private API docs (#781) and the report health check (#782). */
-import { itemAt } from '../../src/lib/item-at.ts';
+import { itemAt } from '../item-at.ts';
 const PRIVATE_PREFIXES = ['/api/docs/private', '/api/report/health'];
+/** The most decodes a private-path check makes before it calls the path private. */
+const MAX_DECODES = 5;
 const KEYS_KEPT_SECONDS = 600;
 const BASE64URL = /^[A-Za-z0-9_-]*$/;
 
@@ -21,17 +23,26 @@ const BASE64URL = /^[A-Za-z0-9_-]*$/;
  * Whether production keeps `pathname` for signed-in people: each of
  * `PRIVATE_PREFIXES` and anything under or beside it. Matched on the decoded, lower-cased
  * path with repeated slashes collapsed, so no spelling of the path slips
- * past; a path that cannot be decoded counts as private.
+ * past. Decoded until it stops changing, so a path encoded twice or more
+ * cannot read as public here and private to a later decoder (#1419 security
+ * review); a path that cannot be decoded, or is still changing after
+ * `MAX_DECODES`, counts as private.
  *
  * @param {string} pathname
  * @returns {boolean}
  */
 export function privatePath(pathname) {
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return true;
+  let decoded = pathname;
+  for (let round = 0; ; round += 1) {
+    let next;
+    try {
+      next = decodeURIComponent(decoded);
+    } catch {
+      return true;
+    }
+    if (next === decoded) break;
+    if (round === MAX_DECODES) return true;
+    decoded = next;
   }
   const path = decoded.replace(/\/{2,}/g, '/').toLowerCase();
   return PRIVATE_PREFIXES.some(

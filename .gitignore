@@ -22,8 +22,6 @@ playwright/.cache/
 # destroy files written there by anything meant to survive the whole run.
 dashboard-state/
 
-# Cloudflare / wrangler local state
-.wrangler/
 
 # Env / secrets
 .env
@@ -40,3 +38,11 @@ dashboard-state/
 
 # V8 coverage reports (#896)
 coverage/
+
+# cf local state (#1419) and the functions suite's per-run Worker settings
+.cloudflare/
+# The build cache cf and Cloudflare's Vite plugin keep, whatever they are
+# configured with (#1419)
+.wrangler/
+.dev.vars
+.dev.vars.*

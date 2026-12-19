@@ -15,6 +15,7 @@ import {
 } from '../workflow-jobs';
 import { REQUIRED_CHECKS } from '../../scripts/deploy-gate.mjs';
 import { ENGINES } from '../engines';
+import { BUILT_SITE } from '../built-site';
 
 const WORKFLOWS = '.github/workflows';
 const loadParser = async () => {
@@ -106,15 +107,20 @@ const workflowGraphs = () =>
     jobs: workflowJobs(workflow(name), name),
   }));
 
-// The two constructs that change what prod serves: a wrangler deploy to the
-// prod Pages project, and a rollback through the Pages API on it. The name
-// must END at `shyden-site`, so `shyden-site-dev` is not prod.
-const deploysProd = (scripts: string) =>
-  /--project-name[= ]+shyden-site(?![\w.-])/.test(scripts);
-const rollsProdBack = (scripts: string) =>
-  (/\/pages\/projects\/shyden-site(?![\w.-])/.test(scripts) &&
-    /\/rollback\b/.test(scripts)) ||
-  /node scripts\/pages\.mjs restore shyden-site(?![\w.-])/.test(scripts);
+// The two constructs that change what prod serves: a `cf deploy` in the
+// production mode, and a fall-back of the prod Worker to an earlier version
+// (#1419). The Worker name must END at `shyden-site`, so `shyden-site-dev`
+// is not prod.
+const cfDeploys = (mode: string) => (scripts: string) =>
+  new RegExp(`\\bcf deploy\\b[^\\n]*--mode[= ]+${mode}(?![\\w.-])`).test(
+    scripts,
+  );
+const fallsBack = (worker: string) => (scripts: string) =>
+  new RegExp(
+    `node scripts/worker-deployments\\.mjs restore ${worker}(?![\\w.-])`,
+  ).test(scripts);
+const deploysProd = cfDeploys('production');
+const rollsProdBack = fallsBack('shyden-site');
 // Reading the production reports count (#349): the script's count mode, with
 // no argument, as a whole command line. A shell comment naming it is not a
 // reader, and neither is `report-failure`, which never reads Cloudflare.
@@ -479,26 +485,18 @@ describe('the deploy pipeline runs what it claims to', () => {
     {
       does: 'deploys shyden-site-dev',
       environment: 'dev',
-      in: (scripts: string) =>
-        /--project-name[= ]+shyden-site-dev(?![\w.-])/.test(scripts),
+      in: cfDeploys('dev'),
     },
     {
       does: 'falls shyden-site-dev back',
       environment: 'dev',
-      in: (scripts: string) =>
-        /node scripts\/pages\.mjs restore shyden-site-dev(?![\w.-])/.test(
-          scripts,
-        ),
+      in: fallsBack('shyden-site-dev'),
     },
     // TEST shares the dev environment's Cloudflare token (#981, 2026-12-06).
     {
       does: 'deploys shyden-site-test',
       environment: 'dev',
-      in: (scripts: string) =>
-        /--project-name[= ]+shyden-site-test(?![\w.-])/.test(scripts) ||
-        /node scripts\/pages-runtime\.mjs shyden-site-test(?![\w.-])/.test(
-          scripts,
-        ),
+      in: cfDeploys('test'),
     },
     { does: 'deploys shyden-site', environment: 'prod', in: deploysProd },
     {
@@ -751,7 +749,7 @@ const runsTheE2eSuite = (script: string): boolean =>
 describe('every job runs under a budget of its own (#157)', () => {
   it('no checkout in any workflow leaves the job token in .git/config (#395)', () => {
     // No step pushes or fetches with it, and every later step -- npm ci, the
-    // build, Playwright, wrangler -- could read it, in jobs that hold
+    // build, Playwright, cf -- could read it, in jobs that hold
     // statuses: write and contents: write.
     const checkouts = workflowYamlNames().flatMap((name) =>
       checkoutSteps(workflow(name), name),
@@ -1891,7 +1889,9 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
     const refuse = steps.findIndex(
       (s) => s.name === 'Refuse a tag on neither develop nor main',
     );
-    const build = steps.findIndex((s) => s.run?.trim() === 'npm run build');
+    const build = steps.findIndex((s) =>
+      s.run?.trim().startsWith('npm run build'),
+    );
     expect(refuse, 'no refusal step').toBeGreaterThanOrEqual(0);
     expect(build, 'no build step').toBeGreaterThan(refuse);
     const run = steps[refuse]!.run ?? '';
@@ -1904,15 +1904,14 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
     expect(steps[refuse]!.if).toBe("${{ github.ref_type == 'tag' }}");
   });
 
-  it('TEST is built as production is, and deployed to its own Pages project and database', () => {
+  it('TEST is built as production is, and deployed to its own Worker and database', () => {
     const job = jobNamed(FILE, 'deploy-test');
     expect(job.environment).toBe('dev');
     const runs = runsOf('deploy-test');
-    expect(runs).toContain('npm run build');
-    expect(runs).toContain('node scripts/placeholders.mjs dist');
-    expect(runs).toContain('node scripts/pages-runtime.mjs shyden-site-test');
+    expect(runs).toContain('npm run build -- --mode test');
+    expect(runs).toContain(`node scripts/placeholders.mjs ${BUILT_SITE}`);
     expect(runs).toContain(
-      'node_modules/.bin/wrangler pages deploy dist --project-name shyden-site-test --branch main',
+      'node_modules/.bin/cf deploy --prebuilt --mode test',
     );
   });
 
@@ -1963,5 +1962,74 @@ describe('main is safe to merge into (#1419, repo-template adopting.md switch st
     });
     expect(onPushToMain).toEqual(['deploy-dev.yml']);
     expect(workflowFileNames()).not.toContain('release-tag.yml');
+  });
+});
+
+/**
+ * Each environment is its own Worker (#1419 Phase 4): the deploy builds in
+ * that environment's mode, because the build output records the mode and the
+ * Worker, bindings and database it picks from `cloudflare.config.ts`, then
+ * `cf deploy --prebuilt` uploads exactly that output. A deploy that built in
+ * another mode would bind another environment's database.
+ */
+describe('each environment deploys its own Worker with cf, built in its mode', () => {
+  const DEPLOYS = [
+    { file: 'deploy-dev.yml', job: 'deploy-dev', mode: 'dev' },
+    { file: 'deploy-test.yml', job: 'deploy-test', mode: 'test' },
+    { file: 'deploy-prod.yml', job: 'deploy-prod', mode: 'production' },
+  ] as const;
+
+  for (const { file, job, mode } of DEPLOYS) {
+    it(`${file} builds in ${mode} mode, then deploys that build to ${mode}`, () => {
+      const runs = jobNamed(file, job).runs;
+      const build = runs.findIndex(
+        (run) => run.trim() === `npm run build -- --mode ${mode}`,
+      );
+      const deploy = runs.findIndex(
+        (run) =>
+          run.trim() ===
+          `node_modules/.bin/cf deploy --prebuilt --mode ${mode}`,
+      );
+      expect(
+        build,
+        `${file} ${job} builds in no ${mode} mode`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        deploy,
+        `${file} ${job} deploys no prebuilt ${mode} build`,
+      ).toBeGreaterThan(build);
+    });
+  }
+
+  // Shyden's ruling, 2026-12-18 (#1419, Cloudflare's Pages-to-Workers guide):
+  // the dev Worker is verified on its own workers.dev address until the
+  // front door moves dev.shyden.co.uk onto it; until then that hostname
+  // still serves the last Pages build, so checking it would prove nothing.
+  it("dev is verified at the dev Worker's own address until dev.shyden.co.uk moves onto it", () => {
+    const verify = parseCleanYaml(
+      workflow('deploy-dev.yml'),
+      'deploy-dev.yml',
+    ) as {
+      jobs: Record<
+        string,
+        { steps?: { name?: string; env?: Record<string, unknown> }[] }
+      >;
+    };
+    const step = Object.values(verify.jobs)
+      .flatMap((job) => job.steps ?? [])
+      .find((each) => each.name === 'Sanity-check the live dev site');
+    expect(step, 'deploy-dev.yml has no sanity step').toBeDefined();
+    expect(step!.env?.WEB_BASE_URL).toBe(
+      'https://shyden-site-dev.shyden-labs-dev.workers.dev',
+    );
+  });
+
+  it('no workflow names a Pages project, deploy or rollback any more', () => {
+    const pagesWords = workflowYamlNames().filter((name) =>
+      /pages deploy|--project-name|scripts\/pages(-runtime)?\.mjs/.test(
+        withoutCommentLines(workflow(name)),
+      ),
+    );
+    expect(pagesWords).toEqual([]);
   });
 });

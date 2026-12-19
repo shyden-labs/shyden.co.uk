@@ -1,6 +1,12 @@
 import { defineConfig } from '@playwright/test';
 import { engineProjects } from './tests/engines';
-import { onBuild } from './tests/sanity-on-build';
+import { DESKTOP_RUN_LEAVES_OUT } from './tests/group-tags';
+import {
+  PRIVATE_DOCS_TITLE,
+  onDevBuild,
+  privateDocsProject,
+} from './tests/sanity-on-build';
+import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
 import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
 
 // Post-deploy sanity config: runs tests/dev/*.spec.ts against the REAL
@@ -13,14 +19,17 @@ import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
 // With SANITY_ON_BUILD=1 (`npm run test:sanity`, CI's `sanity-on-build` job) it
 // measures this tree's own build instead, built with the dev ShyTalk and
 // Yawelo Idle URLs, Yawelo Idle's dev media host and dev ShyDesk as deploy-dev.yml builds it, and leaves out the
-// @deployed-only tests (#335).
-const pass = process.env.DEV_PASS;
-const build = onBuild(4398, {
+// @deployed-only tests (#335). That build is a Worker gated like dev
+// (#1419), so it is served with a throwaway pass key and the run's pass goes
+// in a header, as the functions suite sends it.
+const build = onDevBuild({
   PUBLIC_SHYTALK_URL: 'https://dev.shytalk.app',
   PUBLIC_YAWELO_IDLE_URL: 'https://dev.yaweloidle.com',
   PUBLIC_YAWELO_MEDIA_URL: 'https://dev-media.yaweloidle.com',
   PUBLIC_SHYDESK_URL: 'https://shydesk.shydesk-non-prod.workers.dev',
 });
+
+const pass = build ? await localRunPass() : process.env.DEV_PASS;
 
 const baseURL =
   build?.baseURL ?? process.env.WEB_BASE_URL ?? 'https://dev.shyden.co.uk';
@@ -60,9 +69,22 @@ export default defineConfig({
     // request's headers, these runs carry credentials, and this repository's
     // artifacts are public (#1233).
     screenshot: 'only-on-failure',
-    ...(passCookie && { storageState: passCookie }),
+    ...(build
+      ? { extraHTTPHeaders: { 'X-Dev-Pass': pass ?? '' } }
+      : passCookie && { storageState: passCookie }),
   },
   // Every engine on every dev deploy (#1032 AC5, Shyden 2026-11-22).
   // The e2e suite's own three, WebKit into the silent audio sink (#919).
-  projects: engineProjects(process.env),
+  projects: build
+    ? [
+        ...engineProjects(launchEnvWithoutPass()),
+        ...engineProjects(launchEnvWithoutPass()).map((project) => ({
+          ...project,
+          name: privateDocsProject(project.name),
+          testDir: './tests/e2e',
+          grep: PRIVATE_DOCS_TITLE,
+          grepInvert: DESKTOP_RUN_LEAVES_OUT,
+        })),
+      ]
+    : engineProjects(process.env),
 });

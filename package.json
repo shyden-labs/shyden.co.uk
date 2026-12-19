@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "workers/*"
+  ],
   "engines": {
     "node": "^24.16.0 || >=26.3.0"
   },
@@ -36,6 +39,7 @@
     "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "15.0.0",
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/instrument-sans": "^5.3.1",
@@ -45,17 +49,18 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@playwright/test": "1.66.1",
     "@shyden-labs/playwright-devices": ">=0.3.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "ast-v8-to-istanbul": "1.0.8",
+    "cf": "1.1.0",
     "prettier": "3.10.3",
     "prettier-plugin-astro": "1.1.2",
     "typescript": "^6.0.3",
     "vite": "8.4.4",
     "vitest": "5.1.2",
-    "wrangler": "4.171.0",
     "yaml": "^2.9.1"
   },
   "overrides": {
@@ -68,9 +73,8 @@
   },
   "allowScripts": {
     "@scarf/scarf@1.4.0": false,
-    "esbuild@0.28.2": false,
     "fsevents@2.3.3": true,
-    "workerd@1.20261201.1": false
+    "workerd@1.20261216.1": false
   },
   "scarfSettings": {
     "enabled": false

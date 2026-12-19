@@ -67,13 +67,16 @@ function packagesWithInstallScripts(): string[] {
     string,
     LockEntry
   >;
-  return Object.entries(packages)
+  const keys = Object.entries(packages)
     .filter(([, meta]) => meta.hasInstallScript)
     .map(
       ([path, meta]) =>
         `${path.replace(/^.*node_modules\//, '')}@${meta.version}`,
-    )
-    .sort();
+    );
+  // One allowlist entry covers every copy of a version, so a version npm
+  // installs at two paths (cf's workerd sits at the root and nested under
+  // cf, #1419) is one package here, as `npm install-scripts ls` counts it.
+  return [...new Set(keys)].sort();
 }
 
 const allowScripts = (): Record<string, unknown> =>
@@ -94,14 +97,9 @@ const DENIED: Readonly<Record<string, string>> = {
     'swagger-ui-dist depends on it; denied by the operator 2026-10-15, ' +
     'with scarfSettings.enabled false in package.json as well.',
   // Issue 987: Shyden ruled 2026-11-25 to skip both, on the laptop as on CI.
-  esbuild:
-    'its postinstall only swaps the JavaScript launcher for the platform ' +
-    'binary; Astro and Vite call the binary through its JS API, so the ' +
-    'launcher is never started (measured: a hand-typed `esbuild --version` ' +
-    'takes 234 ms instead of 43 ms; the build is unchanged).',
   workerd:
     'its postinstall only swaps the JavaScript launcher for the runtime ' +
-    "binary; wrangler and miniflare start the binary `require('workerd')` " +
+    "binary; cf and miniflare start the binary `require('workerd')` " +
     'names, so the launcher is never started (measured on #987).',
 };
 
@@ -151,10 +149,15 @@ describe('the install-script allowlist', () => {
     // build broken in a way that looks like a download failure, so a denial
     // is allowed only where DENIED names the package and says why.
     const approvals = Object.entries(allowScripts());
-    const denied = approvals
-      .filter(([, allowed]) => allowed === false)
-      .map(([key]) => packageName(key))
-      .sort();
+    // By name: two pinned versions of one denied package, which a dependency
+    // bump can leave side by side for a while, are one denial.
+    const denied = [
+      ...new Set(
+        approvals
+          .filter(([, allowed]) => allowed === false)
+          .map(([key]) => packageName(key)),
+      ),
+    ].sort();
     const neither = approvals
       .filter(([, allowed]) => typeof allowed !== 'boolean')
       .map(([key]) => key);

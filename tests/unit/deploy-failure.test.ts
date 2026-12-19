@@ -24,13 +24,15 @@ import { searched } from '../source-files';
 /** A job log line as the runner writes it: a timestamp, then the text. */
 const stamped = (text: string) => `2026-10-12T07:43:10.1234567Z ${text}`;
 
-/** The tail of run 38219259063's failed deploy step, as its log held it. */
+/**
+ * The tail of a failed deploy step, shaped on run 38219259063's (a 524 from
+ * Cloudflare mid-deploy), its command moved to `cf` (#1419).
+ */
 const LOG_524 = [
-  '##[group]Run npx wrangler pages deploy dist --project-name shyden-site-dev --branch main',
+  '##[group]Run node_modules/.bin/cf deploy --prebuilt --mode dev',
   '✨ Success! Uploaded 0 files (60 already uploaded) (0.41 sec)',
-  'POST /accounts/***/pages/projects/shyden-site-dev/deployments -> 524',
+  'POST /accounts/***/workers/scripts/shyden-site-dev/versions -> 524',
   '✘ [ERROR] Received a malformed response from the API',
-  '🪵  Logs were written to "/home/runner/.config/.wrangler/logs/wrangler.log"',
   '##[error]Process completed with exit code 1.',
   'Post job cleanup.',
 ]
@@ -386,12 +388,10 @@ describe('noticeBody', () => {
       runUrl: RUN,
       sha: SHA,
       failure: undefined,
-      errorLine: 'Error: `wrangler` exited',
+      errorLine: 'Error: `cf` exited',
       unread: [],
     });
-    expect(body.split('\n')[5]).toBe(
-      "- Last error line: `Error: 'wrangler' exited`",
-    );
+    expect(body.split('\n')[5]).toBe("- Last error line: `Error: 'cf' exited`");
   });
 });
 

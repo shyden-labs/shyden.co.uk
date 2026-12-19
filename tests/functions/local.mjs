@@ -1,11 +1,13 @@
 /**
- * The functions-runtime tests' local stack (#97, spec 10): `wrangler pages
- * dev` serving dist/ with the real Functions on workerd, over a local D1 that
- * has the real migration applied. One home for the values the server, the
- * config and the specs must agree on.
+ * The functions-runtime tests' local stack (#97, spec 10; moved to `cf` in
+ * #1419): the site built in the dev mode and served by `astro preview`, which
+ * runs the built Worker on workerd (Astro's Cloudflare adapter, "Local
+ * preview"), over cf's local D1 with every migration applied. One home for
+ * the values the server, the config and the specs must agree on.
  */
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { cloudflareConfig } from '../../cloudflare.config.ts';
 
 export const PORT = 8799;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -21,10 +23,25 @@ export const TEST_PASS_KEYS_ENV = 'FUNCTIONS_TEST_PASS_KEYS';
 /** This run's DEV pass, signed by the throwaway key the local server trusts. */
 export const TEST_PASS_ENV = 'FUNCTIONS_TEST_PASS';
 
-export const PERSIST = '.wrangler/functions-test';
-export const CONFIG = 'tests/functions/wrangler.toml';
-export const DATABASE = 'reports-local';
-export const DATABASE_ID = '00000000-0000-4000-8000-000000000097';
+/** The mode the suite builds and serves: dev, so the gate runs as it does on dev. */
+export const MODE = 'dev';
+/**
+ * cf's and the preview's shared local state (cf docs, "Local resource data":
+ * `.cloudflare/state` next to cloudflare.config.ts, used by both).
+ */
+export const PERSIST = '.cloudflare/state';
+/** The dev mode's REPORTS database, simulated locally under its own id. */
+export const DATABASE_ID = reportsDatabaseId();
+
+/** @returns {string} the REPORTS binding's database id in {@link MODE} */
+function reportsDatabaseId() {
+  const reports = cloudflareConfig(MODE).env?.REPORTS;
+  if (!reports || !('id' in reports) || typeof reports.id !== 'string')
+    throw new Error(
+      `cloudflare.config: mode ${MODE} binds no REPORTS database id`,
+    );
+  return reports.id;
+}
 /** The counter secret the local server is given (#872): 64 hex, a test value only. */
 export const SECRET =
   '6b1f0e0c5d4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0';
@@ -46,9 +63,9 @@ const EXPLORER = `${BASE_URL}/cdn-cgi/local/explorer/api/d1/database/${DATABASE_
 /**
  * Run one statement through the running dev server's own D1 object (#737).
  *
- * `wrangler pages dev` keeps the database open in its own workerd. A second
- * process opening the same file (each `wrangler d1 execute`, as these helpers
- * once did) fails at once with SQLITE_BUSY whenever the server is mid-write,
+ * The preview server keeps the database open in its own workerd. A second
+ * process opening the same file (each local D1 command, as these helpers
+ * once ran) fails at once with SQLITE_BUSY whenever the server is mid-write,
  * because neither sets a busy handler: reproduced in CI, 1,070 of 1,074 pairs
  * under a concurrent writer, and every lock held by the server. Miniflare's
  * local explorer hands the statement to the same D1 object the server's
@@ -118,33 +135,32 @@ export async function query(
 }
 
 /**
- * Run wrangler's D1 CLI against the local database, and fail loudly with its
- * own words. Only for the migration, which runs before the server starts and
- * so while nothing else holds the file; once the server runs, every statement
- * goes through `query` (#737).
- * @param {readonly string[]} args
+ * Apply every migration in `migrations/` to the local database with cf, and
+ * fail loudly with its own words. Only before the server starts, while
+ * nothing else holds the file; once the server runs, every statement goes
+ * through `query` (#737).
  * @returns {string} stdout
  */
-export function d1(args) {
+export function migrate() {
   const run = spawnSync(
     'npx',
     [
-      'wrangler',
+      'cf',
       'd1',
-      'execute',
-      DATABASE,
+      'migrations',
+      'apply',
+      DATABASE_ID,
       '--local',
-      '--persist-to',
-      PERSIST,
-      '--config',
-      CONFIG,
-      ...args,
+      '--mode',
+      MODE,
+      '--dir',
+      'migrations',
     ],
     { encoding: 'utf8' },
   );
   if (run.status !== 0)
     throw new Error(
-      `wrangler d1 execute failed (${run.status}): ${run.stderr || run.stdout}`,
+      `cf d1 migrations apply failed (${run.status}): ${run.stderr || run.stdout}`,
     );
   return run.stdout;
 }

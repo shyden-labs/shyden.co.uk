@@ -55,6 +55,9 @@ export function scriptCheckout(): ScriptCheckout {
   // under `tests/` meets ERR_MODULE_NOT_FOUND before its usage line without
   // it (#899). 16 MB, measured at 122 ms to copy.
   cpSync('tests', join(root, 'tests'), { recursive: true });
+  // The Worker's config, which the reports scripts read their database ids
+  // from (#1419).
+  cpSync('cloudflare.config.ts', join(root, 'cloudflare.config.ts'));
   symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
   const link = join(base, 'linked');
   symlinkSync(root, link, 'dir');

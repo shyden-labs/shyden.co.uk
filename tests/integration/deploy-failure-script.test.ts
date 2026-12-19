@@ -25,10 +25,13 @@ const STORED_LOG = '/storage/job-2.log';
 const ISSUES = `${REPO}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100`;
 const NEW_ISSUE = `${REPO}/issues`;
 
-/** The tail of run 38219259063's failed deploy step, as its log held it. */
+/**
+ * The tail of a failed deploy step, shaped on run 38219259063's (a 524 from
+ * Cloudflare mid-deploy), its command moved to `cf` (#1419).
+ */
 const LOG_524 = [
-  '2026-10-12T07:43:09.0000000Z ##[group]Run npx wrangler pages deploy dist --project-name shyden-site-dev --branch main',
-  '2026-10-12T07:43:10.0000000Z POST /accounts/***/pages/projects/shyden-site-dev/deployments -> 524',
+  '2026-10-12T07:43:09.0000000Z ##[group]Run node_modules/.bin/cf deploy --prebuilt --mode dev',
+  '2026-10-12T07:43:10.0000000Z POST /accounts/***/workers/scripts/shyden-site-dev/versions -> 524',
   '2026-10-12T07:43:10.1000000Z ✘ [ERROR] Received a malformed response from the API',
   '2026-10-12T07:43:10.2000000Z ##[error]Process completed with exit code 1.',
 ].join('\n');

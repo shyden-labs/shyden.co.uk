@@ -6,6 +6,7 @@
  * CLI-only (`cli-only.test.ts`), and every import carries its `.ts`
  * extension, because plain Node loads this file with no build step.
  */
+import { cloudflareConfig } from '../../cloudflare.config.ts';
 import { catalogueLeaves } from './catalogue-leaves.ts';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './i18n/locales.ts';
 
@@ -75,16 +76,43 @@ export function databaseFrom(args: readonly string[]): ReviewDatabase {
   return known;
 }
 
-/** `wrangler`'s arguments: run `REVIEW_SELECT` remotely and answer in JSON. */
-export const wranglerArgs = (database: ReviewDatabase): string[] => [
-  'd1',
-  'execute',
-  database,
-  '--remote',
-  '--json',
-  '--command',
-  REVIEW_SELECT,
-];
+/**
+ * Where each database lives (#1419): its `cloudflare.config.ts` mode, which
+ * names its id, and its Cloudflare account. `cf` refuses to guess an account
+ * when a login holds several, and the two databases are in different ones.
+ */
+const REVIEW_TARGETS: Record<
+  ReviewDatabase,
+  { mode: 'dev' | 'production'; account: string }
+> = {
+  'shyden-reports-dev': {
+    mode: 'dev',
+    account: 'ed8dcf3e1ce9159757f7492bc2d4930d',
+  },
+  'shyden-reports': {
+    mode: 'production',
+    account: '9315582c39b627dca58dfa83602db385',
+  },
+};
+
+/**
+ * `cf`'s arguments and environment: run `REVIEW_SELECT` on the database, by
+ * its id (`cf d1 query` takes no name), in its own account. Its answer is a
+ * list of statements, each with its `results` (measured on the dev database,
+ * 2026-12-18).
+ */
+export const cfQuery = (
+  database: ReviewDatabase,
+): { args: string[]; env: { CLOUDFLARE_ACCOUNT_ID: string } } => {
+  const { mode, account } = REVIEW_TARGETS[database];
+  const reports = cloudflareConfig(mode).env?.REPORTS;
+  if (!reports || !('id' in reports) || typeof reports.id !== 'string')
+    throw new Error(`cloudflare.config: mode ${mode} binds no REPORTS id`);
+  return {
+    args: ['d1', 'query', reports.id, '--sql', REVIEW_SELECT, '--mode', mode],
+    env: { CLOUDFLARE_ACCOUNT_ID: account },
+  };
+};
 
 const isLocale = (value: string): value is Locale =>
   (LOCALES as readonly string[]).includes(value);
@@ -133,14 +161,14 @@ function checkedRow(result: unknown, at: number): ReportRow {
 }
 
 /**
- * The rows in wrangler's `--json` answer, checked and oldest first. A shape
+ * The rows in `cf d1 query`'s answer, checked and oldest first. A shape
  * the endpoint never writes is refused, naming the row, rather than printed
  * as far as it goes: a review that quietly drops a report looks complete.
  */
 export function reportRows(output: unknown): ReportRow[] {
   if (!Array.isArray(output) || output.length !== 1)
     throw new Error(
-      `expected wrangler to answer one statement, got ${String(JSON.stringify(output)).slice(0, 200)}`,
+      `expected cf to answer one statement, got ${String(JSON.stringify(output)).slice(0, 200)}`,
     );
   const [statement]: unknown[] = output;
   const answer: Record<string, unknown> =

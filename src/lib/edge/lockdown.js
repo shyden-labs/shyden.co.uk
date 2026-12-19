@@ -1,17 +1,12 @@
 /**
- * Pure helpers for the Cloudflare Pages middleware that locks down every
- * NON-prod hostname of the shyden.co.uk static site. Extracted from
- * `functions/_middleware.js` so the logic is unit-testable from Vitest
- * without spinning up workerd / miniflare.
+ * Pure helpers for the gate that locks down every NON-prod environment of
+ * the shyden.co.uk site (`gate.ts`, run by the Worker in front of every
+ * request, #1419). Kept apart so the logic is unit-testable from Vitest
+ * without workerd.
  *
  * Used by:
- *   - `functions/_middleware.js` (Cloudflare Pages, edge runtime)
+ *   - `src/lib/edge/gate.ts` (the Worker, edge runtime)
  *   - `tests/unit/lockdown.test.ts` (Vitest)
- *
- * Location convention: `functions/` MUST sit at the project ROOT, NOT
- * inside the deploy directory (`dist/`). `wrangler pages deploy dist`
- * scans `<repo>/functions/` for routes; a `dist/functions/` is silently
- * ignored. See https://developers.cloudflare.com/pages/functions/get-started/
  *
  * Adapted from ShyTalk's `functions/_lib/lockdown.js` — same behaviour,
  * only the hostname/strings differ, and ShyTalk's API-surface helpers are
@@ -89,7 +84,7 @@ export function legacyPathRedirectLocation(url) {
 export function blockingRobotsBody() {
   return [
     '# Non-prod shyden.co.uk environment — blocked from indexing.',
-    '# See functions/_middleware.js / functions/_lib/lockdown.js.',
+    '# See src/lib/edge/gate.ts and src/lib/edge/lockdown.js.',
     '# The public robots.txt is served only on shyden.co.uk.',
     'User-agent: *',
     'Disallow: /',

@@ -20,7 +20,7 @@ export const LANGUAGES = [
 export const BELL = String.fromCharCode(7);
 export const RLO = String.fromCharCode(0x202e);
 
-/** A row as wrangler prints it: every column a string, `keys` JSON-encoded. */
+/** A row as `cf d1 query` prints it: every column a string, `keys` JSON-encoded. */
 export const stored = (overrides: Record<string, unknown> = {}) => ({
   id: 'a7d1a431-a963-49e4-8b9a-02614a2d3017',
   received_at: '2026-09-26T09:50:40.538Z',
@@ -33,7 +33,7 @@ export const stored = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** wrangler's `--json` answer around some rows, as measured on the dev database. */
+/** `cf d1 query`'s answer around some rows, as measured on the dev database (2026-12-18). */
 export const answer = (results: unknown[]) => [
   { results, success: true, meta: { changes: 0, rows_read: results.length } },
 ];

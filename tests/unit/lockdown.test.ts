@@ -6,8 +6,8 @@ import {
   PREFIXED_LOCALE_CODES,
   blockingRobotsBody,
   noIndexHeaderValue,
-} from '../../functions/_lib/lockdown.js';
-import { onRequest } from '../../functions/_middleware.js';
+} from '../../src/lib/edge/lockdown.js';
+import { runGate } from '../../src/lib/edge/gate.ts';
 import { PREFIXED_LOCALES } from '../../src/lib/i18n';
 import { robotsDirectives } from '../robots-directives';
 
@@ -77,7 +77,7 @@ describe('noIndexHeaderValue', () => {
 });
 
 // #635: the Glory Points page moved to /yeetalk-calculators. The old address
-// answers 301 from the Pages middleware, locale prefix and query kept, landing
+// answers 301 from the Worker's gate, locale prefix and query kept, landing
 // on the calculator the bookmark was for. Every prefix and slash form is its
 // own generated test (one test per case).
 describe('legacyPathRedirectLocation: /glory-points to /yeetalk-calculators', () => {
@@ -155,7 +155,7 @@ describe('the middleware answers the legacy path before the DEV pass gate', () =
       '/th/yeetalk-calculators?x=1#glory-points',
     ],
   ])('%s answers 301 with no pass', async (href, location) => {
-    const res = await onRequest({
+    const res = await runGate({
       request: new Request(href),
       env: {},
       next: never as () => Promise<Response>,
@@ -164,7 +164,7 @@ describe('the middleware answers the legacy path before the DEV pass gate', () =
     expect(res.headers.get('Location')).toBe(location);
   });
   it('still refuses a dev path that is not legacy', async () => {
-    const res = await onRequest({
+    const res = await runGate({
       request: new Request('https://dev.shyden.co.uk/classroom-groups'),
       env: {},
       next: never as () => Promise<Response>,

@@ -39,23 +39,28 @@ Each step says what it needs. Nothing here puts a private key in the repository.
    Keep the `private` part for step 2 only. The `x` part is public: send it to the
    session, which gives it to every door as `{ "2026-11": "<x>" }`.
 
-2. **Sign-in Worker** (wrangler logged in to the TEST+DEV account):
+2. **Sign-in Worker** (`cf` logged in; the account comes from
+   `workers/dev-signin/cloudflare.config.ts`). Each secret is copied to the
+   clipboard first, so its value never reaches the shell history:
 
    ```sh
-   npx wrangler deploy --config workers/dev-signin/wrangler.jsonc
-   npx wrangler secret put DEV_PASS_PRIVATE_JWK --config workers/dev-signin/wrangler.jsonc   # paste the private JWK
-   openssl rand -base64 32   # the door secret, used here and in step 3
-   npx wrangler secret put DOOR_SECRET --config workers/dev-signin/wrangler.jsonc
+   cd workers/dev-signin
+   npx cf deploy
+   npx cf workers secrets update DEV_PASS_PRIVATE_JWK --worker shyden-dev-signin --type secret_text --text "$(pbpaste)"   # the private JWK on the clipboard
+   openssl rand -base64 32 | pbcopy   # the door secret, used here and in step 3
+   npx cf workers secrets update DOOR_SECRET --worker shyden-dev-signin --type secret_text --text "$(pbpaste)"
    ```
 
    The first deploy creates the `CODES` KV namespace. Send the session the
    `workers.dev` address it prints; it goes into the door's `SIGNIN_URL`.
 
-3. **Door** (wrangler logged in to the PROD account, after the session has set `SIGNIN_URL`):
+3. **Door** (`cf` logged in, after the session has set `SIGNIN_URL`; the
+   account comes from `workers/dev-signin-door/cloudflare.config.ts`):
 
    ```sh
-   npx wrangler deploy --config workers/dev-signin-door/wrangler.jsonc
-   npx wrangler secret put DOOR_SECRET --config workers/dev-signin-door/wrangler.jsonc   # the same value as step 2
+   cd workers/dev-signin-door
+   npx cf deploy
+   npx cf workers secrets update DOOR_SECRET --worker shyden-dev-signin-door --type secret_text --text "$(pbpaste)"   # the same value as step 2
    ```
 
 4. **Access** (Cloudflare dashboard, PROD account, Zero Trust → Access → Applications):
@@ -76,7 +81,7 @@ door relies on it.
 
 ## dev.shyden.co.uk's own door (#1262 AC2)
 
-`functions/_middleware.js` runs the shared door (`functions/_lib/dev-door.ts`) on every
+The Worker's gate (`src/lib/edge/gate.ts`) runs the shared door (`src/lib/edge/dev-door.ts`) on every
 non-prod host before anything is served: a page visitor with no pass is sent to sign
 in, anything else gets `401`. The shared Basic Auth password is gone. The gate trusts
 the live public key in `DEV_PASS_KEYS` (the constant) unless the Pages setting
