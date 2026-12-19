@@ -47,7 +47,7 @@ export function dropCards(
   const box = tables.getBoundingClientRect();
   const end =
     at.stage.getBoundingClientRect().bottom -
-    parseFloat(getComputedStyle(at.stage).paddingBottom);
+    Number.parseFloat(getComputedStyle(at.stage).paddingBottom);
   const drop = dropToMiddle({
     screen: screen.height,
     top: box.top - screen.top,

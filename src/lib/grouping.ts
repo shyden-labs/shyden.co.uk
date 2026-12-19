@@ -1421,11 +1421,16 @@ function modeRefusal(mode: Mode, presentCount: number): Refusal | null {
 }
 
 /** Why a together-unit contradicts another rule, or `null` when none does. */
-function unitRefusal(
+const unitRefusal = (
   sexMode: GroupingInput['sexMode'],
   blocks: Block[],
   present: Student[],
-): Refusal | null {
+): Refusal | null =>
+  (sexMode === 'separate' ? splitUnitRefusal(blocks, present) : null) ??
+  apartClashRefusal(blocks, present);
+
+/** The refusal of the first together-unit that holds both sexes, or `null`. */
+function splitUnitRefusal(blocks: Block[], present: Student[]): Refusal | null {
   // Task 8b. A together-unit spanning both sexes is a contradiction under
   // `separate`: single-sex groups and "these students are one unit,
   // wherever it lands" cannot both be honoured, so it is refused here,
@@ -1438,18 +1443,23 @@ function unitRefusal(
   // present student's sex is already guaranteed to be exactly 'M' or 'F'
   // by the guard above (`sexMode !== 'off'` includes `separate`), so
   // `sexes` can only ever be size 1 or 2, never contain `null`.
-  if (sexMode === 'separate') {
-    for (const block of blocks) {
-      const sexes = new Set(block.map((i) => itemAt(present, i).sex));
-      if (sexes.size > 1) {
-        return fail({
-          code: ERROR_CODES.sexSeparateSplitsUnit,
-          students: block.map((i) => itemAt(present, i).number),
-        });
-      }
+  for (const block of blocks) {
+    const sexes = new Set(block.map((i) => itemAt(present, i).sex));
+    if (sexes.size > 1) {
+      return fail({
+        code: ERROR_CODES.sexSeparateSplitsUnit,
+        students: block.map((i) => itemAt(present, i).number),
+      });
     }
   }
+  return null;
+}
 
+/** The refusal of the first unit holding an apart-letter twice, or `null`. */
+function apartClashRefusal(
+  blocks: Block[],
+  present: Student[],
+): Refusal | null {
   // Caught here rather than left to the placer. The search would fail on a
   // self-conflicting block and report "no arrangement exists" -- true, and
   // the wrong sentence: the teacher asked for something impossible, not for
@@ -1871,18 +1881,18 @@ function buildSeparateGroups({
       warnings.push(spillWarning(boysIdx, 'M'));
     } else {
       // Neither sex spills: each gets its own, fully independent attempt.
-      if (boysCount > 0) {
-        attempts.push({
-          idx: boysIdx,
-          sizes: ownSizes(boysCount, boysGroups, mode, leftovers),
-        });
-      }
-      if (girlsCount > 0) {
-        attempts.push({
-          idx: girlsIdx,
-          sizes: ownSizes(girlsCount, girlsGroups, mode, leftovers),
-        });
-      }
+      const sides = [
+        { idx: boysIdx, count: boysCount, groups: boysGroups },
+        { idx: girlsIdx, count: girlsCount, groups: girlsGroups },
+      ];
+      attempts.push(
+        ...sides
+          .filter(({ count }) => count > 0)
+          .map(({ idx, count, groups }) => ({
+            idx,
+            sizes: ownSizes(count, groups, mode, leftovers),
+          })),
+      );
     }
 
     // A plan stops here, with every size decided and nobody placed (#743).
