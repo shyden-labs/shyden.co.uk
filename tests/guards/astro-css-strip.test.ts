@@ -108,29 +108,26 @@ describe('a guard reading an .astro file reads its CSS as CSS (#203)', () => {
     ).toEqual([]);
   });
 
-  it('scans no comment that the per-style read removes', () => {
-    const files = astroFiles();
-    const comments = files.flatMap((file) =>
-      astroStyleViews(readFileSync(file, 'utf8')).flatMap(cssComments),
-    );
+  const commentsIn = (file: string) =>
+    astroStyleViews(readFileSync(file, 'utf8')).flatMap(cssComments);
 
-    const survivors = files.flatMap((file) => {
+  it.each(astroFiles())(
+    'scans no comment in %s that the per-style read removes',
+    (file) => {
       const raw = readFileSync(file, 'utf8');
-      const inStyles = astroStyleViews(raw).flatMap(cssComments);
-      return SCANS.flatMap(({ guard, scan }) =>
+      const inStyles = commentsIn(file);
+      const survivors = SCANS.flatMap(({ guard, scan }) =>
         scan(file, raw).flatMap((scanned) =>
           inStyles
             .filter((comment) => scanned.includes(comment))
-            .map((comment) => `${guard} scans ${file}: ${firstLine(comment)}`),
+            .map((comment) => `${guard} scans: ${firstLine(comment)}`),
         ),
       );
-    });
+      expect(survivors).toEqual([]);
+    },
+  );
 
-    expect(
-      searched(survivors, {
-        of: comments,
-        what: 'CSS comments in <style> bodies under src/',
-      }),
-    ).toEqual([]);
+  it('finds comments in the <style> bodies under src/', () => {
+    expect(astroFiles().flatMap(commentsIn).length).toBeGreaterThan(0);
   });
 });

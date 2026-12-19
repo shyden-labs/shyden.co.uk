@@ -846,11 +846,12 @@ describe('an evidence run leaves the builder exactly what it reads', () => {
     ].filter((p) => !p.endsWith(CONTRACT_MODULE) && p !== self);
 
     const respellings = consumers.filter((path) => {
-      const code = withoutTsComments(readFileSync(path, 'utf8'));
-      return (
-        code.includes(`'${EVIDENCE_REPORT}'`) ||
-        code.includes(`'${EVIDENCE_MANIFEST}'`)
-      );
+      const spells = (text: string) =>
+        text.includes(`'${EVIDENCE_REPORT}'`) ||
+        text.includes(`'${EVIDENCE_MANIFEST}'`);
+      // Comments are stripped only from a file that spells one somewhere.
+      const text = readFileSync(path, 'utf8');
+      return spells(text) && spells(withoutTsComments(text));
     });
 
     expect(

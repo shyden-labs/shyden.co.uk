@@ -161,6 +161,9 @@ function startsRegex(tail: string): boolean {
  */
 const CODE_RUN = /[^'"`/{}]+/y;
 const STRING_RUN = /[^\\'"`$]+/y;
+/** The same two in a stylesheet. */
+const CSS_RUN = /[^'"/]+/y;
+const CSS_STRING_RUN = /[^\\'"]+/y;
 
 /** The run of `pattern` that starts at `at`, or '' where none does. */
 function runFrom(pattern: RegExp, source: string, at: number): string {
@@ -369,6 +372,13 @@ function scanCss(source: string): { code: string; comments: string[] } {
   let quote: string | null = null;
 
   while (i < source.length) {
+    const run = runFrom(quote === null ? CSS_RUN : CSS_STRING_RUN, source, i);
+    if (run !== '') {
+      code += run;
+      i += run.length;
+      continue;
+    }
+
     const ch = itemAt(source, i);
 
     if (quote !== null) {

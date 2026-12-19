@@ -560,7 +560,11 @@ describe('a script asks whether it was run directly with import.meta.main alone 
     // The population is the reads of process.argv judged, not the scripts
     // opened: a reader blind to every read would open each script and pass
     // (#446).
-    const readings = modules.map((file) => readArgv(parseFile(file)));
+    const readings = modules
+      // A read of `process.argv` names it, so a file without the word is not
+      // parsed.
+      .filter((file) => readFileSync(file, 'utf8').includes('argv'))
+      .map((file) => readArgv(parseFile(file)));
     const reads = readings.flatMap(({ findings }) => findings);
     const argvReads = readings.flatMap(({ judged }) => judged);
     expect(

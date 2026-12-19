@@ -86,6 +86,10 @@ const codeText = (path: string): string | undefined => {
   const raw = readFileSync(path);
   if (raw.includes(0)) return undefined;
   const text = raw.toString('utf8');
+  // Stripping only removes text, so a file that names nothing under docs/ and
+  // no handover with its comments in names none without them.
+  if (![DOCS_TREE, ...DOCS_ONLY_FILES].some((name) => text.includes(name)))
+    return text;
   const strip = CODE_TEXT.find(([extension]) => extension.test(path))?.[1];
   return strip ? strip(text) : text;
 };

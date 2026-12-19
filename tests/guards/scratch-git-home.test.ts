@@ -22,6 +22,8 @@ const SPAWNERS = new Set([
   'exec',
 ]);
 
+const SPAWNS = new RegExp(`\\b(?:${[...SPAWNERS].join('|')})\\s*\\(`);
+
 /** Is this call one that starts git: `spawnSync('git', ...)` or `execSync('git ...')`? */
 const startsGit = (call: ts.CallExpression): boolean => {
   const callee = ts.isPropertyAccessExpression(call.expression)
@@ -50,14 +52,16 @@ const namesCwd = (call: ts.CallExpression): boolean =>
   );
 
 /** Every call under `tests/` that starts git, and whether it names a `cwd`. */
-const gitCalls = () =>
-  trackedFiles(
+const gitCalls = (
+  files = trackedFiles(
     (path) => path.startsWith('tests/') && /\.(ts|mts|mjs)$/.test(path),
-  ).flatMap((file) => {
+  ),
+) =>
+  files.flatMap((file) => {
     const text = readFileSync(file, 'utf8');
-    // `startsGit` reads a literal that begins with git, so a file without one
-    // is not parsed.
-    if (!/['"`]git\b/.test(text)) return [];
+    // `startsGit` reads a spawner called with a literal that begins with git,
+    // so a file without both is not parsed.
+    if (!/['"`]git\b/.test(text) || !SPAWNS.test(text)) return [];
     const sf = parseSource(text, file);
     const found: { at: string; file: string; cwd: boolean }[] = [];
     const visit = (node: ts.Node): void => {
@@ -71,9 +75,9 @@ const gitCalls = () =>
 
 describe('git runs in a scratch repository through one home (#377)', () => {
   it('the home is where such a call is made, and the scan can see it', () => {
-    const calls = gitCalls();
+    const calls = gitCalls([HOME]);
     expect(
-      calls.filter((call) => call.file === HOME && call.cwd).length,
+      calls.filter((call) => call.cwd).length,
       'the scan finds the home calls themselves',
     ).toBeGreaterThan(0);
   });

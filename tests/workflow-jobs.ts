@@ -231,6 +231,8 @@ function secretsOf(
   return [...new Set([...shared, ...secretsReadIn(job, where)])].sort();
 }
 
+const documents = new Map<string, ReturnType<typeof parseDocument>>();
+
 /**
  * A YAML file's value, refusing YAML the parser only WARNS about.
  *
@@ -241,7 +243,11 @@ function secretsOf(
  * too (`supply-chain.test.ts`).
  */
 export function parseCleanYaml(text: string, file: string): unknown {
-  const doc = parseDocument(text);
+  // One parse per text in a test file: the wiring guards read every workflow
+  // in test after test, and parsing is the cost. `toJS` builds a fresh value
+  // each time, so no reader can change what the next one sees.
+  const doc = documents.get(text) ?? parseDocument(text);
+  documents.set(text, doc);
   const problems = [...doc.errors, ...doc.warnings];
   if (problems.length > 0)
     throw new Error(

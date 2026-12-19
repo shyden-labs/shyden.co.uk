@@ -13,11 +13,14 @@ export const RETIRED_TOOL = ['safari', 'driver'].join('');
 export function retiredToolHits(
   files: readonly { path: string; text: string }[],
 ): string[] {
+  const names = (text: string) => text.toLowerCase().includes(RETIRED_TOOL);
+  // Stripping comments only removes text, so only a file that names the tool
+  // somewhere is stripped.
   return files
-    .filter(({ path, text }) =>
-      (path.endsWith('.json') ? text : withoutTsComments(text))
-        .toLowerCase()
-        .includes(RETIRED_TOOL),
+    .filter(
+      ({ path, text }) =>
+        names(text) &&
+        (path.endsWith('.json') || names(withoutTsComments(text))),
     )
     .map(({ path }) => path);
 }
