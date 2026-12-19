@@ -13,7 +13,13 @@ import { PAGES_DIR, RECORDINGS_DIR, SOURCES_DIR } from './places.ts';
 export * from 'playwright/test';
 
 export const test = base.extend({
-  page: async ({ page, baseURL }, use, testInfo) => {
+  page: async ({ page, baseURL, javaScriptEnabled }, use, testInfo) => {
+    // With JavaScript off no page script runs, and Chromium refuses to be
+    // asked which did ("Script execution is prohibited").
+    if (javaScriptEnabled === false) {
+      await use(page);
+      return;
+    }
     await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await use(page);
     // A test that closed its page took its counts with it.
