@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import { present } from '../../src/lib/present';
 import { parseFile, parseSource, where } from '../unit/ast';
 import { specDirs } from '../spec-dirs';
 import { searched, tsFilesUnder } from '../source-files';
@@ -339,66 +341,65 @@ describe('testsWritten() counts the tests a file writes, as text (#477)', () => 
 });
 
 describe('every declaration and test.use() in the spec corpus can be read', () => {
-  it('no tag or use option is written in a form the guards would misread', () => {
-    const files = specDirs().flatMap(tsFilesUnder);
-    const parsed = files.map((file) => parseFile(file));
-    const declarations = parsed.flatMap((sf) => declarationsIn(sf));
-    const uses = parsed.flatMap((sf) => useCallsIn(sf));
+  const files = specDirs().flatMap(tsFilesUnder);
 
-    const unreadable = [
-      ...declarations.flatMap(({ call, unreadable }) =>
-        unreadable
-          ? [`${where(call.getSourceFile(), call)}: ${unreadable}`]
-          : [],
-      ),
-      ...uses.flatMap(({ call, unreadable }) =>
-        unreadable
-          ? [`${where(call.getSourceFile(), call)}: ${unreadable}`]
-          : [],
-      ),
-    ];
-    const titles = declarations.map(({ title }) => title);
-    expect(
-      searched(unreadable, {
-        of: titles,
-        what: 'declarations',
-      }),
-      unreadable.join('\n'),
-    ).toEqual([]);
-  });
-
-  it('the only shared options object is the recording opt-in, from its home', () => {
-    // The exception to "options are an object literal" is exactly one, and it
-    // is stated HERE rather than hidden in the reader. A spec may hand
-    // `test.use()` a name only when that name is `recorded` and it came from
-    // `./evidence` -- the single home `video:` is allowed to live in (#214).
-    // Any other name reads as options this corpus cannot check, which is the
-    // thing the guard above exists to prevent.
-    const files = specDirs().flatMap(tsFilesUnder);
-    const wrong: string[] = [];
-    const sharedUses: string[] = [];
-    for (const file of files) {
+  it.each(files)(
+    'no tag or use option is written in a form the guards would misread, in %s',
+    (file) => {
       const sf = parseFile(file);
-      for (const use of useCallsIn(sf)) {
-        if (use.shared === undefined) continue;
-        sharedUses.push(`${where(sf, use.call)}: ${use.shared}`);
-        const text = sf.getFullText();
-        if (use.shared !== 'recorded')
-          wrong.push(`${where(sf, use.call)}: shared options "${use.shared}"`);
-        else if (
-          !/import \{[^}]*\brecorded\b[^}]*\} from '\.\/evidence'/.test(text)
-        )
-          wrong.push(
-            `${where(sf, use.call)}: recorded not imported from './evidence'`,
-          );
-      }
-    }
-    // The repo's idiom rather than a hand-rolled `toBeGreaterThan(0)`: it
-    // counts the population by CONTENT, and its failure text carries the
-    // lesson a bare comparison does not.
+      const unreadable = [...declarationsIn(sf), ...useCallsIn(sf)].flatMap(
+        ({ call, unreadable }) =>
+          unreadable ? [`${where(sf, call)}: ${unreadable}`] : [],
+      );
+      expect(unreadable, unreadable.join('\n')).toEqual([]);
+    },
+  );
+
+  // The exception to "options are an object literal" is exactly one, and it
+  // is stated HERE rather than hidden in the reader. A spec may hand
+  // `test.use()` a name only when that name is `recorded` and it came from
+  // `./evidence` -- the single home `video:` is allowed to live in (#214).
+  // Any other name reads as options this corpus cannot check, which is the
+  // thing the guard above exists to prevent.
+  it.each(files)(
+    'the only shared options object is the recording opt-in, from its home, in %s',
+    (file) => {
+      const sf = parseFile(file);
+      const imported =
+        /import \{[^}]*\brecorded\b[^}]*\} from '\.\/evidence'/.test(
+          sf.getFullText(),
+        );
+      const wrong = useCallsIn(sf).flatMap(({ call, shared }) => {
+        if (shared === undefined) return [];
+        if (shared !== 'recorded')
+          return [`${where(sf, call)}: shared options "${shared}"`];
+        return imported
+          ? []
+          : [`${where(sf, call)}: recorded not imported from './evidence'`];
+      });
+      expect(wrong, wrong.join('\n')).toEqual([]);
+    },
+  );
+
+  // Readers gone blind to the corpus would pass every test above, so the
+  // smallest file plainly holding each construct must be read as holding it.
+  it('the readers see a declaration and a shared options object in the corpus', () => {
+    const smallest = (holds: RegExp): string => {
+      const [first] = files
+        .map((file) => ({ file, text: readFileSync(file, 'utf8') }))
+        .filter(({ text }) => holds.test(text))
+        .sort((a, b) => a.text.length - b.text.length);
+      return present(first, `a spec file holding ${String(holds)}`).file;
+    };
+    const declaring = smallest(/^ *test\('/m);
+    const sharing = smallest(/^ *test\.use\(recorded\)/m);
     expect(
-      searched(wrong, { of: sharedUses, what: 'shared options objects' }),
-      wrong.join('\n'),
-    ).toEqual([]);
+      declarationsIn(parseFile(declaring)).length,
+      declaring,
+    ).toBeGreaterThan(0);
+    expect(
+      useCallsIn(parseFile(sharing)).map(({ shared }) => shared),
+      sharing,
+    ).toContain('recorded');
   });
 });

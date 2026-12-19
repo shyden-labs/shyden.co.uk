@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import guards from '../../vitest.guards.config';
 import integration from '../../vitest.integration.config';
 import logs from '../../vitest.logs.config';
-import simulation from '../../vitest.simulation.config';
 import unit from '../../vitest.config';
 import { workflowJobs } from '../workflow-jobs';
 
@@ -18,32 +16,9 @@ import { workflowJobs } from '../workflow-jobs';
  * measured. Each limit is pinned here as a literal, because a value asserted
  * against the script it was read from would move with it and pin nothing.
  *
- * guards (#638). A guard reads or parses the whole tree, so its cost is the
- * tree's size and load stretches it; it cannot meet the unit suite's 0.1 s and
- * is not a unit test (operator, 2026-10-08: "Own 'guards' suite").
- * Measurement (2026-10-08, the 597 tests as moved): the slowest test on the CI
- * runner took 7.2s (run 37798571160, `collection-needs-no-build`: it parses
- * every file under tests/), the next 4.3s. On a laptop running the whole
- * suite the same test took 7.6s, the next 2.5s. 25s is 3.3x the laptop's worst
- * and 3.5x the runner's, below the 30s the unit suite once allowed these same
- * tests, so moving them raises nothing. LOADING a file is outside this limit
- * (a per-test timer starts in a hook): measured on two CI runs (#696, runs
- * 38150963027 and 38153506290), `duplication.test.ts` spends 27.5 to 28.2 s of
- * its own CPU loading, more than the whole 25s, and the next three guard
- * files 3.2 to 4.8 s. The suite reports every file's load (`load-reporter.ts`)
- * and sets no load limit yet: operator, 2026-10-11, "After #700, from new
- * data", since a limit set now would have to sit above the defect #700 cuts.
- * integration and simulation load in at most 370 ms and 14 ms.
- *
- * simulation (#650). A simulation is a real run of the engine over many seeded
- * inputs; the unit suite keeps a stand-in that meets its 1 s and 0.1 s of CPU
- * and the real case lives in `tests/simulation/` (operator, 2026-10-09: "New
- * 'simulation' suite"). Measurement (2026-10-09, laptop, the eight
- * apart-letters cases, in the unit suite with coverage off, three samples
- * each; machine load average 8 to 23): sizes 4 to 20 took 2 to 14 ms; size 25
- * took 110 to 134 ms alone and up to 212 ms of wall (172 ms of its own CPU) in
- * the full unit run; size 30 up to 162 ms of wall. 700 ms is 3.3x the slowest
- * wall seen.
+ * The guards and the simulations had a suite each until repo-template's CI
+ * (#1419): they start no process, so they are unit tests and meet the unit
+ * suite's 1 s (repo-template's "Where each kind of test runs").
  *
  * integration (#630). Every test that starts a process lives in
  * `tests/integration/`, not in the unit suite (operator, 2026-10-08: "No
@@ -66,20 +41,6 @@ import { workflowJobs } from '../workflow-jobs';
  * runs like every other.
  */
 const SUITES = [
-  {
-    suite: 'guards',
-    config: guards,
-    command:
-      'vitest run --configLoader native --config vitest.guards.config.ts --testTimeout=25000',
-    own: [],
-  },
-  {
-    suite: 'simulation',
-    config: simulation,
-    command:
-      'vitest run --configLoader native --config vitest.simulation.config.ts --testTimeout=700',
-    own: [],
-  },
   {
     suite: 'integration',
     config: integration,
@@ -139,8 +100,10 @@ describe.each(SUITES)(
 );
 
 describe('the suites beside the unit suite', () => {
-  it('are not read by the unit suite', () => {
-    expect(unit.test?.include).toEqual(['tests/unit/**/*.test.ts']);
+  it('are not read by the unit suite, which holds every in-process one', () => {
+    expect(unit.test?.include).toEqual([
+      'tests/{unit,guards,simulation}/**/*.test.ts',
+    ]);
   });
 
   // Only unit tests, formatters and type checks run on the laptop; every other
@@ -163,10 +126,8 @@ describe('the suites beside the unit suite', () => {
     ).find(({ id }) => id === 'checks');
     const runs = checks?.runs ?? [];
     const unitAt = runs.indexOf('npm run test:unit');
-    expect(runs.slice(unitAt, unitAt + 1 + SUITES.length)).toEqual([
+    expect(runs.slice(unitAt)).toEqual([
       'npm run test:unit',
-      'npm run test:guards',
-      'npm run test:simulation',
       'npm run test:integration',
     ]);
   });

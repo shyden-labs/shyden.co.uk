@@ -204,21 +204,21 @@ const literalsUnderSrc = (): Literal[] =>
   );
 
 describe('no colour a theme cannot see (#142)', () => {
-  it('writes no colour literal outside tokens.css but the allowed ones', () => {
-    const found = literalsUnderSrc();
-    const literals = found.map(describeLiteral);
-    const refused = found
-      .filter(
-        (literal) => !ALLOWED.some((allowance) => allows(allowance, literal)),
-      )
-      .map(describeLiteral);
-    expect(
-      searched(refused, {
-        of: literals,
-        what: 'colour literals under src/',
-      }),
-    ).toEqual([]);
-  });
+  // That the scan finds literals at all is the next test's: every allowance
+  // must be one it found.
+  it.each(scannedFiles())(
+    '%s writes no colour literal but the allowed ones',
+    (file) => {
+      expect(
+        literalsIn(file, readFileSync(file, 'utf8'))
+          .filter(
+            (literal) =>
+              !ALLOWED.some((allowance) => allows(allowance, literal)),
+          )
+          .map(describeLiteral),
+      ).toEqual([]);
+    },
+  );
 
   it('allows nothing the reader cannot find', () => {
     const found = literalsUnderSrc();

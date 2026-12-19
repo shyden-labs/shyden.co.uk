@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { expectNothingFound, type Reading } from '../unit/spec-scan';
+import { itFindsNothing, type Reading } from '../unit/spec-scan';
 import ts from 'typescript';
 import { parentOf } from '../parent-of';
 import { parseSource } from '../unit/ast';
@@ -81,12 +81,12 @@ const analyze = (file: string, text: string): readonly string[] =>
   read(file, text).findings;
 
 describe('a download’s bytes are read only through downloadText', () => {
-  it('no spec reads them any other way', () => {
+  describe('no spec reads them any other way', () => {
     // Guards the guard: a scan that found no reads at all -- because the
     // helper was renamed, or `tests/e2e` moved -- would otherwise report a
     // clean sweep it never performed. Counted in reads, not in the files that
     // hold them, and ratcheted (#468).
-    expectNothingFound(read, {
+    itFindsNothing(read, {
       what: 'download byte reads',
       carries: (_file, source) => BYTE_READ.test(withoutTsComments(source)),
     });

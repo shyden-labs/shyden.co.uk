@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 import { specDirFilesGitHas, specDirs } from '../spec-dirs';
 import { declaresTests } from '../playwright-declarations';
 import { searched, tsFilesUnder, walkDisagreements } from '../source-files';
@@ -77,74 +77,46 @@ export const declarationsRead = (what: string): Liveness => ({
 });
 
 /**
- * Run `analyze` over every file in the spec directories and assert it found
- * nothing, over a population of the units it judged; that no file which
- * plainly holds one was judged empty; that the walk read exactly the files
- * git has there; where the liveness gives a `count`, that every file was
- * judged exactly that many (#477); and that the total is the recorded
- * figure (#468). The failure message is every finding, one per line.
+ * Declare the tests that run `analyze` over every file in the spec
+ * directories, one per file, so a failure names its file and no test reads
+ * the whole corpus (#1419). Each asserts that `analyze` found nothing there;
+ * that a file which plainly holds a unit was not judged empty; and, where the
+ * liveness gives a `count`, that the file was judged exactly that many
+ * (#477). Beside them, one test holds the walk to the files git has there
+ * and the liveness to a construct at least one file carries, so a scan of
+ * nothing cannot pass.
  */
-export const expectNothingFound = (
-  analyze: Analyze,
-  liveness: Liveness,
-): void => {
-  const readings = specDirs()
-    .flatMap(tsFilesUnder)
-    .map((file) => {
-      const source = readFileSync(file, 'utf8');
-      return { file, source, ...analyze(file, source) };
-    });
-  const findings = readings.flatMap(({ findings }) => findings);
-  const judged = readings.flatMap(({ judged }) => judged);
-  expect(
-    searched(findings, { of: judged, what: liveness.what }),
-    findings.join('\n'),
-  ).toEqual([]);
-  const missed = readings
-    .filter(
-      ({ file, source, judged }) =>
-        judged.length === 0 && liveness.carries(file, source),
-    )
-    .map(({ file }) => file);
-  expect(
-    searched(missed, {
-      of: readings,
-      what: 'files under the spec directories',
-    }),
-    `files holding ${liveness.what} where the reader judged none`,
-  ).toEqual([]);
-  // The walk against git's list (#477): the per-file checks above are
-  // computed over the walk, so a walk that dropped a file drops it from
-  // both sides of them.
-  expect(
-    searched(
-      walkDisagreements(
-        readings.map(({ file }) => file),
-        specDirFilesGitHas(),
-      ),
-      { of: readings, what: 'files under the spec directories' },
-    ),
-  ).toEqual([]);
-  const { count } = liveness;
-  if (count) {
-    const disagree = readings
-      .map(({ file, source, judged }) => ({
-        file,
-        judged: judged.length,
-        counted: count(file, source),
-      }))
-      .filter(({ judged, counted }) => judged !== counted)
-      .map(
-        ({ file, judged, counted }) =>
-          `${file}: judged ${judged}, counted another way ${counted}`,
-      );
+export const itFindsNothing = (analyze: Analyze, liveness: Liveness): void => {
+  const files = specDirs().flatMap(tsFilesUnder);
+
+  it.each(files)('in %s', (file) => {
+    const source = readFileSync(file, 'utf8');
+    const { judged, findings } = analyze(file, source);
+    expect(findings, findings.join('\n')).toEqual([]);
     expect(
-      searched(disagree, {
-        of: readings,
+      judged.length === 0 && liveness.carries(file, source),
+      `${file} holds ${liveness.what}, and the reader judged none`,
+    ).toBe(false);
+    if (liveness.count)
+      expect(judged.length, `${liveness.what}, counted another way`).toBe(
+        liveness.count(file, source),
+      );
+  });
+
+  // The walk against git's list (#477): a walk that dropped a file would
+  // drop its test with it.
+  it('in every file git has in the spec directories', () => {
+    expect(
+      searched(walkDisagreements(files, specDirFilesGitHas()), {
+        of: files,
         what: 'files under the spec directories',
       }),
-      `${liveness.what}, judged and counted another way, per file:\n` +
-        disagree.join('\n'),
     ).toEqual([]);
-  }
+  });
+
+  it(`where some file holds ${liveness.what}`, () => {
+    expect(
+      files.some((file) => liveness.carries(file, readFileSync(file, 'utf8'))),
+    ).toBe(true);
+  });
 };

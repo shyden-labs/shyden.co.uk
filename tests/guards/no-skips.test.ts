@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { parseFile, parseSource } from '../unit/ast';
@@ -61,9 +62,10 @@ describe('skipsIn', () => {
 describe('every spec file', () => {
   it('holds no test.skip or test.fixme', () => {
     const specs = specFilesUnder('tests');
-    const found = specs.flatMap((file) =>
-      skipsIn(parseFile(file)).map((at) => `${file}:${at}`),
-    );
+    // Only a file that names one can call it, so only such a file is parsed.
+    const found = specs
+      .filter((file) => /\b(?:skip|fixme)\b/.test(readFileSync(file, 'utf8')))
+      .flatMap((file) => skipsIn(parseFile(file)).map((at) => `${file}:${at}`));
     expect(searched(found, { of: specs, what: 'spec files' })).toEqual([]);
   });
 });

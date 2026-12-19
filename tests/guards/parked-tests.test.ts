@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   declarationsRead,
-  expectNothingFound,
+  itFindsNothing,
   type Reading,
 } from '../unit/spec-scan';
 import ts from 'typescript';
@@ -275,10 +275,7 @@ describe('parked tests must name an issue', () => {
     expect(scan(source)).toHaveLength(1);
   });
 
-  it('the e2e corpus parks nothing without naming an issue', () => {
-    expectNothingFound(
-      readParkedTests,
-      declarationsRead('tests and groups read'),
-    );
+  describe('the e2e corpus parks nothing without naming an issue', () => {
+    itFindsNothing(readParkedTests, declarationsRead('tests and groups read'));
   });
 });

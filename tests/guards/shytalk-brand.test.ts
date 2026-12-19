@@ -145,7 +145,12 @@ describe("ShyTalk's brand mark has one home", () => {
 
     const offenders = files.flatMap((file) => {
       if (ALLOWED.has(file)) return [];
-      const lower = readCode(file);
+      const text = readFileSync(file, 'utf8');
+      // Stripping comments only removes text, so a file that spells no form
+      // with them in is not read again without them.
+      const raw = text.toLowerCase();
+      if (!forms.some((form) => spells(raw, form.toLowerCase()))) return [];
+      const lower = codeOf(file, text);
       const exempt = file === TOKEN_HOME ? [TOKEN_FORM] : [];
       const repeated = exempt.filter((form) => lower.split(form).length > 2);
       return [

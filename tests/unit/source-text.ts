@@ -154,6 +154,21 @@ function startsRegex(tail: string): boolean {
 }
 
 /**
+ * The text in which no character can change what the scanner below is reading,
+ * outside a string and inside one. It takes such a run whole: character by
+ * character, the guards that strip the tree spent most of their second here
+ * (#1419).
+ */
+const CODE_RUN = /[^'"`/{}]+/y;
+const STRING_RUN = /[^\\'"`$]+/y;
+
+/** The run of `pattern` that starts at `at`, or '' where none does. */
+function runFrom(pattern: RegExp, source: string, at: number): string {
+  pattern.lastIndex = at;
+  return pattern.exec(source)?.[0] ?? '';
+}
+
+/**
  * TypeScript with `//` and block comments removed, STRING LITERALS INTACT.
  *
  * A regex cannot do this correctly and the failures are the ones that matter:
@@ -192,6 +207,13 @@ export function withoutTsComments(source: string): string {
   };
 
   for (let i = 0; i < source.length; i += 1) {
+    const run = runFrom(quote ? STRING_RUN : CODE_RUN, source, i);
+    if (run !== '') {
+      emit(run);
+      i += run.length - 1;
+      continue;
+    }
+
     const char = itemAt(source, i);
     const next = source[i + 1];
 

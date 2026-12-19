@@ -17,15 +17,10 @@ import {
 import { REQUIRED_CHECKS } from '../../scripts/deploy-gate.mjs';
 import { ENGINES } from '../engines';
 import { BUILT_SITE } from '../built-site';
+import { declarationsIn } from '../playwright-declarations';
+import { parseFile } from '../unit/ast';
 
 const WORKFLOWS = '.github/workflows';
-const loadParser = async () => {
-  const [{ parseFile }, { declarationsIn }] = await Promise.all([
-    import('../unit/ast'),
-    import('../playwright-declarations'),
-  ]);
-  return { parseFile, declarationsIn };
-};
 const workflow = (name: string) => readFileSync(join(WORKFLOWS, name), 'utf8');
 
 /**
@@ -33,12 +28,10 @@ const workflow = (name: string) => readFileSync(join(WORKFLOWS, name), 'utf8');
  * commented out, or spelled inside a string, is not one: counting `test(` in
  * the raw text counted both (#218).
  */
-const plainTestsIn = async (spec: string) => {
-  const { parseFile, declarationsIn } = await loadParser();
-  return declarationsIn(parseFile(spec)).filter(
+const plainTestsIn = (spec: string) =>
+  declarationsIn(parseFile(spec)).filter(
     ({ kind, modifier }) => kind === 'test' && modifier === '',
   );
-};
 
 /**
  * A workflow's text with its COMMENT LINES REMOVED.
@@ -174,12 +167,12 @@ describe('the deploy pipeline runs what it claims to', () => {
     ).not.toEqual([]);
   });
 
-  it('the dev sanity suite exists and is more than a stub', async () => {
+  it('the dev sanity suite exists and is more than a stub', () => {
     // A guard that only checked the workflow REFERENCES the config would pass
     // against an emptied suite.
-    expect(
-      (await plainTestsIn('tests/dev/dev-sanity.spec.ts')).length,
-    ).toBeGreaterThan(0);
+    expect(plainTestsIn('tests/dev/dev-sanity.spec.ts').length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('the dev deploy is gated on a gate that SUCCEEDED, never on one that skipped', () => {
@@ -736,9 +729,9 @@ describe('the deploy pipeline runs what it claims to', () => {
     );
   });
 
-  it('the prod sanity suite exists and is more than a stub', async () => {
+  it('the prod sanity suite exists and is more than a stub', () => {
     expect(
-      (await plainTestsIn('tests/prod/prod-sanity.spec.ts')).length,
+      plainTestsIn('tests/prod/prod-sanity.spec.ts').length,
     ).toBeGreaterThan(0);
   });
 });
@@ -843,9 +836,9 @@ describe('build-and-test stands for the whole suite, run as shards (#163)', () =
 
   // The laptop runs only format, typecheck and unit (operator, 2026-10-09, a
   // global rule; #653), so CI is the one place each other vitest suite runs:
-  // a deleted step would leave it run nowhere, and the pre-push hook no longer
-  // stands behind the guards. One test per suite CI alone runs.
-  it.each(['test:guards', 'test:integration'])(
+  // a deleted step would leave it run nowhere. One test per suite CI alone
+  // runs.
+  it.each(['test:integration'])(
     'runs %s in a job build-and-test stands for, the only place it runs',
     (script) => {
       const jobs = workflowJobs(workflow('ci.yml'), 'ci.yml');

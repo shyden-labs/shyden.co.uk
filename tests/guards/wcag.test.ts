@@ -25,6 +25,9 @@ const CURVE = [12.92, 1.055, 2.4];
  * its own and not its parent's, so the copy is named where it is written.
  */
 const curvesIn = (source: string, file: string): string[] => {
+  // A file that does not spell all three is not parsed: parsing the whole tree
+  // took the suite's slowest test past its second (#1419).
+  if (!CURVE.every((constant) => source.includes(String(constant)))) return [];
   const found: string[] = [];
   const visit = (scope: ts.Node): void => {
     const literals = new Set<number>();

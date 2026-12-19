@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { searched, trackedFiles } from '../source-files';
-import { parseFile, where } from '../unit/ast';
+import { parseSource, where } from '../unit/ast';
 
 /**
  * Git runs in a scratch repository through `tests/git-env.ts` alone (#377).
@@ -53,7 +54,11 @@ const gitCalls = () =>
   trackedFiles(
     (path) => path.startsWith('tests/') && /\.(ts|mts|mjs)$/.test(path),
   ).flatMap((file) => {
-    const sf = parseFile(file);
+    const text = readFileSync(file, 'utf8');
+    // `startsGit` reads a literal that begins with git, so a file without one
+    // is not parsed.
+    if (!/['"`]git\b/.test(text)) return [];
+    const sf = parseSource(text, file);
     const found: { at: string; file: string; cwd: boolean }[] = [];
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && startsGit(node))

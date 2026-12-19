@@ -184,13 +184,6 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:unit
-      # Every guard that reads the whole tree (#638). One limit, measured, on the command
-      # itself (tests/unit/suite-budgets.test.ts).
-      - run: npm run test:guards
-      # Every real run of the engine over many seeded inputs (#650); the unit
-      # suite keeps a stand-in of each. One limit, measured, on the command
-      # itself (tests/unit/suite-budgets.test.ts).
-      - run: npm run test:simulation
       # Every test that starts a process (#630). The unit suite starts none.
       # One limit, measured, on the command itself (tests/unit/suite-budgets.test.ts).
       - run: npm run test:integration
