@@ -8,6 +8,14 @@ const TARGETS = [
   { name: 'ShyTalk', host: 'dev.shytalk.app', env: 'PASS_SHYTALK' },
 ];
 
+const DEPLOYED = {
+  tag: '@deployed-only',
+  annotation: {
+    type: 'deployed-only',
+    description: 'it follows links into other live dev sites',
+  },
+};
+
 const follow = async (page: Page, host: string): Promise<Page> => {
   await page.goto('/');
   const link = page.locator(`main a[href^="https://${host}"]`).first();
@@ -21,42 +29,45 @@ const follow = async (page: Page, host: string): Promise<Page> => {
 };
 
 for (const { name, host, env } of TARGETS) {
-  test(`${name}: with no pass the link ends at the sign-in`, async ({
-    page,
-  }) => {
-    const landed = await follow(page, host);
-    await expect(landed).toHaveURL(
-      /^https:\/\/[\w-]+\.cloudflareaccess\.com\//,
-    );
-  });
+  test(
+    `${name}: with no pass the link ends at the sign-in`,
+    DEPLOYED,
+    async ({ page }) => {
+      const landed = await follow(page, host);
+      await expect(landed).toHaveURL(
+        /^https:\/\/[\w-]+\.cloudflareaccess\.com\//,
+      );
+    },
+  );
 
-  test(`${name}: with the sign-in's pass the link arrives on its dev site`, async ({
-    page,
-    context,
-  }) => {
-    const pass = process.env[env];
-    if (!pass) throw new Error(`${env} is not set`);
-    await context.addCookies([
-      {
-        name: PASS_COOKIE,
-        value: pass,
-        domain: host,
-        path: '/',
-        httpOnly: true,
-        secure: true,
-        sameSite: 'Lax',
-      },
-    ]);
-    const landed = await follow(page, host);
-    await expect(landed).toHaveURL((url) => url.hostname === host);
-    await expect(landed.locator('body')).toBeVisible();
-    expect((await landed.title()).length).toBeGreaterThan(0);
-    const status = await landed.evaluate(
-      async () => (await fetch(location.href)).status,
-    );
-    expect(status).toBe(200);
-    console.log(
-      `${name}: arrived at ${landed.url().split('?')[0]}, "${await landed.title()}"`,
-    );
-  });
+  test(
+    `${name}: with the sign-in's pass the link arrives on its dev site`,
+    DEPLOYED,
+    async ({ page, context }) => {
+      const pass = process.env[env];
+      if (!pass) throw new Error(`${env} is not set`);
+      await context.addCookies([
+        {
+          name: PASS_COOKIE,
+          value: pass,
+          domain: host,
+          path: '/',
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Lax',
+        },
+      ]);
+      const landed = await follow(page, host);
+      await expect(landed).toHaveURL((url) => url.hostname === host);
+      await expect(landed.locator('body')).toBeVisible();
+      expect((await landed.title()).length).toBeGreaterThan(0);
+      const status = await landed.evaluate(
+        async () => (await fetch(location.href)).status,
+      );
+      expect(status).toBe(200);
+      console.log(
+        `${name}: arrived at ${landed.url().split('?')[0]}, "${await landed.title()}"`,
+      );
+    },
+  );
 }
