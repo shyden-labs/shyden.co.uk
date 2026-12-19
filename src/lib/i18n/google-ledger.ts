@@ -116,6 +116,10 @@ export async function takeLock(
     if (files.read(path) === mine) files.remove(path);
   };
   const began = clock.now();
+  /** Stops the wait, saying `why`, once it has lasted `ceiling`. */
+  const stopAtCeiling = (why: (minutes: number) => string) => {
+    if (clock.now() - began >= ceiling) throw new Error(why(ceiling / 60_000));
+  };
   let announced = false;
   for (;;) {
     if (files.create(path, mine)) return release;
@@ -124,10 +128,10 @@ export async function takeLock(
     // keeps failing with nothing there is not a release, so this waits and
     // stops at the ceiling rather than spinning (#390 F25).
     if (text === undefined) {
-      if (clock.now() - began >= ceiling)
-        throw new Error(
-          `could not create the read-back lock ${path} in ${ceiling / 60_000} minutes, though no lock is there`,
-        );
+      stopAtCeiling(
+        (minutes) =>
+          `could not create the read-back lock ${path} in ${minutes} minutes, though no lock is there`,
+      );
       await clock.wait(LOCK_POLL_MS);
       continue;
     }
@@ -143,10 +147,10 @@ export async function takeLock(
       files.remove(path);
       continue;
     }
-    if (clock.now() - began >= ceiling)
-      throw new Error(
-        `another read-back still holds ${path} after ${ceiling / 60_000} minutes: ${holderText(holder)}`,
-      );
+    stopAtCeiling(
+      (minutes) =>
+        `another read-back still holds ${path} after ${minutes} minutes: ${holderText(holder)}`,
+    );
     if (!announced) {
       clock.say(
         `waiting for the read-back held by ${holderText(holder)} (up to ${ceiling / 60_000} minutes)`,
