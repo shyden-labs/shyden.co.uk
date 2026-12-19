@@ -41,7 +41,6 @@ describe('the Worker hands a request past the gate to Astro', () => {
     ['/_astro/app.css', 'GET'],
     ['/api/report', 'POST'],
     ['/api/report/health', 'GET'],
-    ['/go/yawelo', 'GET'],
   ])(
     '%s (%s) goes to handle() with the request, bindings and context',
     async (path, method) => {

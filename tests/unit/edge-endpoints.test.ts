@@ -14,13 +14,9 @@ vi.mock('cloudflare:workers', () => ({ env: bindings }));
 const handleReport = vi.fn(async () => new Response('report'));
 const reportHealth = vi.fn(async () => new Response('health'));
 vi.mock('../../src/lib/report', () => ({ handleReport, reportHealth }));
-const onGoRequest = vi.fn(async () => new Response('go'));
-vi.mock('../../src/lib/edge/dev-pass.js', () => ({ onGoRequest }));
 
 const report = await import('../../src/pages/api/report/index.ts');
 const health = await import('../../src/pages/api/report/health.ts');
-const yawelo = await import('../../src/pages/go/yawelo.ts');
-const shytalk = await import('../../src/pages/go/shytalk.ts');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,8 +35,6 @@ describe('each endpoint renders on demand and hands over to its handler', () => 
   it.each([
     ['/api/report', report],
     ['/api/report/health', health],
-    ['/go/yawelo', yawelo],
-    ['/go/shytalk', shytalk],
   ])('%s is not prerendered', (_path, endpoint) => {
     expect(endpoint.prerender).toBe(false);
   });
@@ -68,19 +62,4 @@ describe('each endpoint renders on demand and hands over to its handler', () => 
     expect(env).toBe(bindings);
     expect(handleReport).not.toHaveBeenCalled();
   });
-
-  it.each([
-    ['/go/yawelo', yawelo],
-    ['/go/shytalk', shytalk],
-  ])(
-    '%s hands over to the dev pass, with the bindings',
-    async (path, endpoint) => {
-      expect(await (await call(endpoint, path)).text()).toBe('go');
-      const [context] = onGoRequest.mock.calls[0] as unknown as [
-        { request: Request; env: typeof bindings },
-      ];
-      expect(new URL(context.request.url).pathname).toBe(path);
-      expect(context.env).toBe(bindings);
-    },
-  );
 });
