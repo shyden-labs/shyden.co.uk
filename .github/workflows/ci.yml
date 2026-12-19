@@ -217,6 +217,71 @@ jobs:
       - run: npm run test:coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: unit-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  # The page scripts run only in a browser, so the unit report above reads
+  # every line of them as not run (#901). The Chromium tests run once more
+  # here, on a build that is not minified and keeps its source maps, and what
+  # they ran of each script becomes a report. Nothing here judges the site:
+  # the `e2e` shards do, on the production build. A test that fails here still
+  # fails the job, because a page that broke ran less than it should have.
+  browser-coverage:
+    name: browser coverage shard ${{ matrix.shard }} of ${{ strategy.job-total }}
+    needs: [image, scope]
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    container:
+      image: ${{ needs.image.outputs.ref }}
+      options: --user 1001 --ipc=host
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+        with:
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node_modules/.bin/playwright test --config=playwright.coverage.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: node scripts/browser-coverage.ts coverage/browser coverage/browser.lcov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-lcov-${{ matrix.shard }}
+          path: coverage/browser.lcov
+          if-no-files-found: error
+          retention-days: 1
+
+  # The one report SonarCloud reads: the unit suite's and every browser
+  # shard's, added line by line. A job of its own, because the scan's job holds
+  # a token and runs none of the branch's code (#851).
+  joined-coverage:
+    needs: [scope, coverage, browser-coverage]
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-lcov*'
+          path: reports
+      - run: node scripts/join-lcov.ts coverage/lcov.info reports/unit-lcov/lcov.info reports/browser-lcov-*/browser.lcov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
           name: lcov
           path: coverage/lcov.info
           if-no-files-found: error
@@ -237,7 +302,7 @@ jobs:
   # secret): shyden-labs/repo-template's docs/sonarcloud.md, done for this
   # repository on 2026-11-17.
   sonarcloud:
-    needs: [scope, coverage]
+    needs: [scope, joined-coverage]
     if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-26.04
     # SONAR_TOKEN is a repository-level secret: every pull request,
@@ -623,6 +688,8 @@ jobs:
         scope,
         checks,
         coverage,
+        browser-coverage,
+        joined-coverage,
         sonarcloud,
         e2e,
         capture,
