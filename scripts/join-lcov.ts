@@ -52,7 +52,11 @@ export const lcovOf = (files: ReadonlyMap<string, FileHits>): string =>
         'TN:',
         `SF:${path}`,
         ...Array.from(branches).flatMap(([branch, arms]) =>
-          Array.from(arms, (hits = 0, arm) => `BRDA:${branch},${arm},${hits}`),
+          Array.from(
+            arms.keys(),
+            // An arm no report named is a hole in the list.
+            (arm) => `BRDA:${branch},${arm},${arms[arm] ?? 0}`,
+          ),
         ),
         ...byLine.map(([line, hits]) => `DA:${line},${hits}`),
         `LF:${byLine.length}`,
