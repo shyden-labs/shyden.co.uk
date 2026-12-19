@@ -297,6 +297,7 @@ function spawnTagged(
  * @param {import('node:child_process').ChildProcess} child
  * @param {string} command
  * @param {readonly string[]} args
+ * @returns {Promise<{ code: number | null, signal: NodeJS.Signals | null }>}
  */
 function waitForClose(child, command, args) {
   return new Promise((resolve, reject) => {
@@ -382,6 +383,7 @@ export async function stopGroupRuns(
       run.kill('SIGINT');
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer;
+      /** @type {Promise<boolean>} */
       const timedOut = new Promise((resolve) => {
         timer = setTimeout(() => {
           resolve(true);
@@ -402,6 +404,7 @@ export async function stopGroupRuns(
 /**
  * @param {string} file
  * @param {string} description
+ * @returns {unknown}
  */
 function readJson(file, description) {
   let raw;
@@ -1014,7 +1017,9 @@ function verdictFromReport({ name, code, report, reportFile }) {
   const passed = count('expected');
   const retried = count('flaky');
   const unexpected = count('unexpected');
-  const crashNote = screenTimeCrashNote(report);
+  const crashNote = screenTimeCrashNote(
+    /** @type {{ suites?: readonly ReportSuite[] }} */ (report),
+  );
   return judged({
     name,
     code,
@@ -1052,38 +1057,40 @@ const SCREEN_TIME_CRASH =
   'Cannot remove an observer <WKScreenTimeConfigurationObserver';
 
 /**
+ * The fields read from a Playwright JSON report; any list may be left out.
+ * @typedef {{ message?: string }} ReportError
+ * @typedef {{ error?: ReportError, errors?: readonly ReportError[] }} ReportResult
+ * @typedef {{ projectName: string, status: string, results?: readonly ReportResult[] }} ReportTest
+ * @typedef {{ title: string, tests?: readonly ReportTest[] }} ReportSpec
+ * @typedef {{ specs?: readonly ReportSpec[], suites?: readonly ReportSuite[] }} ReportSuite
+ */
+
+/**
  * Names each failed or retried test whose browser logs carry WebKit's Screen
  * Time crash, as a note for the group's reason. The group stays failed: the
  * note only says which red is WebKit's own (#1020). Empty when there are none.
  *
- * @param {unknown} report a Playwright JSON report
+ * @param {{ suites?: readonly ReportSuite[] } | null} report a Playwright JSON report
  */
 function screenTimeCrashNote(report) {
   /** @type {string[]} */
   const crashed = [];
-  /** @param {any} suite */
+  /** @param {ReportSuite} suite */
   const walk = (suite) => {
-    for (const spec of suite?.specs ?? []) {
+    for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {
         if (test.status !== 'unexpected' && test.status !== 'flaky') continue;
-        const messages = (test.results ?? []).flatMap(
-          (/** @type {any} */ r) => [
-            r.error?.message,
-            ...(r.errors ?? []).map((/** @type {any} */ e) => e?.message),
-          ],
-        );
-        if (
-          messages.some(
-            (/** @type {unknown} */ m) =>
-              typeof m === 'string' && m.includes(SCREEN_TIME_CRASH),
-          )
-        )
-          crashed.push(`[${String(test.projectName)}] ${String(spec.title)}`);
+        const messages = (test.results ?? []).flatMap((r) => [
+          r.error?.message,
+          ...(r.errors ?? []).map((e) => e.message),
+        ]);
+        if (messages.some((m) => m?.includes(SCREEN_TIME_CRASH)))
+          crashed.push(`[${test.projectName}] ${spec.title}`);
       }
     }
-    for (const child of suite?.suites ?? []) walk(child);
+    for (const child of suite.suites ?? []) walk(child);
   };
-  walk(report);
+  for (const file of report?.suites ?? []) walk(file);
   return crashed.length === 0
     ? ''
     : `; ${crashed.length} of them crashed inside macOS WebKit's own Screen Time teardown, ` +
@@ -1132,7 +1139,9 @@ export function vitestVerdict({ name, code, report, reportFile }) {
  * cleanup stopped the shared server under groups still running (#390).
  *
  * @param {string} name
- * @param {() => Promise<Record<string, unknown>>} run
+ * @template T
+ * @param {() => Promise<T>} run
+ * @returns {Promise<T | GroupResult>}
  */
 export async function contained(name, run) {
   const startedAt = Date.now();
@@ -1410,9 +1419,11 @@ async function runIosGroup() {
   if (evidenceReport && existsSync(reportFile))
     copyFileSync(reportFile, evidenceReport);
 
-  const modeInfo = existsSync(IOS_MODE_FILE)
-    ? readJson(IOS_MODE_FILE, "iOS's interaction-mode artifact")
-    : null;
+  const modeInfo = /** @type {{ description: string } | null} */ (
+    existsSync(IOS_MODE_FILE)
+      ? readJson(IOS_MODE_FILE, "iOS's interaction-mode artifact")
+      : null
+  );
   // Design doc s5a, restated for THIS process's own output: a run where
   // taps were never taps must not read like one where they were.
   // `modeInfo.description` is the FULL sentence session.ts already rendered
@@ -1472,6 +1483,11 @@ export function adbCleanupCalls(groupNames) {
 }
 
 /**
+ * What is read from one of DevTools' targets, none of it taken on trust.
+ * @typedef {{ type?: unknown, id?: unknown, url?: unknown }} Target
+ */
+
+/**
  * The Chrome tabs this run opened, from the DevTools target list read at
  * the end of the run and the tab ids read at its start (#1326). A tab open
  * before the run is the phone owner's and stays; only page targets count.
@@ -1493,7 +1509,8 @@ export function tabsOpenedByRun(beforeIds, listing, runOrigin) {
       `expected the DevTools target list to be a list -- got ${JSON.stringify(listing)}`,
     );
   const before = new Set(beforeIds);
-  return listing.flatMap((target) =>
+  const targets = /** @type {(Target | null)[]} */ (listing);
+  return targets.flatMap((target) =>
     target &&
     typeof target === 'object' &&
     target.type === 'page' &&
@@ -1520,7 +1537,10 @@ const RUN_ORIGIN = `http://localhost:${PORT}`;
 
 const DEVTOOLS = 'http://127.0.0.1:9222';
 
-/** The phone's Chrome DevTools target list, over the run's own tunnel. */
+/**
+ * The phone's Chrome DevTools target list, over the run's own tunnel.
+ * @returns {Promise<unknown>}
+ */
 async function chromeTargets() {
   adb(['forward', 'tcp:9222', 'localabstract:chrome_devtools_remote']);
   const response = await fetch(`${DEVTOOLS}/json/list`, {
@@ -1539,7 +1559,8 @@ const pageIds = (listing) => {
     throw new Error(
       `expected the DevTools target list to be a list -- got ${JSON.stringify(listing)}`,
     );
-  return listing.flatMap((target) =>
+  const targets = /** @type {(Target | null)[]} */ (listing);
+  return targets.flatMap((target) =>
     target && target.type === 'page' && typeof target.id === 'string'
       ? [target.id]
       : [],
@@ -1671,7 +1692,16 @@ function cell(value) {
 }
 
 /**
- * @param {any[]} groups
+ * What one group's run came to.
+ * @typedef {{
+ *   name: string, status: string, durationMs: number,
+ *   passed: number | null, failed: number | null, skippedByDesign: number | null,
+ *   reason?: string | null | undefined, modeNote?: string | undefined,
+ * }} GroupResult
+ */
+
+/**
+ * @param {GroupResult[]} groups
  * @param {number} totalDurationMs
  */
 function printSummaryTable(groups, totalDurationMs) {
@@ -1683,7 +1713,7 @@ function printSummaryTable(groups, totalDurationMs) {
     'Not-run',
     'Duration',
   ];
-  const rows = groups.map((/** @type {Record<string, any>} */ g) => [
+  const rows = groups.map((g) => [
     g.name,
     g.status === 'not-run' ? '-' : cell(g.passed),
     g.status === 'not-run' ? '-' : cell(g.failed),
@@ -1708,21 +1738,21 @@ function printSummaryTable(groups, totalDurationMs) {
     `\nTotal wall-clock: ${(totalDurationMs / 1000).toFixed(1)}s\n`,
   );
 
-  const notes = groups.filter(
-    (/** @type {{ reason?: string, modeNote?: string }} */ g) =>
-      g.reason || g.modeNote,
-  );
+  const notes = groups.filter((g) => g.reason || g.modeNote);
   if (notes.length > 0) {
     process.stdout.write('\nNotes:\n');
     for (const g of notes) {
-      if (g.reason)
-        process.stdout.write(`  - ${String(g.name)}: ${String(g.reason)}\n`);
-      if (g.modeNote)
-        process.stdout.write(`  - ${String(g.name)}: ${String(g.modeNote)}\n`);
+      if (g.reason) process.stdout.write(`  - ${g.name}: ${g.reason}\n`);
+      if (g.modeNote) process.stdout.write(`  - ${g.name}: ${g.modeNote}\n`);
     }
   }
   process.stdout.write('\n');
 }
+
+/**
+ * @typedef {import('./even-totals.mjs').PlaywrightReport} PlaywrightReport
+ * @typedef {import('./even-totals.mjs').VitestReport} VitestReport
+ */
 
 /**
  * Every target's total, one line each, and whether they are even (#1049): the
@@ -1730,24 +1760,19 @@ function printSummaryTable(groups, totalDurationMs) {
  * skipped. Reads each group's report only when that group ran this run, so a
  * report a earlier run left behind is never counted.
  *
- * @param {any[]} groups
+ * @param {GroupResult[]} groups
  */
 function judgeTotals(groups) {
-  /** @param {string} name */
+  /** @param {'desktop' | 'android' | 'ios'} name */
   const reportOf = (name) =>
     groups.some((g) => g.name === name && g.status !== 'not-run')
-      ? /** @type {Record<string, any> | null} */ (
-          reportAt(
-            REPORT_FILES[/** @type {'desktop' | 'android' | 'ios'} */ (name)],
-            `${name}'s report`,
-          )
-        )
+      ? reportAt(REPORT_FILES[name], `${name}'s report`)
       : null;
   return evenTotals(
     deviceTargets({
-      desktop: reportOf('desktop'),
-      android: reportOf('android'),
-      ios: reportOf('ios'),
+      desktop: /** @type {PlaywrightReport | null} */ (reportOf('desktop')),
+      android: /** @type {PlaywrightReport | null} */ (reportOf('android')),
+      ios: /** @type {VitestReport | null} */ (reportOf('ios')),
     }),
   );
 }
@@ -1993,7 +2018,7 @@ async function main() {
     const build = await runTagged('build', buildCmd.command, buildCmd.args);
     if (build.code !== 0) {
       throw new Error(
-        `\`npm run build\` exited with code ${String(build.code)} -- aborting the whole run.`,
+        `\`npm run build\` exited with code ${build.code ?? 'none'} -- aborting the whole run.`,
       );
     }
 
@@ -2026,7 +2051,7 @@ async function main() {
       '==> Confirmed: the shared server serves the page this run just built, byte for byte.\n',
     );
 
-    /** @type {Record<string, () => Promise<Record<string, unknown>>>} */
+    /** @type {Record<string, () => Promise<GroupResult>>} */
     const runners = {
       desktop: runDesktopGroup,
       android: runAndroidGroup,

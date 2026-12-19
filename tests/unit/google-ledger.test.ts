@@ -215,7 +215,7 @@ const at = (ledger: Record<string, number>) => ({
   [LEDGER]: `${JSON.stringify(ledger)}\n`,
 });
 const ledgerOn = (disk: { files: Map<string, string> }) =>
-  JSON.parse(disk.files.get(LEDGER) ?? 'null');
+  JSON.parse(disk.files.get(LEDGER) ?? 'null') as Record<string, number>;
 const site = (port: LedgerFiles, limit = 16_000, raised = false) => ({
   files: port,
   path: LEDGER,

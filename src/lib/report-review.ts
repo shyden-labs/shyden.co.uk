@@ -171,7 +171,7 @@ export function reportRows(output: unknown): ReportRow[] {
     throw new Error(
       `expected cf to answer one statement, got ${excerpt(output)}`,
     );
-  const [statement]: unknown[] = output;
+  const [statement] = output as unknown[];
   const answer: Record<string, unknown> =
     statement && typeof statement === 'object' ? { ...statement } : {};
   if (answer.success !== true || !Array.isArray(answer.results))

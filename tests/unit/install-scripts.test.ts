@@ -46,7 +46,7 @@ import { searched } from '../source-files';
  */
 
 const json = (file: string): Record<string, unknown> =>
-  JSON.parse(readFileSync(file, 'utf8'));
+  JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 
 interface LockEntry {
   version?: string;

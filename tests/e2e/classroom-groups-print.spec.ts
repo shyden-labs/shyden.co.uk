@@ -155,7 +155,7 @@ test.describe('the print panel', () => {
     // never on load, and nothing in this test clicks it. Verified by
     // reading the write site, then by running.
     expect
-      .soft(Object.keys(JSON.parse(stored)).sort())
+      .soft(Object.keys(JSON.parse(stored) as object).sort())
       .toEqual([
         'cg-print-absent',
         'cg-print-avatars',

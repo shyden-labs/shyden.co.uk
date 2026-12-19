@@ -41,7 +41,7 @@ const sitemapLocales = (): Record<string, string> => {
   const entries = [
     ...itemAt(block, 1).matchAll(/([A-Za-z-]+)\s*:\s*'([^']+)'/g),
   ];
-  return Object.fromEntries(entries.map((m) => [m[1], m[2]]));
+  return Object.fromEntries(entries.map((m) => [itemAt(m, 1), itemAt(m, 2)]));
 };
 
 describe('the sitemap declares every locale the site serves', () => {

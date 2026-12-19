@@ -15,6 +15,9 @@ import { pathToFileURL } from 'node:url';
 import { searched } from '../source-files';
 import { collectCatalogue } from '../translate-shared';
 
+/** The cached drafts: each language's sentences, by their English. */
+type Cache = Record<'zh' | 'vi', Record<string, string>>;
+
 /**
  * #164. The harness itself, run the way a person runs it.
  *
@@ -57,11 +60,11 @@ describe('the harness prunes the cache it writes', () => {
     const live = collectCatalogue();
     const half = Math.floor(live.length / 2);
     const cache = {
-      zh: Object.fromEntries([
-        [retired[0], '一句没有目录发送的话。'],
-        ...live.slice(0, half).map((s) => [s, s]),
-        [retired[1], '#164 之前退役的文案。'],
-        ...live.slice(half).map((s) => [s, s]),
+      zh: Object.fromEntries<string>([
+        [itemAt(retired, 0), '一句没有目录发送的话。'],
+        ...live.slice(0, half).map((s): [string, string] => [s, s]),
+        [itemAt(retired, 1), '#164 之前退役的文案。'],
+        ...live.slice(half).map((s): [string, string] => [s, s]),
       ]),
       vi: {
         [itemAt(retired, 0)]: 'Một câu không danh mục nào gửi.',
@@ -105,7 +108,7 @@ describe('the harness prunes the cache it writes', () => {
     };
   }
 
-  const cached = () => JSON.parse(readFileSync(cachePath, 'utf8'));
+  const cached = () => JSON.parse(readFileSync(cachePath, 'utf8')) as Cache;
 
   it('reports the stale drafts on a dry run and writes nothing', () => {
     const before = writeFixture();
@@ -129,7 +132,7 @@ describe('the harness prunes the cache it writes', () => {
       collectCatalogue(),
     );
     expect(cached().vi, 'a locale nobody named was pruned').toEqual(
-      JSON.parse(before).vi,
+      (JSON.parse(before) as Cache).vi,
     );
     expect(
       searched(run.requests, { of: run.log, what: 'fetch trap log lines' }),

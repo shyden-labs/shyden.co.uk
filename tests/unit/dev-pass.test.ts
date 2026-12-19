@@ -44,7 +44,11 @@ const read = (token: string, secret: string) => {
   return {
     parts: 2 + rest.length,
     signed: signature === expected,
-    payload: JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')),
+    payload: JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      host: string;
+      exp: number;
+      nonce: string;
+    },
   };
 };
 
@@ -197,6 +201,8 @@ describe('onGoRequest: the route files hand it the real clock and randomness (#1
       expect(pass.exp).toBeGreaterThanOrEqual(before + 60);
       expect(pass.exp).toBeLessThanOrEqual(after + 60);
     }
-    expect(passes[0].nonce).not.toBe(passes[1].nonce);
+    const [one, two] = passes;
+    expect(one?.nonce).toBeTruthy();
+    expect(one?.nonce).not.toBe(two?.nonce);
   });
 });

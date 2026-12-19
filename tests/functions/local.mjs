@@ -119,10 +119,13 @@ export async function query(
     log(
       `d1: waited ${waited} ms for the dev server's D1 at ${BASE_URL}, queued behind its own statements: ${sql.slice(0, 120)}`,
     );
-  /** @type {{ success?: boolean, errors?: Array<{ message?: string }>, result?: Array<{ results?: { columns?: string[], rows?: unknown[][] } }> }} */
+  /** @typedef {{ success?: boolean, errors?: Array<{ message?: string }>, result?: Array<{ results?: { columns?: string[], rows?: unknown[][] } }> }} Answer */
+  /** @type {Answer} */
   let answer = {};
   try {
-    answer = JSON.parse(body);
+    /** @type {unknown} */
+    const parsed = JSON.parse(body);
+    answer = /** @type {Answer} */ (parsed);
   } catch {
     // Reported below in the server's own words.
   }

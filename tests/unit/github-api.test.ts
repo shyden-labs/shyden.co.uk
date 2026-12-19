@@ -35,7 +35,7 @@ describe("GitHub's API, called directly with the App's token (#1295)", () => {
       },
     });
 
-    const body = await githubGet('/repos/o/r/commits/abc/statuses', {
+    const body: unknown = await githubGet('/repos/o/r/commits/abc/statuses', {
       env: { GITHUB_TOKEN: 'tok' },
       fetch,
     });
@@ -81,7 +81,7 @@ describe("GitHub's API, called directly with the App's token (#1295)", () => {
       },
     });
 
-    const body = await githubGet('/repos/o/r/labels', {
+    const body: unknown = await githubGet('/repos/o/r/labels', {
       env: { GH_TOKEN: 'tok', GITHUB_API_URL: 'https://ghe.test/api' },
       fetch,
     });

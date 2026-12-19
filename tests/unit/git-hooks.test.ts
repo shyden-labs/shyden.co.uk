@@ -179,7 +179,7 @@ describe('the pre-push hook', () => {
     const queue = lines.findIndex((line) => line.startsWith('lock='));
     const firstCheck = lines.findIndex((line) => /^npm run /.test(line));
     expect({ fetch, lacks, merge }).toEqual({
-      fetch: expect.any(Number),
+      fetch: expect.any(Number) as unknown,
       lacks: fetch + 1,
       merge: fetch + 2,
     });

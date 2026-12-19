@@ -99,7 +99,7 @@ const recordOperations = (page: Page) =>
         get() {
           return text.get?.call(this) as unknown;
         },
-        set(value: string) {
+        set(this: Node, value: string) {
           const id = liveRegionOf(this);
           if (id !== null) log(`${id}:write`);
           text.set?.call(this, value);

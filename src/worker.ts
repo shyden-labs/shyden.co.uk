@@ -15,12 +15,13 @@ type HandleContext = Parameters<typeof handle>[2];
 export default {
   fetch(
     request: Request,
-    env: HandleEnv & Record<string, string | undefined>,
+    env: HandleEnv,
     ctx: HandleContext,
   ): Promise<Response> {
     return runGate({
       request,
-      env,
+      // The gate reads settings alone, and every setting is text.
+      env: env as Record<string, string | undefined>,
       next: (forwarded) =>
         handle(forwarded ?? request, env, ctx) as Promise<Response>,
     });

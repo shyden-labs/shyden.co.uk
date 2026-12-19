@@ -74,7 +74,7 @@ describe('the privacy pages (#1080, #1082)', () => {
       kind: 'p',
       parts: expect.arrayContaining([
         { text: 'Indonesian', href: '/id/privacy/' },
-      ]),
+      ]) as unknown,
     });
   });
 

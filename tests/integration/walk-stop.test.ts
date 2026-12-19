@@ -71,7 +71,9 @@ describe('a failed settings walk stops the device run (#1272)', () => {
     expect(readFileSync(stopFile, 'utf8')).toBe(
       "Chrome's settings walk failed, so the run stopped: walk stuck on the same screen",
     );
-    const stats = JSON.parse(readFileSync(report, 'utf8')).stats;
+    const { stats } = JSON.parse(readFileSync(report, 'utf8')) as {
+      stats: { unexpected: number; expected: number; flaky: number };
+    };
     // One test met the walk and failed with it; no later worker walked again.
     expect(
       {

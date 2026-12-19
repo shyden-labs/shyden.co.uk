@@ -47,7 +47,7 @@ if (mount) {
   if (!SwaggerUIBundle)
     throw new Error(`${bundleUrl} defined no SwaggerUIBundle`);
   SwaggerUIBundle({
-    spec: JSON.parse(mount.dataset.spec ?? '{}'),
+    spec: JSON.parse(mount.dataset.spec ?? '{}') as object,
     domNode: mount,
     validatorUrl: null,
     deepLinking: false,

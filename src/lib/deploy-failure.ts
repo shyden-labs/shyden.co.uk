@@ -164,14 +164,16 @@ export const failureOf = (answer: unknown): Failure | undefined => {
   // A failed job first; else a cancelled one, which a timeout also leaves
   // (#1324): GitHub reports a job that ran out of time as cancelled.
   const byConclusion = (conclusion: string) =>
-    jobs.find((job) => isRecord(job) && job.conclusion === conclusion);
+    (jobs as unknown[]).find(
+      (job) => isRecord(job) && job.conclusion === conclusion,
+    );
   const failedJob = byConclusion('failure');
   const conclusion = isRecord(failedJob) ? 'failure' : 'cancelled';
   const failed = isRecord(failedJob) ? failedJob : byConclusion('cancelled');
   if (!isRecord(failed)) return undefined;
   if (typeof failed.id !== 'number' || !Number.isSafeInteger(failed.id))
     throw new Error('the failed job has no numeric id');
-  const steps = Array.isArray(failed.steps) ? failed.steps : [];
+  const steps: unknown[] = Array.isArray(failed.steps) ? failed.steps : [];
   const step = steps.find(
     (each) => isRecord(each) && each.conclusion === conclusion,
   );
@@ -277,7 +279,7 @@ export const openNoticeOf = (
   title: string = NOTICE_TITLE,
 ): number | undefined => {
   if (!Array.isArray(issues)) throw new Error('the open issues are not a list');
-  const notice = issues.find(
+  const notice = (issues as unknown[]).find(
     (issue) =>
       isRecord(issue) &&
       issue.state === 'open' &&

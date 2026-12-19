@@ -117,7 +117,7 @@ const REPORT_INDEX = {
  *   failures: Failure[],
  *   beganAt: string | null,
  *   endedAt: string | null,
- *   final: Record<string, unknown> | null,
+ *   final: ({ name: GroupName } & Record<string, unknown>) | null,
  *   report: string | null,
  *   mode: Record<string, unknown> | null,
  * }}
@@ -142,7 +142,11 @@ function freshGroup() {
 
 const state = {
   dashboardStartedAt: Date.now(),
-  aborted: null, // fatal error message if the whole run aborted before groups even started
+  /**
+   * The fatal error, if the whole run aborted before its groups even started.
+   * @type {string | null}
+   */
+  aborted: null,
   groups: Object.fromEntries(GROUP_NAMES.map((name) => [name, freshGroup()])),
 };
 
@@ -160,7 +164,7 @@ const tail = Object.fromEntries(
 
 /**
  * @param {ReturnType<typeof freshGroup>} group
- * @param {{ id: string, title: string, project: string, at: string } & Record<string, any>} ev
+ * @param {{ event: string, id: string, title: string, project: string, at: string, total: number, status?: string }} ev
  */
 function applyEvent(group, ev) {
   switch (ev.event) {
@@ -234,13 +238,17 @@ function tailOneFile(name) {
     t.partial = lines.pop() ?? ''; // last element is either '' (text ended in \n) or a not-yet-flushed partial line
     for (const line of lines) {
       if (!line) continue;
+      /** @type {unknown} */
       let ev;
       try {
         ev = JSON.parse(line);
       } catch {
         continue; // a torn line should not be possible (appendFileSync's writes are whole-line and small enough to be atomic), but a parse failure must not crash the tailer -- skip it, the next tick's growth is unaffected
       }
-      applyEvent(itemAt(state.groups, name), ev);
+      applyEvent(
+        itemAt(state.groups, name),
+        /** @type {Parameters<typeof applyEvent>[1]} */ (ev),
+      );
       changed = true;
     }
   } finally {
@@ -249,7 +257,10 @@ function tailOneFile(name) {
   return changed;
 }
 
-/** @param {string} file */
+/**
+ * @param {string} file
+ * @returns {unknown}
+ */
 function readJsonIfPresent(file) {
   if (!existsSync(file)) return null;
   try {
@@ -260,17 +271,24 @@ function readJsonIfPresent(file) {
 }
 
 function refreshArtifacts() {
-  const groups = readJsonIfPresent(GROUPS_FILE);
+  const groups =
+    /** @type {Record<string, { notRun?: { reason: string } } | undefined> | null} */ (
+      readJsonIfPresent(GROUPS_FILE)
+    );
   if (groups) {
     for (const name of GROUP_NAMES) {
-      if (groups[name]?.notRun) {
+      const notRun = groups[name]?.notRun;
+      if (notRun) {
         itemAt(state.groups, name).expected = true;
-        itemAt(state.groups, name).notRun = groups[name].notRun;
+        itemAt(state.groups, name).notRun = notRun;
       }
     }
   }
 
-  const final = readJsonIfPresent(FINAL_FILE);
+  const final =
+    /** @type {{ aborted?: string | null, groups?: ({ name: GroupName } & Record<string, unknown>)[] } | null} */ (
+      readJsonIfPresent(FINAL_FILE)
+    );
   if (final) {
     state.aborted = final.aborted ?? null;
     if (Array.isArray(final.groups)) {
@@ -280,7 +298,9 @@ function refreshArtifacts() {
     }
   }
 
-  const mode = readJsonIfPresent(IOS_MODE_FILE);
+  const mode = /** @type {Record<string, unknown> | null} */ (
+    readJsonIfPresent(IOS_MODE_FILE)
+  );
   if (mode) itemAt(state.groups, 'ios').mode = mode;
 
   for (const [name, indexFile] of Object.entries(REPORT_INDEX)) {
@@ -290,6 +310,7 @@ function refreshArtifacts() {
 }
 
 let lastBroadcast = '';
+/** @type {Set<import('node:http').ServerResponse>} */
 const clients = new Set();
 
 function broadcastIfChanged() {

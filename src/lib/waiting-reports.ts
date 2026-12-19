@@ -73,7 +73,7 @@ export const databaseIdFrom = (list: unknown): string => {
       `the D1 database list holds ${named.length} databases named ` +
         `${REPORTS_DATABASE}, not exactly 1`,
     );
-  const [database] = named;
+  const [database] = named as unknown[];
   const uuid = isRecord(database) ? database.uuid : undefined;
   if (typeof uuid !== 'string' || !UUID.test(uuid))
     throw new Error(`${REPORTS_DATABASE} has no uuid in the D1 database list`);
@@ -83,7 +83,9 @@ export const databaseIdFrom = (list: unknown): string => {
 /** The count from the D1 query endpoint's answer to `COUNT_SQL`. */
 export const countFrom = (answer: unknown): number => {
   const result = resultOf(answer, 'the D1 query');
-  const statement = Array.isArray(result) ? result[0] : undefined;
+  const statement = Array.isArray(result)
+    ? (result as unknown[])[0]
+    : undefined;
   if (!isRecord(statement))
     throw new Error('the D1 query answered no statement');
   if (statement.success === false)

@@ -296,7 +296,9 @@ describe('build-release-content.mjs building (#362)', () => {
         authorization: 'Bearer the-token',
       },
     ]);
-    const content = JSON.parse(readFileSync(at('content.json'), 'utf8'));
+    const content = JSON.parse(readFileSync(at('content.json'), 'utf8')) as {
+      sections: { heading: string }[];
+    };
     expect(content).toMatchObject({
       title: 'The headline',
       eyebrow: `Release ${base.slice(0, 7)} → ${head.slice(0, 7)}`,
@@ -304,9 +306,10 @@ describe('build-release-content.mjs building (#362)', () => {
       lede: 'The lede',
       signoffKey: `release-${head.slice(0, 7)}`,
     });
-    expect(content.sections.map((s: { heading: string }) => s.heading)).toEqual(
-      ['What changes for a visitor', 'Everything else in the release'],
-    );
+    expect(content.sections.map((s) => s.heading)).toEqual([
+      'What changes for a visitor',
+      'Everything else in the release',
+    ]);
   });
 
   it.each([

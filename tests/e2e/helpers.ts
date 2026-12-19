@@ -327,7 +327,7 @@ export const downloadText = async (page: Page, button: string | RegExp) => {
   if (onRealDevice()) return deviceDownloadText(download);
   const stream = await download.createReadStream();
   const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Buffer));
   return Buffer.concat(chunks).toString('utf8');
 };
 

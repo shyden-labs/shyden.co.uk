@@ -138,7 +138,7 @@ describe('the count mode', () => {
     expect(code, out).toBe(0);
     expect(out).toContain('Waiting reports: 3');
     const sent = await github.record();
-    expect(posts(sent).map(({ body }) => JSON.parse(body))).toEqual([
+    expect(posts(sent).map(({ body }) => JSON.parse(body) as unknown)).toEqual([
       { body: '3 translation reports are waiting.' },
     ]);
     expect(sent.every(({ auth }) => auth === 'Bearer gh-token')).toBe(true);
@@ -328,7 +328,9 @@ describe('the report-failure mode', () => {
     });
     expect(code, out).toBe(0);
     expect(
-      posts(await github.record()).map(({ body }) => JSON.parse(body)),
+      posts(await github.record()).map(
+        ({ body }) => JSON.parse(body) as unknown,
+      ),
     ).toEqual([
       {
         body:
@@ -363,7 +365,9 @@ describe('the report-failure mode', () => {
     const { code, out } = await run(['report-failure']);
     expect(code, out).toBe(0);
     expect(
-      posts(await github.record()).map(({ body }) => JSON.parse(body)),
+      posts(await github.record()).map(
+        ({ body }) => JSON.parse(body) as unknown,
+      ),
     ).toEqual([
       {
         body:
@@ -379,7 +383,9 @@ describe('the report-failure mode', () => {
     expect(code, out).toBe(0);
     expect(out).toContain('GitHub answered HTTP 500 for the workflow on main.');
     expect(
-      posts(await github.record()).map(({ body }) => JSON.parse(body)),
+      posts(await github.record()).map(
+        ({ body }) => JSON.parse(body) as unknown,
+      ),
     ).toEqual([
       {
         body:

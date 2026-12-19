@@ -81,7 +81,7 @@ const pinnedMajor = (): number =>
   Number(exactNodeVersion(readFileSync(PIN, 'utf8')).split('.')[0]);
 
 const packageJson = (): Record<string, unknown> =>
-  JSON.parse(readFileSync('package.json', 'utf8'));
+  JSON.parse(readFileSync('package.json', 'utf8')) as Record<string, unknown>;
 
 /** `engines.node` as written. */
 const enginesRange = (): string => {

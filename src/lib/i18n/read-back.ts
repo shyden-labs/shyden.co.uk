@@ -328,8 +328,8 @@ export function googleRefusal(
       message: `Google refused (${status}): ${typeof body === 'string' ? body.slice(0, 200) : excerpt(body)}`,
     };
   const reasons = [
-    ...(Array.isArray(error.errors) ? error.errors : []),
-    ...(Array.isArray(error.details) ? error.details : []),
+    ...(Array.isArray(error.errors) ? (error.errors as unknown[]) : []),
+    ...(Array.isArray(error.details) ? (error.details as unknown[]) : []),
   ].map((entry) => {
     const { reason } = record(entry);
     return typeof reason === 'string' ? reason : '';

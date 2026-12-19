@@ -423,11 +423,15 @@ describe('the engine client has one home (AC4)', () => {
         { kind: 'made', text: 'EN(Báo cáo)' },
         {
           kind: 'failed',
-          reason: expect.stringMatching(/answered 400: unsupported text/),
+          reason: expect.stringMatching(
+            /answered 400: unsupported text/,
+          ) as unknown,
         },
         {
           kind: 'failed',
-          reason: expect.stringMatching(/cannot read zh into English/),
+          reason: expect.stringMatching(
+            /cannot read zh into English/,
+          ) as unknown,
         },
       ]);
       expect(requests.map(({ path, body }) => [path, body.q])).toEqual([
@@ -468,7 +472,7 @@ describe('the engine client has one home (AC4)', () => {
       ]);
       expect(results[2]).toEqual({
         kind: 'failed',
-        reason: expect.stringMatching(/^BACK_TRANSLATE_URL must be/),
+        reason: expect.stringMatching(/^BACK_TRANSLATE_URL must be/) as unknown,
       });
     });
 

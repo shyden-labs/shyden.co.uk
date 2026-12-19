@@ -55,13 +55,16 @@ describe('commit-status.mjs main() (#444, #1258)', () => {
     fetch.mockResolvedValueOnce(new Response('{}', { status: 201 }));
     expect(await main(['dev-verified', 'dev serves this commit'])).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = itemAt(fetch.mock.calls, 0);
+    const [url, init] = itemAt(fetch.mock.calls, 0) as [
+      string,
+      RequestInit & { headers: Record<string, string>; body: string },
+    ];
     expect(url).toBe(
       `https://api.github.test/repos/shyden-labs/shyden.co.uk/statuses/${SHA}`,
     );
     expect(init.method).toBe('POST');
     expect(init.headers.authorization).toBe('Bearer gh-token');
-    expect(JSON.parse(init.body)).toEqual({
+    expect(JSON.parse(init.body) as unknown).toEqual({
       state: 'success',
       context: 'dev-verified',
       description: 'dev serves this commit',

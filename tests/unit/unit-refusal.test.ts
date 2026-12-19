@@ -115,7 +115,9 @@ describe('a unit test starts no process', () => {
     });
 
     it(`refuses ${entry} through createRequire`, () => {
-      const required = createRequire(import.meta.url)('node:child_process');
+      const required: unknown = createRequire(import.meta.url)(
+        'node:child_process',
+      );
       calledAs(through(required, entry), entry);
     });
   }

@@ -530,7 +530,10 @@ const importConfig = async (
       if (value === undefined) Reflect.deleteProperty(process.env, key);
       else process.env[key] = value;
     vi.resetModules();
-    return (await import(resolve(file))).default as PlaywrightTestConfig;
+    const loaded = (await import(resolve(file))) as {
+      default: PlaywrightTestConfig;
+    };
+    return loaded.default;
   } finally {
     for (const key of Object.keys(process.env))
       if (!(key in before)) Reflect.deleteProperty(process.env, key);
