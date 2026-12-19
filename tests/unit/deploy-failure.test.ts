@@ -323,6 +323,7 @@ describe('noticeBody', () => {
   it('names the run, the commit, the step and the error line', () => {
     expect(
       noticeBody({
+        ref: 'develop',
         runUrl: RUN,
         sha: SHA,
         failure: {
@@ -342,13 +343,14 @@ describe('noticeBody', () => {
         '- Failed: Deploy to Dev › Deploy dist/ to Cloudflare Pages (dev project)',
         '- Last error line: `✘ [ERROR] Received a malformed response from the API`',
         '',
-        "If the cause is outside our code, dispatch `deploy-dev.yml` on develop's head (CLAUDE.md, Releasing). This issue is retired by hand once `dev-verified` is on develop's head.",
+        "If the cause is outside our code, dispatch `deploy-dev.yml` on develop's head (CLAUDE.md, Releasing). This issue is retired by hand once a deploy of `develop` has passed its live check.",
       ].join('\n'),
     );
   });
 
   it('says what could not be read instead of leaving it out', () => {
     const body = noticeBody({
+      ref: 'develop',
       runUrl: RUN,
       sha: SHA,
       failure: undefined,
@@ -364,6 +366,7 @@ describe('noticeBody', () => {
 
   it('a job with no failed step is named alone', () => {
     const body = noticeBody({
+      ref: 'develop',
       runUrl: RUN,
       sha: SHA,
       failure: {
@@ -381,6 +384,7 @@ describe('noticeBody', () => {
 
   it('a backtick in the error line cannot end its code span', () => {
     const body = noticeBody({
+      ref: 'develop',
       runUrl: RUN,
       sha: SHA,
       failure: undefined,
@@ -459,15 +463,52 @@ describe('a failed release says what its fall-back does (#748)', () => {
     outputs,
   });
 
-  it('names each pipeline by its branch, its jobs and its own notice title', () => {
+  it.each([
+    ['dev', 'develop'],
+    ['dev', 'main'],
+    ['prod', 'v0.1.0'],
+    ['prod', 'v12.3.45'],
+  ] as const)('a failed %s deploy of %s is told', (pipeline, ref) => {
+    expect(PIPELINES[pipeline].refs.test(ref)).toBe(true);
+  });
+
+  it.each([
+    ['dev', '1458-main-push-green'],
+    ['dev', 'develop-two'],
+    ['dev', 'v0.1.0'],
+    ['prod', 'main'],
+    ['prod', 'v0.1.0-rc.1'],
+    ['prod', 'hotfix/v0.1.0'],
+  ] as const)(
+    'a failed %s deploy of %s is left to whoever started it',
+    (pipeline, ref) => {
+      expect(PIPELINES[pipeline].refs.test(ref)).toBe(false);
+    },
+  );
+
+  it('a failed deploy of main to dev names main throughout', () => {
+    const body = noticeBody({
+      ref: 'main',
+      runUrl: RUN,
+      sha: SHA,
+      failure: undefined,
+      errorLine: undefined,
+      unread: [],
+    });
+    expect(body.split('\n')[0]).toBe(
+      'A deploy of `main` to dev failed, so dev.shyden.co.uk is behind `main`.',
+    );
+    expect(body).toContain("dispatch `deploy-dev.yml` on main's head");
+    expect(body).not.toContain('develop');
+  });
+
+  it('names each pipeline by its jobs and its own notice title', () => {
     expect(PIPELINES.dev).toMatchObject({
-      ref: 'develop',
       title: NOTICE_TITLE,
       deployJob: 'deploy-dev',
       checkJob: 'verify-dev',
     });
     expect(PIPELINES.prod).toMatchObject({
-      ref: 'main',
       title: 'A production release failed',
       deployJob: 'deploy-prod',
       checkJob: 'smoke-and-verify',
@@ -573,6 +614,7 @@ describe('a failed release says what its fall-back does (#748)', () => {
   it('a waiting fall-back names what it restores and where to approve it', () => {
     expect(
       noticeBody({
+        ref: 'v1.4.0',
         runUrl: RUN,
         sha: SHA,
         failure,
@@ -583,7 +625,7 @@ describe('a failed release says what its fall-back does (#748)', () => {
       }),
     ).toBe(
       [
-        'A production release from `main` failed.',
+        'The production release `v1.4.0` failed.',
         '',
         `- Run: ${RUN}`,
         `- Commit: \`${SHA}\``,
@@ -591,13 +633,14 @@ describe('a failed release says what its fall-back does (#748)', () => {
         '- Last error line: `Error: 1 failed`',
         `- Fall-back: waiting for approval in \`prod\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: ${RUN}`,
         '',
-        'A check can fail for a reason that is not the release: read the error first. Then fix forward and release again, or revert the release on `main`. This issue is retired by hand once production serves a release that passed its live check.',
+        'A check can fail for a reason that is not the release: read the error first. Then fix forward and release again. This issue is retired by hand once production serves a release that passed its live check.',
       ].join('\n'),
     );
   });
 
-  it('a done fall-back says main and the live site now differ', () => {
+  it('a done fall-back says the release and the live site now differ', () => {
     const body = noticeBody({
+      ref: 'v1.4.0',
       runUrl: RUN,
       sha: SHA,
       failure,
@@ -607,12 +650,13 @@ describe('a failed release says what its fall-back does (#748)', () => {
       fallBack: { state: 'restored', to: 'd-prev' },
     });
     expect(body.split('\n')[6]).toBe(
-      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`main\` (commit \`${SHA}\`) and the live site now differ.`,
+      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`v1.4.0\` (commit \`${SHA}\`) and the live site now differ.`,
     );
   });
 
   it('a failed fall-back says the failing release is still live', () => {
     const body = noticeBody({
+      ref: 'v1.4.0',
       runUrl: RUN,
       sha: SHA,
       failure,
@@ -628,6 +672,7 @@ describe('a failed release says what its fall-back does (#748)', () => {
 
   it('a fall-back with no recorded deployment says so', () => {
     const body = noticeBody({
+      ref: 'develop',
       runUrl: RUN,
       sha: SHA,
       failure,
@@ -643,6 +688,7 @@ describe('a failed release says what its fall-back does (#748)', () => {
 
   it('a dev notice with no fall-back reads as it always has', () => {
     const body = noticeBody({
+      ref: 'develop',
       runUrl: RUN,
       sha: SHA,
       failure,
