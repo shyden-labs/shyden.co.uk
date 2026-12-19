@@ -16,7 +16,6 @@ export default defineConfig(
       'node_modules/',
       'scripts/workflow-lint/dist/',
       '**/.cloudflare/',
-      '**/.wrangler/',
       '.astro/',
       'dist/',
       'dashboard-state/',
