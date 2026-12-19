@@ -1495,7 +1495,9 @@ describe('every push to develop leaves a SonarCloud analysis of that commit (#12
         jobs: Record<string, Job>;
       }
     ).jobs;
-  const PUSH = "github.event_name == 'push'";
+  // SonarCloud records the analysis of `develop` alone on this plan, so a push
+  // to `main` is never asked for one (#1458).
+  const PUSH = "github.event_name == 'push' && github.ref_name == 'develop'";
 
   it('dev falls back when its verify job failed, was cancelled or timed out after a deploy (#1324)', () => {
     // GitHub reports a job that ran out of time as cancelled, and a run
