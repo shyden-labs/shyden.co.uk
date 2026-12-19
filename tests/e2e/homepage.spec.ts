@@ -242,18 +242,29 @@ test.describe('homepage content', () => {
       const image = element.querySelector('img');
       return {
         width: style.borderTopWidth,
+        ratio: window.devicePixelRatio,
         style: style.borderTopStyle,
         color: style.borderTopColor,
         border,
-        ratio: image ? getComputedStyle(image).aspectRatio : 'no image',
+        imageRatio: image ? getComputedStyle(image).aspectRatio : 'no image',
       };
     });
     expect.soft(drawn.style, 'bezel border style').toBe('solid');
-    expect.soft(drawn.width, 'bezel border width').toBe('2px');
+    // Declared, or snapped at this screen's ratio, as the focus ring below is
+    // (#805): the real phone reported 1.90476px, which is 5 whole device pixels
+    // at a ratio of 2.625 (#1352).
+    expect
+      .soft(
+        readsAsLineWidth(parseFloat(drawn.width), 2, drawn.ratio),
+        `bezel border width: ${drawn.width} at a ratio of ${drawn.ratio}, declared 2px`,
+      )
+      .toBe(true);
     expect
       .soft(drawn.color, 'bezel border colour is --border')
       .toBe(drawn.border);
-    expect.soft(drawn.ratio, "the capture's aspect-ratio").toBe('280 / 616');
+    expect
+      .soft(drawn.imageRatio, "the capture's aspect-ratio")
+      .toBe('280 / 616');
     await shoot(page, 'the ShyTalk phone frame draws its bezel');
 
     // AC1 of #599: the band scrolls away with the page.
