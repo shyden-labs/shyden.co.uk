@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { LOCALES, PREFIXED_LOCALES } from '../../src/lib/i18n';
 import { withoutTsComments, withoutMarkupComments } from './source-text';
 import { nonEmpty, searched } from '../source-files';
-import { parseFile, parseSource, stringTextsIn } from './ast';
+import { parseSource, stringTextsIn } from './ast';
 
 /**
  * #21 Stage 4. Adding a locale must not mean writing routes by hand.
@@ -143,40 +143,25 @@ describe('the post-deploy gates derive their routes', () => {
     expect(gateSpecs().length).toBeGreaterThan(0);
   });
 
-  it('hardcodes no locale-prefixed route in any deploy gate', () => {
-    const specs = gateSpecs();
-    const found = specs.flatMap((file) =>
-      localePrefixed(withoutTsComments(readFileSync(file, 'utf8'))).map(
-        (route) => `${file}: ${route}`,
-      ),
-    );
-    expect(
-      searched(found, { of: specs, what: 'deploy-gate specs' }),
-      'a deploy gate hardcodes a locale-prefixed path. Derive it from LOCALES ' +
-        'and localisePath instead — a hand-written list stops covering new ' +
-        'locales silently, and this gate is what stands between develop and ' +
-        'production',
-    ).toEqual([]);
-  });
-
-  it('reads every locale-prefixed string the parse tree holds', () => {
+  it.each(gateSpecs())('%s hardcodes no locale-prefixed route', (file) => {
+    const source = readFileSync(file, 'utf8');
+    expect
+      .soft(
+        localePrefixed(withoutTsComments(source)),
+        `${file} hardcodes a locale-prefixed path. Derive it from LOCALES ` +
+          'and localisePath instead — a hand-written list stops covering new ' +
+          'locales silently, and this gate is what stands between develop and ' +
+          'production',
+      )
+      .toEqual([]);
     // Cross-checked against the parse tree: a string the compiler reads as
-    // starting with a locale prefix must be one the text scan reports, or
+    // starting with a locale prefix is one the text scan must report too, or
     // the scan's own quote handling has a blind spot. No gate spec holds one
-    // today, so the planted forms below are what this check runs on. Counts,
-    // not sets, because the verdict above holds the scan to none: any string
-    // the parse tree reads as prefixed is then one the scan missed.
-    const specs = gateSpecs();
-    const missed = specs.flatMap((file) => {
-      const scanned = localePrefixed(
-        withoutTsComments(readFileSync(file, 'utf8')),
-      ).length;
-      const parsed = stringTextsIn(parseFile(file)).filter(startsPrefixed);
-      return parsed.length > scanned ? [`${file}: ${parsed.join(', ')}`] : [];
-    });
-    expect(searched(missed, { of: specs, what: 'deploy-gate specs' })).toEqual(
-      [],
-    );
+    // today, so the planted forms below are what this check runs on.
+    expect(
+      stringTextsIn(parseSource(source)).filter(startsPrefixed),
+      `strings the parse tree of ${file} holds under a locale prefix`,
+    ).toEqual([]);
   });
 
   it.each([
