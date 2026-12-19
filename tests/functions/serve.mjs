@@ -11,7 +11,6 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { LOCAL_SETTINGS_ENV } from '../../cloudflare.config.ts';
 import {
-  DEV_PASS_SECRET_YAWELO,
   MODE,
   TEST_PASS_KEYS_ENV,
   PERSIST,
@@ -75,8 +74,6 @@ const LOCAL_SETTINGS = {
   // #872: the limits on, at their defaults, so every report below runs
   // the counting batch on real D1.
   REPORT_LIMITS: 'on',
-  // #1192: Yawelo Idle's dev-pass secret only; ShyTalk's stays unset.
-  DEV_PASS_SECRET_YAWELO,
 };
 writeFileSync(
   DEV_VARS,

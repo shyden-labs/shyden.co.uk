@@ -17,9 +17,21 @@ import { decodePng } from '../device/ios/png-shrink';
  */
 const FEWEST_COLOURS = 32;
 
-const distinctColours = (image: ReturnType<typeof decodePng>): number => {
+/**
+ * How many colours the picture holds, counted no further than `enough`: a
+ * whole 1200x630 count cost more than the decode, and on a busy machine took
+ * the test close to its 1 s limit (#1349).
+ */
+const distinctColours = (
+  image: ReturnType<typeof decodePng>,
+  enough: number,
+): number => {
   const seen = new Set<number>();
-  for (let i = 0; i < image.pixels.length; i += image.channels)
+  for (
+    let i = 0;
+    i < image.pixels.length && seen.size < enough;
+    i += image.channels
+  )
     seen.add(
       (itemAt(image.pixels, i) << 16) |
         (itemAt(image.pixels, i + 1) << 8) |
@@ -43,7 +55,7 @@ describe('every page has a link preview that shows it (#1158)', () => {
       PREVIEW_WIDTH,
       PREVIEW_HEIGHT,
     ]);
-    expect(distinctColours(decoded)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
+    expect(distinctColours(decoded, FEWEST_COLOURS)).toBe(FEWEST_COLOURS);
   });
 
   it('the flat placeholder it replaced is gone', () => {

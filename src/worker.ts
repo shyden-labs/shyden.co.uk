@@ -3,8 +3,7 @@
  * Cloudflare adapter with our own entry). Every request meets the gate first
  * (`src/lib/edge/gate.ts`), which runs before static assets
  * (`assets.runWorkerFirst` in cloudflare.config.ts). Past it, Astro's handler
- * serves the built pages and the on-demand endpoints (`src/pages/api/report/`,
- * `src/pages/go/`).
+ * serves the built pages and the on-demand endpoints (`src/pages/api/report/`).
  */
 import { handle } from '@astrojs/cloudflare/handler';
 import { runGate } from './lib/edge/gate.ts';
