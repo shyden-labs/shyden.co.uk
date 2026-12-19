@@ -61,6 +61,10 @@ export const REPORT = {
   ],
 };
 
+/** A spec's file where it has one: a report leaves the key out, never `undefined`. */
+const fileOf = (file: string | undefined) =>
+  file === undefined ? {} : { file };
+
 /** A json report with one result per entry, grouped by journey. */
 export const reportOf = (
   results: {
@@ -76,7 +80,7 @@ export const reportOf = (
     {
       specs: [...new Set(results.map((r) => r.journey))].map((title) => ({
         title,
-        file: results.find((r) => r.journey === title)?.file,
+        ...fileOf(results.find((r) => r.journey === title)?.file),
         tests: results
           .filter((r) => r.journey === title)
           .map((r) => ({

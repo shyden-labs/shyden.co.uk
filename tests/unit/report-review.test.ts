@@ -107,6 +107,12 @@ describe('a stored row is checked before it is printed (AC2)', () => {
     });
   });
 
+  it('refuses a SELECT that did not succeed, so no review reads as empty', () => {
+    expect(() => reportRows([{ success: false, results: [] }])).toThrow(
+      /the SELECT did not succeed: .*false/,
+    );
+  });
+
   // Stand-in (#822): one refusal of a row it cannot trust. Order, the empty
   // table and every other refusal are the logs suite's.
   it('stand-in: refuses a row missing a column, naming it', () => {

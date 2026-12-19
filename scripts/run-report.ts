@@ -5,32 +5,32 @@
  */
 
 export interface ReportResult {
-  status?: string | undefined;
-  workerIndex?: number | undefined;
-  startTime?: string | undefined;
-  duration?: number | undefined;
+  status?: string;
+  workerIndex?: number;
+  startTime?: string;
+  duration?: number;
   attachments?: readonly { name: string; path?: string }[];
 }
 
 export interface ReportTest {
   projectName: string;
-  status?: string | undefined;
-  expectedStatus?: string | undefined;
-  results?: readonly ReportResult[] | undefined;
+  status?: string;
+  expectedStatus?: string;
+  results?: readonly ReportResult[];
 }
 
 export interface ReportSpec {
-  title?: string | undefined;
-  file?: string | undefined;
-  line?: number | undefined;
-  tests?: readonly ReportTest[] | undefined;
+  title?: string;
+  file?: string;
+  line?: number;
+  tests?: readonly ReportTest[];
 }
 
 export interface ReportSuite {
-  title?: string | undefined;
-  file?: string | undefined;
-  specs?: readonly ReportSpec[] | undefined;
-  suites?: readonly ReportSuite[] | undefined;
+  title?: string;
+  file?: string;
+  specs?: readonly ReportSpec[];
+  suites?: readonly ReportSuite[];
 }
 
 export interface Report {
@@ -38,13 +38,13 @@ export interface Report {
   stats?: {
     /** Judged before it is trusted: a page is dated by it. */
     startTime?: unknown;
-    duration?: number | undefined;
-    expected?: number | undefined;
-    unexpected?: number | undefined;
-    flaky?: number | undefined;
-    skipped?: number | undefined;
+    duration?: number;
+    expected?: number;
+    unexpected?: number;
+    flaky?: number;
+    skipped?: number;
   };
-  suites?: readonly ReportSuite[] | undefined;
+  suites?: readonly ReportSuite[];
   config?: {
     projects?: readonly { name: string; metadata?: Record<string, unknown> }[];
   };
@@ -54,9 +54,9 @@ export interface Report {
 export interface Navigation {
   project: string;
   test: string;
-  file?: string | undefined;
+  file?: string;
   durationMs: number;
-  errored?: boolean | undefined;
+  errored?: boolean;
 }
 
 /** One screenshot, as `tests/e2e/evidence.ts` writes its manifest row. */
@@ -71,10 +71,10 @@ export interface Capture {
 
 /** The words an evidence page is given, its checks still to be judged. */
 export interface PageContent {
-  title?: string | undefined;
-  eyebrow?: string | undefined;
-  headline?: string | undefined;
-  lede?: string | undefined;
+  title?: string;
+  eyebrow?: string;
+  headline?: string;
+  lede?: string;
   ids?: readonly { label: string; value: string }[];
   sections?: readonly { heading: string; body?: string; html?: string }[];
   mutations?: readonly {
@@ -85,6 +85,6 @@ export interface PageContent {
   }[];
   checks?: unknown;
   signoff?: { lede?: string; approve?: string };
-  signoffKey?: string | undefined;
-  notCovered?: string | undefined;
+  signoffKey?: string;
+  notCovered?: string;
 }

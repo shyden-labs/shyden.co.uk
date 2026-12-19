@@ -53,7 +53,8 @@ export const releaseOf = (value) => {
     if (!isWords(file[key])) refuseRelease(`${key} is not words`);
   const { checks, signoff, entries } = file;
   if (!Array.isArray(checks)) refuseRelease('checks is not a list');
-  /** @type {unknown[]} */ (checks).forEach((check, i) => {
+  const listed = /** @type {unknown[]} */ (checks);
+  listed.forEach((check, i) => {
     for (const key of ['id', 'group', 'label'])
       if (
         !isWords(

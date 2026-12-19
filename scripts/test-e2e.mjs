@@ -885,7 +885,8 @@ export function formatTimings(rows) {
     ...rows.map(
       (r) =>
         `| ${r.project} | ${r.count} | ${r.p50} | ${r.p90} | ${r.max} | ` +
-        `${r.slowest.map((t) => `${t.title} (${t.ms}ms)`).join('; ')} |`,
+        r.slowest.map((t) => `${t.title} (${t.ms}ms)`).join('; ') +
+        ' |',
     ),
     '',
     `Durations in ms. Playwright's default per-test budget is ${TEST_BUDGET_MS}ms ` +
@@ -963,7 +964,8 @@ export function formatNavTimings(rows) {
       (r) =>
         `| ${r.project} | ${r.count} | ${r.medianMs} | ${r.p95Ms} | ${r.maxMs} | ` +
         `${r.erroredCount} | ` +
-        `${r.slowest.map((n) => `${n.test} (${n.durationMs}ms)`).join('; ')} |`,
+        r.slowest.map((n) => `${n.test} (${n.durationMs}ms)`).join('; ') +
+        ' |',
     ),
     '',
     `Durations in ms, per \`page.goto\`. The per-test budget is ${TEST_BUDGET_MS}ms ` +

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { jsonFrom, listingShape } from '../../scripts/build-evidence-page.mjs';
+import {
+  flattenReport,
+  jsonFrom,
+  listingShape,
+} from '../../scripts/build-evidence-page.mjs';
 
 /**
  * #1275, SonarCloud's S8689: a refusal is printed to the log, so it names the
@@ -39,6 +43,45 @@ describe('a refusal never prints what the file holds', () => {
       'true or false',
       'a string',
       'a list whose item 1 is a number',
+    ]);
+  });
+});
+
+describe('flattenReport reads each result with the recording it made', () => {
+  it('names the video alone, and none where the result made none', () => {
+    const result = (attachments: { name: string; path: string }[]) => ({
+      status: 'passed',
+      duration: 5,
+      attachments,
+    });
+    const rows = flattenReport({
+      suites: [
+        {
+          title: 'a.spec.ts',
+          file: 'a.spec.ts',
+          specs: [
+            {
+              title: 'a journey',
+              tests: [
+                {
+                  projectName: 'chromium',
+                  results: [
+                    result([
+                      { name: 'screenshot', path: 'shot.png' },
+                      { name: 'video', path: 'take.webm' },
+                    ]),
+                  ],
+                },
+                { projectName: 'firefox', results: [result([])] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows.map(({ project, video }) => [project, video])).toEqual([
+      ['chromium', 'take.webm'],
+      ['firefox', undefined],
     ]);
   });
 });

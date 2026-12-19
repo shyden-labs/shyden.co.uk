@@ -751,11 +751,17 @@ const videoKey = (id, engine) => `${id}|${engine}`;
 const sizeAttrs = (d) => (d ? ` width="${d.w}" height="${d.h}"` : '');
 
 /**
+ * How long a result took, or a dash where the engine ran none.
+ * @param {{ duration?: number | undefined } | null | undefined} r
+ */
+const tookOf = (r) => (r ? `${String(r.duration)}ms` : '&mdash;');
+
+/**
  * One engine's cell in the engine matrix.
  * @param {{ status?: string | undefined, duration?: number | undefined } | undefined} r
  */
 const matrixCell = (r) =>
-  `<td>${dot(r)} <span class="mono dim">${r ? `${String(r.duration)}ms` : '&mdash;'}</span></td>`;
+  `<td>${dot(r)} <span class="mono dim">${tookOf(r)}</span></td>`;
 
 /**
  * One journey's row in the engine matrix.
@@ -891,7 +897,7 @@ export const renderEvidencePage = ({
       <h3>${esc(j.title)}</h3>
       <p class="j-meta"><span class="mono">${j.assertions.length}</span> assertions &times;
         <span class="mono">${engines.length}</span> engines &middot;
-        ${j.results.map((r, k) => `<span class="eng">${dot(r)}<span class="mono">${esc(engines[k])}</span> <span class="mono dim">${r ? `${String(r.duration)}ms` : '&mdash;'}</span></span>`).join('')}
+        ${j.results.map((r, k) => `<span class="eng">${dot(r)}<span class="mono">${esc(engines[k])}</span> <span class="mono dim">${tookOf(r)}</span></span>`).join('')}
       </p>
     </div>
   </header>

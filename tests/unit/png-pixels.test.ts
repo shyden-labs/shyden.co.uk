@@ -55,6 +55,11 @@ describe('decodePng reads the pixels an encoder wrote', () => {
     ).toEqual(Buffer.from(pixels));
   });
 
+  it('refuses a row filter the format does not have, naming it', () => {
+    const png = pngOf({ width, height, pixels, filters: [0, 9 as Filter] });
+    expect(() => decodePng(png)).toThrow('unknown PNG row filter 9');
+  });
+
   it('reads four channels from an RGBA image', () => {
     const rgba = Uint8Array.from(
       { length: 2 * 2 * 4 },
