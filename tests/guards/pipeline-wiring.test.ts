@@ -1303,7 +1303,7 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
     const all = jobs();
     const job = itemAt(all, 'sonarcloud');
     expect(job, 'a sonarcloud job in ci.yml').toBeDefined();
-    expect(needsOf(job)).toContain('coverage');
+    expect(needsOf(job)).toContain('joined-coverage');
     expect(job.if).toBe(itemAt(all, 'coverage').if);
     const steps = job.steps;
     expect(
@@ -1426,11 +1426,76 @@ describe('every pull request is scanned by SonarCloud and fails on its gate (#85
     ).toEqual([['read', 'read']]);
   });
 
+  it('the browser coverage job measures the page scripts in shards, with no secret, and hands over a report alone (#901)', () => {
+    const job = itemAt(jobs(), 'browser-coverage') as Job & {
+      strategy?: { 'fail-fast'?: unknown; matrix?: { shard?: unknown[] } };
+    };
+    expect(JSON.stringify(job), 'a secret in the job').not.toMatch(/secrets\./);
+    expect(job.strategy?.['fail-fast']).toBe(false);
+    expect(job.strategy?.matrix?.shard?.length).toBeGreaterThan(1);
+    const steps = job.steps;
+    const run = stepIndex(
+      steps,
+      (s) =>
+        /playwright test --config=playwright\.coverage\.config\.ts --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/.test(
+          s.run ?? '',
+        ),
+      'the Chromium tests on the coverage build, one shard each',
+    );
+    const convert = stepIndex(
+      steps,
+      (s) =>
+        s.run?.trim() ===
+        'node scripts/browser-coverage.ts coverage/browser coverage/browser.lcov',
+      'the recordings turned into a report',
+    );
+    const upload = stepIndex(
+      steps,
+      (s) =>
+        s.with?.path === 'coverage/browser.lcov' &&
+        s.with['if-no-files-found'] === 'error',
+      'the upload of the report',
+    );
+    expect([run, convert, upload]).toEqual(
+      [run, convert, upload].sort((a, b) => a - b),
+    );
+  });
+
+  it('SonarCloud reads the unit and browser reports joined, each having succeeded (#901)', () => {
+    const all = jobs();
+    const job = itemAt(all, 'joined-coverage');
+    expect(needsOf(job)).toEqual(
+      expect.arrayContaining(['coverage', 'browser-coverage']),
+    );
+    expect(job.if).toBe(itemAt(all, 'coverage').if);
+    stepIndex(
+      job.steps,
+      (s) =>
+        s.run?.trim() ===
+        'node scripts/join-lcov.ts coverage/lcov.info reports/unit-lcov/lcov.info reports/browser-lcov-*/browser.lcov',
+      'the join of the unit report and every shard’s',
+    );
+    const handed = job.steps.find((s) => s.with?.path === 'coverage/lcov.info');
+    const read = itemAt(all, 'sonarcloud').steps.find((s) =>
+      s.uses?.startsWith('actions/download-artifact@'),
+    );
+    expect(handed?.with?.name, 'the joined report is uploaded').toBe('lcov');
+    expect(read?.with?.name, 'the report SonarCloud reads').toBe('lcov');
+    expect(
+      itemAt(all, 'coverage').steps.map((s) => s.with?.name),
+      'the unit report keeps its own name',
+    ).toContain('unit-lcov');
+  });
+
   it('build-and-test needs the sonarcloud job, and a docs-only pull request skips it with the coverage it reads', async () => {
     expect(needsOf(itemAt(jobs(), 'build-and-test'))).toContain('sonarcloud');
     const { SKIPPED_WHEN_DOCS_ONLY } =
       await import('../../scripts/docs-only.mjs');
     expect(SKIPPED_WHEN_DOCS_ONLY).toContain('sonarcloud');
+    for (const job of ['browser-coverage', 'joined-coverage']) {
+      expect(needsOf(itemAt(jobs(), 'build-and-test'))).toContain(job);
+      expect(SKIPPED_WHEN_DOCS_ONLY).toContain(job);
+    }
   });
 
   it('the unit coverage run writes the lcov file the scan reads, and no HTML report for `astro check` to read', () => {
