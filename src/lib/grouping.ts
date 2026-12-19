@@ -730,10 +730,16 @@ function assign(
   adj: Set<number>[], // conflicts BETWEEN BLOCKS
   nodeCap: number,
 ): { groups: number[][] | null; gaveUp: boolean } {
-  const groups: number[][] = sizes.map(() => []); // holds block indices
+  // One seat per group: its room, how full it is, and the block indices in it.
+  // Walked as objects, not looked up by index, because this is the search's
+  // innermost loop and a checked lookup there doubled its time (#1460).
+  const seats = sizes.map((room) => ({
+    room,
+    filled: 0,
+    held: [] as number[],
+  }));
   let nodes = 0;
   let gaveUp = false;
-  const filled = sizes.map(() => 0);
 
   const place = (idx: number): boolean => {
     if (idx === order.length) return true;
@@ -745,22 +751,22 @@ function assign(
     }
     const b = itemAt(order, idx);
     const size = itemAt(blocks, b).length;
+    const conflicts = itemAt(adj, b);
 
-    for (let g = 0; g < groups.length; g++) {
-      if (itemAt(filled, g) + size > itemAt(sizes, g)) continue;
-      if (itemAt(groups, g).some((other) => itemAt(adj, b).has(other)))
-        continue;
-      itemAt(groups, g).push(b);
-      filled[g] = itemAt(filled, g) + size;
+    for (const seat of seats) {
+      if (seat.filled + size > seat.room) continue;
+      if (seat.held.some((other) => conflicts.has(other))) continue;
+      seat.held.push(b);
+      seat.filled += size;
       if (place(idx + 1)) return true;
-      itemAt(groups, g).pop();
-      filled[g] = itemAt(filled, g) - size;
+      seat.held.pop();
+      seat.filled -= size;
     }
     return false;
   };
 
   const placed = place(0);
-  return { groups: placed ? groups : null, gaveUp };
+  return { groups: placed ? seats.map(({ held }) => held) : null, gaveUp };
 }
 
 /**
