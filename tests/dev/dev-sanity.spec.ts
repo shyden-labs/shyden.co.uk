@@ -376,7 +376,7 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
         form.getByLabel(inLocale(english), { exact: true });
       await typeInto(field('Email'), address);
       await typeInto(field('Subject'), `Language check ${locale}`);
-      await chooseOption(field('Category'), 'question');
+      await chooseOption(selectNamed(form, inLocale('Category')), 'question');
       await typeInto(field('Message'), `Language check ${locale} ${started}`);
       await tapOn(
         form.getByRole('button', { name: inLocale('Send'), exact: true }),
