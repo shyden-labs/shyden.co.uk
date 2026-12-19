@@ -52,11 +52,12 @@ function wroteBeforeKilled(error: unknown): boolean {
   if (!(cause instanceof Error)) return false;
   const { status, stdout } = cause as Error & {
     status?: number;
-    stdout?: unknown;
+    stdout?: string | Buffer | null;
   };
   return (
     status === KILLED &&
-    String(stdout ?? '')
+    (stdout ?? '')
+      .toString()
       .split('\n')
       .some((line) => line.trim() === `UI hierchary dumped to: ${DUMP_FILE}`)
   );

@@ -102,7 +102,7 @@ test('the sitemap lists the two privacy pages as each other’s alternates, and 
     .map((body) => ({
       loc: itemAt(/<loc>([^<]*)<\/loc>/.exec(body) ?? [], 1),
       alternates: [...body.matchAll(/hreflang="([^"]+)"\s+href="([^"]+)"/g)]
-        .map(([, lang, href]) => `${lang} ${href}`)
+        .map(([, lang, href]) => `${String(lang)} ${String(href)}`)
         // The integration writes them in no meaningful order.
         .sort(),
     }));

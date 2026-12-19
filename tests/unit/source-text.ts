@@ -347,7 +347,7 @@ function scanCss(source: string): { code: string; comments: string[] } {
   let quote: string | null = null;
 
   while (i < source.length) {
-    const ch = source[i];
+    const ch = itemAt(source, i);
 
     if (quote !== null) {
       code += ch;
@@ -400,7 +400,7 @@ export function withoutSqlComments(source: string): string {
   let quote: string | null = null;
 
   while (i < source.length) {
-    const ch = source[i];
+    const ch = itemAt(source, i);
 
     if (quote !== null) {
       code += ch;

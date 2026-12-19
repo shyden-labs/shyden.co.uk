@@ -312,7 +312,9 @@ describe('spendWithin: the ledger is read again before every request (AC2)', () 
         { ok: true, body: 'second' },
       ]).ask,
       (batch, body) => {
-        accepted.push(`${batch.id}:${String(body)}:${ledgerOn(disk)[DAY]}`);
+        accepted.push(
+          `${batch.id}:${String(body)}:${String(ledgerOn(disk)[DAY])}`,
+        );
       },
     );
     expect(accepted).toEqual(['a:first:10', 'b:second:30']);

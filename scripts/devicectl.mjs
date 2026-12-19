@@ -161,7 +161,7 @@ export function pickIphone(raw, udid) {
   const osVersion = chosen.deviceProperties?.osVersionNumber;
   if (typeof name !== 'string' || typeof osVersion !== 'string') {
     return {
-      absence: `expected the iPhone ${chosen.hardwareProperties.udid} to report deviceProperties.name and .osVersionNumber -- got ${JSON.stringify(chosen)}`,
+      absence: `expected the iPhone ${String(chosen.hardwareProperties.udid)} to report deviceProperties.name and .osVersionNumber -- got ${JSON.stringify(chosen)}`,
     };
   }
   return { device: { udid: chosen.hardwareProperties.udid, name, osVersion } };

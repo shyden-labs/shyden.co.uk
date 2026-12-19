@@ -58,7 +58,8 @@ export const HOMEPAGE_WIDTH_CHECKS: readonly PageCheck[] = [
         return [label, ...label.querySelectorAll('*')].map((el) => {
           const r = el.getBoundingClientRect();
           return {
-            what: el.tagName.toLowerCase() + '.' + el.getAttribute('class'),
+            what:
+              el.tagName.toLowerCase() + '.' + String(el.getAttribute('class')),
             ok:
               r.left >= band.left - 0.5 &&
               r.right <= band.right + 0.5 &&

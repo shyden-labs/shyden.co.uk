@@ -304,7 +304,10 @@ describe('the release-cut status', () => {
         status: { state: 'success', description: 'sound' },
       },
       (url, init) => {
-        calls.push({ url: String(url), init: init ?? {} });
+        calls.push({
+          url: url instanceof Request ? url.url : String(url),
+          init: init ?? {},
+        });
         return Promise.resolve(new Response('{}', { status: 201 }));
       },
     );
@@ -313,7 +316,7 @@ describe('the release-cut status', () => {
         url,
         method: init.method,
         headers: init.headers,
-        body: JSON.parse(String(init.body)),
+        body: JSON.parse(init.body as string) as unknown,
       })),
     ).toEqual([
       {

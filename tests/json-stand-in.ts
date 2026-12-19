@@ -48,7 +48,7 @@ export const standIn = () => {
     async start() {
       server = createServer((request, response) => {
         let body = '';
-        request.on('data', (chunk) => (body += chunk));
+        request.on('data', (chunk: Buffer) => (body += chunk.toString()));
         request.on('end', () => {
           const got = {
             method: request.method ?? '',
@@ -118,8 +118,8 @@ export const runScript = (
       ...(cwd === undefined ? {} : { cwd }),
     });
     let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
     child.on('close', (code) => {
       resolve({ code, out });
     });

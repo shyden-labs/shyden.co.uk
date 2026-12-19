@@ -30,7 +30,7 @@ function ask(port: number, words: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1', () => socket.write(words));
     let heard = '';
-    socket.on('data', (data) => (heard += data));
+    socket.on('data', (data: Buffer) => (heard += data.toString()));
     socket.on('end', () => {
       resolve(heard);
     });

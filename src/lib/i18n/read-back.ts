@@ -330,7 +330,10 @@ export function googleRefusal(
   const reasons = [
     ...(Array.isArray(error.errors) ? error.errors : []),
     ...(Array.isArray(error.details) ? error.details : []),
-  ].map((entry) => String(record(entry).reason ?? ''));
+  ].map((entry) => {
+    const { reason } = record(entry);
+    return typeof reason === 'string' ? reason : '';
+  });
   const quota =
     status === 429 ||
     error.status === 'RESOURCE_EXHAUSTED' ||
@@ -476,7 +479,9 @@ export function readingPlan(
     if (sendable(text) === '' || text in store.readings[locale] || seen.has(id))
       return [];
     seen.add(id);
-    return [{ locale, text, chars: [...googleHtml(text)].length, blocks }];
+    return [
+      { locale, text, chars: Array.from(googleHtml(text)).length, blocks },
+    ];
   });
 }
 

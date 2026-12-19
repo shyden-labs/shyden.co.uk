@@ -73,7 +73,10 @@ export function targetOf(args: readonly unknown[]): {
     return { host: first, port: '', local: true };
   return {
     host: typeof second === 'string' ? second : 'localhost',
-    port: String(first ?? ''),
+    port:
+      typeof first === 'number' || typeof first === 'string'
+        ? String(first)
+        : '',
     local: false,
   };
 }

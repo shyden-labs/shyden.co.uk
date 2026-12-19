@@ -98,13 +98,15 @@ function leafFindings(
     type !== undefined &&
     !(type === actual || (type === 'number' && actual === 'integer'))
   )
-    return [`${at}: ${actual}, the spec says ${String(type)}`];
+    return [
+      `${at}: ${actual}, the spec says ${typeof type === 'string' ? type : JSON.stringify(type)}`,
+    ];
   const found: string[] = [];
   if (Array.isArray(schema.enum) && !schema.enum.includes(value))
     found.push(`${at}: ${JSON.stringify(value)} is not in the enum`);
   if (typeof value === 'string') {
     // JSON Schema counts characters (code points), not UTF-16 units.
-    const length = [...value].length;
+    const length = Array.from(value).length;
     if (typeof schema.maxLength === 'number' && length > schema.maxLength)
       found.push(
         `${at}: ${length} characters, the spec allows at most ${schema.maxLength}`,

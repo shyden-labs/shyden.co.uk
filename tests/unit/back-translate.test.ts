@@ -584,7 +584,7 @@ describe('engineName: the engine the Dockerfile builds, unless a run names one',
     expect(from, 'the Dockerfile has a FROM line').toBeDefined();
     const tag = itemAt(from.split(':'), 1).split('@')[0];
     expect(tag).toMatch(/^v\d+\.\d+\.\d+$/);
-    expect(engineName({}, dockerfile)).toBe(`LibreTranslate ${tag}`);
+    expect(engineName({}, dockerfile)).toBe(`LibreTranslate ${String(tag)}`);
   });
 });
 

@@ -416,7 +416,9 @@ describe('matching a quote (spec 5)', () => {
     const at = itemAt(
       nonEmpty(
         [...clusters.keys()].filter(
-          (i) => i < clusters.length - 1 && [...itemAt(clusters, i)].length > 1,
+          (i) =>
+            i < clusters.length - 1 &&
+            Array.from(itemAt(clusters, i)).length > 1,
         ),
         'multi-code-point Thai clusters with a successor',
       ),
@@ -457,7 +459,7 @@ describe('matching a quote (spec 5)', () => {
     );
     expect(
       matchingKeys(
-        `${form.runs[0]}30${form.runs[1]}`,
+        `${itemAt(form.runs, 0)}30${itemAt(form.runs, 1)}`,
         'classroom-groups',
         'vi',
       ),

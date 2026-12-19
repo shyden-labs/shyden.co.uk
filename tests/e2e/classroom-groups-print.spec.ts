@@ -142,7 +142,7 @@ test.describe('the print panel', () => {
 
     await setCheckedOn(panel(page).getByLabel('Class list'));
     const stored = await page.evaluate(() =>
-      JSON.stringify({ ...localStorage }),
+      JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
     );
     expect.soft(stored).not.toContain('7B');
     // The exact list is asserted HERE and nowhere earlier. Stage 2

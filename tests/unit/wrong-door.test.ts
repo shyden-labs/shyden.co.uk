@@ -68,7 +68,7 @@ describe('a pass for another door is refused by dev.shyden.co.uk (#1262)', () =>
       Origin: 'https://dev-signin.shyden.co.uk',
       'Content-Type': 'application/x-www-form-urlencoded',
     });
-    expect(String(calls[1]?.init.body)).toBe(
+    expect(String(calls[1]?.init.body as URLSearchParams)).toBe(
       new URLSearchParams({ pass: PASS, back: '/' }).toString(),
     );
   });

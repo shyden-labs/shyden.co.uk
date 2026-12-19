@@ -105,7 +105,7 @@ const layersOf = (value: string): string[] => {
   const layers: string[] = [];
   let depth = 0;
   let start = 0;
-  [...value].forEach((ch, i) => {
+  Array.from(value).forEach((ch, i) => {
     if (ch === '(') depth++;
     else if (ch === ')') depth--;
     else if (ch === ',' && depth === 0) {

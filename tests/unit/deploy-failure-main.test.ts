@@ -83,7 +83,9 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
         asked.push({
           at,
           body:
-            init.body === undefined ? undefined : JSON.parse(String(init.body)),
+            init.body === undefined
+              ? undefined
+              : (JSON.parse(init.body as string) as unknown),
           auth: itemAt(headers, 'authorization'),
         });
         const reply = routes[at];

@@ -103,7 +103,7 @@ export async function verifyAccessJwt(token, { teamDomain, aud, now, keys }) {
       'RSASSA-PKCS1-v1_5',
       key,
       base64urlBytes(itemAt(parts, 2)),
-      new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+      new TextEncoder().encode(`${itemAt(parts, 0)}.${itemAt(parts, 1)}`),
     );
     if (!signed) return false;
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];

@@ -914,7 +914,7 @@ test.describe('review findings — import', () => {
     // Make the read fail the way a moved or un-materialised cloud file
     // does, once. The second attempt is a real read.
     await page.evaluate(() => {
-      const original = File.prototype.text;
+      const original = Reflect.get(File.prototype, 'text');
       let failed = false;
       File.prototype.text = function () {
         if (failed) return original.call(this);

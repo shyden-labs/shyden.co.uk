@@ -1078,7 +1078,7 @@ function screenTimeCrashNote(report) {
               typeof m === 'string' && m.includes(SCREEN_TIME_CRASH),
           )
         )
-          crashed.push(`[${test.projectName}] ${spec.title}`);
+          crashed.push(`[${String(test.projectName)}] ${String(spec.title)}`);
       }
     }
     for (const child of suite?.suites ?? []) walk(child);
@@ -1665,7 +1665,7 @@ function cleanupAdbTunnels(groupNames) {
 
 // ── reporting ────────────────────────────────────────────────────────────
 
-/** @param {unknown} value */
+/** @param {string | number | null | undefined} value */
 function cell(value) {
   return value === null || value === undefined ? '-' : String(value);
 }
@@ -1715,8 +1715,10 @@ function printSummaryTable(groups, totalDurationMs) {
   if (notes.length > 0) {
     process.stdout.write('\nNotes:\n');
     for (const g of notes) {
-      if (g.reason) process.stdout.write(`  - ${g.name}: ${g.reason}\n`);
-      if (g.modeNote) process.stdout.write(`  - ${g.name}: ${g.modeNote}\n`);
+      if (g.reason)
+        process.stdout.write(`  - ${String(g.name)}: ${String(g.reason)}\n`);
+      if (g.modeNote)
+        process.stdout.write(`  - ${String(g.name)}: ${String(g.modeNote)}\n`);
     }
   }
   process.stdout.write('\n');
@@ -1991,7 +1993,7 @@ async function main() {
     const build = await runTagged('build', buildCmd.command, buildCmd.args);
     if (build.code !== 0) {
       throw new Error(
-        `\`npm run build\` exited with code ${build.code} -- aborting the whole run.`,
+        `\`npm run build\` exited with code ${String(build.code)} -- aborting the whole run.`,
       );
     }
 

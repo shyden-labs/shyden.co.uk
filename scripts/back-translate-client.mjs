@@ -47,7 +47,7 @@ export async function call(url, init = {}) {
     const reason =
       body && typeof body.error === 'string' ? body.error : text.slice(0, 200);
     throw new Error(
-      `${init.method ?? 'GET'} ${url} answered ${response.status}: ${reason}`,
+      `${init.method ?? 'GET'} ${url} answered ${response.status}: ${String(reason)}`,
     );
   }
   if (body === undefined)

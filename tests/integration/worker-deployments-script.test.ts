@@ -57,7 +57,7 @@ beforeAll(async () => {
   ): Promise<void> => {
     const key = `${String(request.method)} ${String(request.url)}`;
     let body = '';
-    for await (const chunk of request) body += chunk;
+    for await (const chunk of request) body += (chunk as Buffer).toString();
     received.push({
       method: request.method ?? '',
       url: request.url ?? '',
@@ -107,8 +107,8 @@ const run = (
       },
     });
     let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
     child.on('close', (code) => {
       resolve({ code, out });
     });

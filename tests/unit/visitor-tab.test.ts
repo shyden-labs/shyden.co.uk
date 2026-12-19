@@ -148,9 +148,9 @@ describe('openTabsAsAVisitor', () => {
   it('patches a context once, however many tests ask', async () => {
     const { context } = phoneContext({ tab });
     openTabsAsAVisitor(context);
-    const patched = context.newPage;
+    const patched: unknown = Reflect.get(context, 'newPage');
     openTabsAsAVisitor(context);
-    expect(context.newPage).toBe(patched);
+    expect(Reflect.get(context, 'newPage')).toBe(patched);
     await context.newPage();
     expect(adbCalls).toHaveBeenCalledTimes(1);
   });

@@ -269,7 +269,7 @@ describe('the engine client has one home (AC4)', () => {
   beforeAll(async () => {
     server = createServer((request, response) => {
       let raw = '';
-      request.on('data', (chunk) => (raw += chunk));
+      request.on('data', (chunk: Buffer) => (raw += chunk.toString()));
       request.on('end', () => {
         if (request.method === 'GET' && request.url === '/languages') {
           requests.push({ path: request.url, body: {} });

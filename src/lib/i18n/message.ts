@@ -121,7 +121,7 @@ class Parser {
       text = '';
     };
     while (this.index < this.template.length) {
-      const char = this.template[this.index];
+      const char = itemAt(this.template, this.index);
       if (char === '}') break;
       if (char === '{') {
         flush();
@@ -272,7 +272,11 @@ function joinList(items: readonly string[], locale: string): string {
   if (join === undefined) throw new Error(`no list join for ${locale}`);
   if (items.length <= 1) return items.join('');
   if (items.length === 2) return items.join(join.two);
-  return items.slice(0, -1).join(join.between) + join.last + items.at(-1);
+  return (
+    items.slice(0, -1).join(join.between) +
+    join.last +
+    itemAt(items, items.length - 1)
+  );
 }
 
 const isList = (

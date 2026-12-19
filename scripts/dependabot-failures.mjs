@@ -64,7 +64,7 @@ const errorOf = async (github, run) => {
       : undefined;
     if (typeof failed?.id !== 'number') return { unread: 'no failed job' };
     const errorLine = updateErrorLine(
-      await github.text(`/actions/jobs/${failed.id}/logs`),
+      await github.text(`/actions/jobs/${String(failed.id)}/logs`),
     );
     return errorLine === undefined ? {} : { errorLine };
   } catch (error) {

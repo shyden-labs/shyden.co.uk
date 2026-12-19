@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ const git = (args: readonly string[], input?: string) => {
     env: withoutLocalGit(process.env),
   });
   if (run.error !== undefined)
-    throw new Error(`git ${args[0]} did not run: ${String(run.error)}`);
+    throw new Error(`git ${itemAt(args, 0)} did not run: ${String(run.error)}`);
   return run;
 };
 

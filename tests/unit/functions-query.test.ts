@@ -34,7 +34,10 @@ const ROWS = {
 const answering = (body: unknown, status = 200) => {
   const sent: Array<{ url: string; body: unknown }> = [];
   const fetch = (url: string | URL | Request, init?: RequestInit) => {
-    sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+    sent.push({
+      url: url instanceof Request ? url.url : String(url),
+      body: JSON.parse(init?.body as string) as unknown,
+    });
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   };
   return { fetch: fetch, sent };

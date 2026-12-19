@@ -148,7 +148,9 @@ describe('workersApi makes one request per read, and two for a fall-back', () =>
           url,
           auth: new Headers(init.headers).get('authorization'),
           body:
-            init.body === undefined ? undefined : JSON.parse(String(init.body)),
+            init.body === undefined
+              ? undefined
+              : (JSON.parse(init.body as string) as unknown),
         });
         const next = answers.shift() ?? { status: 500, body: {} };
         return Promise.resolve(

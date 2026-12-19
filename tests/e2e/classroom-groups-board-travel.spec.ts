@@ -306,7 +306,7 @@ const startSampler = async (page: Page) =>
         };
     },
     await page.evaluateHandle<{ measure: typeof measureBoard }>(
-      `({ measure: ${measureBoard} })`,
+      `({ measure: ${measureBoard.toString()} })`,
     ),
   );
 
@@ -364,7 +364,7 @@ type Made = {
 const recordAnimations = (page: Page) =>
   page.evaluate(() => {
     const made: Made[] = [];
-    const original = Element.prototype.animate;
+    const original = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (
       this: Element,
       keyframes: Keyframe[] | PropertyIndexedKeyframes | null,

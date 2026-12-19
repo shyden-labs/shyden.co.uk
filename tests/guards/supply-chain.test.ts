@@ -95,7 +95,7 @@ const subPathRepos = (): [string, Set<string>][] => {
     const ref = text.match(/uses:\s*([^@\s]+)@/)?.[1];
     if (!ref) continue;
     const [owner, repo] = ref.split('/');
-    const key = `${owner}/${repo}`;
+    const key = `${String(owner)}/${String(repo)}`;
     if (!refs.has(key)) refs.set(key, new Set());
     present(refs.get(key), 'refs.get(key)').add(ref);
   }

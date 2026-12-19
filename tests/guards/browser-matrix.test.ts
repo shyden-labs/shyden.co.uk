@@ -768,11 +768,11 @@ describe('no test run retries (#445)', () => {
       for (const file of configs) {
         const loaded = await importConfig(file, env);
         if ((loaded.retries ?? 0) !== 0)
-          retrying.push(`${file}: retries ${String(loaded.retries)}`);
+          retrying.push(`${file}: retries ${JSON.stringify(loaded.retries)}`);
         for (const project of loaded.projects ?? [])
           if ((project.retries ?? 0) !== 0)
             retrying.push(
-              `${file} › ${String(project.name)}: retries ${String(project.retries)}`,
+              `${file} › ${String(project.name)}: retries ${JSON.stringify(project.retries)}`,
             );
       }
       expect(

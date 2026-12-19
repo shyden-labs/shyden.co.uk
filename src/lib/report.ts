@@ -332,7 +332,7 @@ const pointOf = (ch: string): number =>
 
 /** Spec 5's normalisation, applied to the quote and to every form alike. */
 export function normalise(text: string, locale: Locale): string {
-  const folded = [...text.normalize('NFC')]
+  const folded = Array.from(text.normalize('NFC'))
     .filter((ch) => !ZERO_WIDTH.has(pointOf(ch)))
     .map((ch) => {
       const point = pointOf(ch);
@@ -502,7 +502,7 @@ const outcome = (
 
 /** Below U+0020 except TAB and LF, or U+007F–U+009F: nothing a browser form sends. */
 const hasControlCharacter = (text: string): boolean =>
-  [...text].some((ch) => {
+  Array.from(text).some((ch) => {
     const point = pointOf(ch);
     return (
       (point < 0x20 && point !== 0x09 && point !== 0x0a) ||

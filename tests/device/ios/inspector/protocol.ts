@@ -143,7 +143,7 @@ export class PageProtocol {
       return;
     }
     if (outer.method === 'Target.dispatchMessageFromTarget') {
-      const inner = this.parse(String(outer.params?.message ?? ''));
+      const inner = this.parse((outer.params?.message ?? '') as string);
       if (inner === undefined) return;
       if (inner.id !== undefined) this.answers.set(inner.id, inner);
       else if (inner.method) this.dispatch(inner.method, inner.params);

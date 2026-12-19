@@ -588,7 +588,7 @@ describe('RealTapInteraction.select', () => {
   it("opens the menu with a real tap, then taps the option in the phone's own menu and checks the value", async () => {
     let value = 'normal';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    const tap = f.wda.tap;
+    const tap = f.wda.tap.bind(f.wda);
     f.wda.tap = async (point: Point) => {
       await tap(point);
       if (f.taps.length === 2) value = 'skip';

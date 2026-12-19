@@ -1670,7 +1670,10 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           return sides.length
             ? [
                 `group ${i + 1}: ${el.className || el.tagName} (${sides
-                  .map(([side, by]) => `${side} ${(by as number).toFixed(1)}px`)
+                  .map(
+                    ([side, by]) =>
+                      `${String(side)} ${(by as number).toFixed(1)}px`,
+                  )
                   .join(', ')})`,
               ]
             : [];

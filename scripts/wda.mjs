@@ -252,7 +252,7 @@ export async function startWda({
       finish(() => {
         reject(
           new Error(
-            `WebDriverAgent's xcodebuild exited (code ${code}, signal ${signal}) before its ready line; ${
+            `WebDriverAgent's xcodebuild exited (code ${String(code)}, signal ${String(signal)}) before its ready line; ${
               lines.some((line) => AUTOMATION_TIMEOUT.test(line))
                 ? 'the iPhone asked for its passcode to allow UI automation, and nobody entered it in time: start the device run beside the phone'
                 : 'is its signing profile current?'

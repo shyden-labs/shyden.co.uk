@@ -372,8 +372,8 @@ test.describe('homepage content', () => {
           .toBe(home);
         await expect
           .soft(
-            page.locator(`#${fragment}`),
-            `${home}: nav points at #${fragment}, which the page does not render`,
+            page.locator(`#${String(fragment)}`),
+            `${home}: nav points at #${String(fragment)}, which the page does not render`,
           )
           .toHaveCount(1);
       }

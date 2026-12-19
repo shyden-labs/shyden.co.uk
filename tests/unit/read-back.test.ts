@@ -637,7 +637,7 @@ describe('batches: requests of a bounded size, one locale each', () => {
   const item = (locale: 'zh' | 'th', text: string) => ({
     locale,
     text,
-    chars: [...text].length,
+    chars: Array.from(text).length,
     blocks: true,
   });
 
@@ -822,7 +822,7 @@ describe('batches under an allowance', () => {
   const item = (text: string) => ({
     locale: 'zh' as const,
     text,
-    chars: [...text].length,
+    chars: Array.from(text).length,
     blocks: true,
   });
 

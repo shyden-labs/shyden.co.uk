@@ -955,7 +955,7 @@ describe('detectLocale', () => {
     // whether the superseded word counted.
     const [word] = CSV_LOCALES.vi.supersededColumns?.sex ?? [];
     expect(word).toBe('tình dục');
-    expect(detectLocale(`${word},x\nF,1\n`)).toBe('vi');
+    expect(detectLocale(`${String(word)},x\nF,1\n`)).toBe('vi');
   });
 
   it('returns null for an empty file rather than guessing', () => {
@@ -1424,7 +1424,7 @@ describe('an unset dropdown exports as nothing, not as its own column name', () 
       for (const [at, name, shown] of columns)
         if (cells[at] !== '')
           leaked.push(
-            `${locale}: ${name} exported "${cells[at]}" (the screen shows "${shown}")`,
+            `${locale}: ${name} exported "${itemAt(cells, at)}" (the screen shows "${shown}")`,
           );
     }
     expect(searched(leaked, { of: locales, what: 'locales exported' })).toEqual(

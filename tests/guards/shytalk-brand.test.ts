@@ -74,7 +74,7 @@ const spells = (code: string, form: string): boolean => {
   if (form.startsWith('#')) return code.includes(form);
   const [red, green, blue] = form.split(', ');
   return new RegExp(
-    `(?<![\\d.])${red}\\s*[,\\s]\\s*${green}\\s*[,\\s]\\s*${blue}(?![\\d.])`,
+    `(?<![\\d.])${String(red)}\\s*[,\\s]\\s*${String(green)}\\s*[,\\s]\\s*${String(blue)}(?![\\d.])`,
   ).test(code);
 };
 

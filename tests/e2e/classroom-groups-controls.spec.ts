@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { present } from '../../src/lib/present';
 import { chooseOption } from '../real-select';
 import { scrollOver, scrollToOn, setCheckedOn, tapOn } from '../real-touch';
@@ -772,7 +773,9 @@ const howToJourney = async (
   // Only the preference is stored, never class data.
   await typeInto(page.getByLabel(copy.studentsLabel), '12');
   await tapOn(toggle);
-  const stored = await page.evaluate(() => ({ ...localStorage }));
+  const stored = await page.evaluate(() =>
+    Object.fromEntries(Object.entries(localStorage)),
+  );
   expect.soft(Object.values(stored).join(' ')).not.toContain('12');
   expect.soft(Object.keys(stored)).toContain('cg-howto-collapsed');
   // Every key this page writes starts `cg-`, and none of them may carry class
@@ -1034,7 +1037,7 @@ test.describe("the tool's collapsible sections", () => {
       "page.locator('#cg-io').boundingBox()",
     );
     if (wide) {
-      expect(tracks, `${width}px is inside ${media[0]}`).toBe(2);
+      expect(tracks, `${width}px is inside ${itemAt(media, 0)}`).toBe(2);
       expect(b.y).toBeCloseTo(a.y, 0); // same row
       // …and the roster section takes the whole row above them.
       const roster = present(
@@ -1043,7 +1046,7 @@ test.describe("the tool's collapsible sections", () => {
       );
       expect(roster.width).toBeGreaterThan(a.width * 1.8);
     } else {
-      expect(tracks, `${width}px is outside ${media[0]}`).toBe(1);
+      expect(tracks, `${width}px is outside ${itemAt(media, 0)}`).toBe(1);
       expect(b.y).toBeGreaterThan(a.y); // stacked
     }
   };

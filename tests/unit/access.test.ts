@@ -176,7 +176,9 @@ describe('verifyAccessJwt: only a token Access signed for this site, still valid
   it('refuses a payload changed after signing', async () => {
     const [header, , signature] = (await token()).split('.');
     const forged = part({ ...CLAIMS, email: 'someone@example.test' });
-    expect(await verify(`${header}.${forged}.${signature}`)).toBe(false);
+    expect(
+      await verify(`${String(header)}.${forged}.${String(signature)}`),
+    ).toBe(false);
   });
 
   it.each([

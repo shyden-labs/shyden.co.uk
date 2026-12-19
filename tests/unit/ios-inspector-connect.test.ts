@@ -169,7 +169,7 @@ function asked(transports: readonly ScriptedTransport[]): string[] {
         bytes.readUInt32LE(8) === 8;
       const body = decodeWritten(bytes, usbmux ? 'usbmux' : 'length');
       const named = body.MessageType ?? body.Request ?? body.__selector;
-      return `${connection}: ${String(named)}`;
+      return `${connection}: ${named as string}`;
     }),
   );
 }

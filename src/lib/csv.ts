@@ -280,7 +280,7 @@ const readRecord = (text: string, start: number): [string[], number] => {
   let i = start;
   let quoted = false;
   while (i < text.length) {
-    const ch = text[i];
+    const ch = itemAt(text, i);
     if (quoted) {
       if (ch === '"') {
         if (text[i + 1] === '"') {

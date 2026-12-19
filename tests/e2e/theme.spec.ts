@@ -463,10 +463,10 @@ test.describe('the aurora ribbon (#371)', () => {
       expect.soft(drawn.image.match(/radial-gradient/g) ?? []).toHaveLength(3);
       for (const [n, colour] of drawn.colours.entries()) {
         expect
-          .soft(colour, `${theme}: ${TOKENS[n]} resolves to a colour`)
+          .soft(colour, `${theme}: ${itemAt(TOKENS, n)} resolves to a colour`)
           .toMatch(/^rgba?\(/);
         expect
-          .soft(drawn.image, `${theme}: the ribbon paints ${TOKENS[n]}`)
+          .soft(drawn.image, `${theme}: the ribbon paints ${itemAt(TOKENS, n)}`)
           .toContain(colour);
       }
     }

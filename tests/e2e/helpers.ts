@@ -523,12 +523,12 @@ export const holdFirstGrantUntilTheNext = (page: Page) =>
     const race = { answered: 0, exitsAsked: 0 };
     (window as unknown as { __fullscreenRace: typeof race }).__fullscreenRace =
       race;
-    const realExit = Document.prototype.exitFullscreen;
+    const realExit = Reflect.get(Document.prototype, 'exitFullscreen');
     Document.prototype.exitFullscreen = function () {
       race.exitsAsked += 1;
       return realExit.call(this);
     };
-    const real = Element.prototype.requestFullscreen;
+    const real = Reflect.get(Element.prototype, 'requestFullscreen');
     const counted = (answer: Promise<void>) => {
       queueMicrotask(() => {
         const done = () => {
@@ -590,8 +590,8 @@ export const holdTheTidyUpExit = (page: Page) =>
     };
     (window as unknown as { __tidyUpRace: typeof controls }).__tidyUpRace =
       controls;
-    const realRequest = Element.prototype.requestFullscreen;
-    const realExit = Document.prototype.exitFullscreen;
+    const realRequest = Reflect.get(Element.prototype, 'requestFullscreen');
+    const realExit = Reflect.get(Document.prototype, 'exitFullscreen');
     let requests = 0;
     Element.prototype.requestFullscreen = function (options) {
       requests += 1;
@@ -725,8 +725,8 @@ export const resolvedColour = (page: Page, value: string): Promise<string> =>
  */
 export const everywhereItCouldHide = (page: Page) =>
   page.evaluate(() => ({
-    local: JSON.stringify({ ...localStorage }),
-    session: JSON.stringify({ ...sessionStorage }),
+    local: JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
+    session: JSON.stringify(Object.fromEntries(Object.entries(sessionStorage))),
     url: location.href,
     cookies: document.cookie,
   }));

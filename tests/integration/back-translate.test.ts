@@ -189,7 +189,7 @@ describe('scripts/i18n-back-translate.mjs', () => {
     expect(
       [
         ...summary().matchAll(/^<details><summary>(\w+) — (\d+) compared/gm),
-      ].map(([, locale, count]) => `${locale} ${count}`),
+      ].map(([, locale, count]) => `${String(locale)} ${String(count)}`),
     ).toEqual(
       TRANSLATED.map(
         (locale) => `${locale} ${backTranslationUnits(locale).length}`,
