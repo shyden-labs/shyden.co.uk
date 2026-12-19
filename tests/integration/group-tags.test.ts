@@ -40,6 +40,36 @@ const GROUP_ONLY_TESTS: readonly { id: string; tag: string; reason: string }[] =
       tag: 'desktop',
     },
     {
+      // #1125: the Tab walk from a clicked disclosure is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › /: focus walks on from every disclosure that was clicked',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1125: the Tab walk from a clicked disclosure is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › /classroom-groups: focus walks on from every disclosure that was clicked',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1125: the Tab walk from a clicked disclosure is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › /yeetalk-calculators: focus walks on from every disclosure that was clicked',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1125: the Tab walk from a clicked disclosure is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › /support: focus walks on from every disclosure that was clicked',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
+      // #1125: the Tab walk from a clicked disclosure is the subject.
+      id: 'tests/e2e/chrome.spec.ts › header + footer › /api/docs/: focus walks on from every disclosure that was clicked',
+      reason: 'a hardware keyboard: the phones have no Tab key',
+      tag: 'desktop',
+    },
+    {
       // #1369: split from the touch-target test; the phones open and close the menu by tap.
       id: 'tests/e2e/chrome.spec.ts › the header and its menu, at every width › Enter on the menu closes it again',
       reason: 'a hardware keyboard: the phones have no Tab key',
