@@ -331,6 +331,49 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
     },
   );
 
+// SCRATCH, never merged: one real send from each language's page, on one
+// engine, for shyden-labs/shydesk#363.
+for (const locale of LOCALES.filter((l) => l !== 'en'))
+  test(
+    `one real send from the ${locale} support page`,
+    {
+      tag: '@deployed-only',
+      annotation: {
+        type: 'deployed-only',
+        description: 'dev ShyDesk accepts https://dev.shyden.co.uk alone',
+      },
+    },
+    async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'one send per language');
+      test.setTimeout(90_000);
+      const started = Date.now();
+      const address = supportTestAddress(`${locale}-chromium`, started);
+      const answered = page.waitForResponse(/\/embed-text\//);
+      await page.goto(localisePath('/support', locale));
+      const words = (await (await answered).json()) as Record<string, string>;
+      const inLocale = (english: string): string => words[english] ?? '';
+      const form = page.locator('shydesk-support');
+      const field = (english: string) =>
+        form.getByLabel(inLocale(english), { exact: true });
+      await typeInto(field('Email'), address);
+      await typeInto(field('Subject'), `Language check ${locale}`);
+      await chooseOption(field('Category'), 'question');
+      await typeInto(field('Message'), `Language check ${locale} ${started}`);
+      await tapOn(
+        form.getByRole('button', { name: inLocale('Send'), exact: true }),
+      );
+      const pressed = new Date().toISOString();
+      await expect(
+        form.getByText(
+          inLocale('Request sent. Keep this private link to follow it:'),
+        ),
+      ).toBeVisible({ timeout: 30_000 });
+      process.stdout.write(
+        `[363 send] ${locale} ${address} pressed ${pressed} confirmed ${new Date().toISOString()}\n`,
+      );
+    },
+  );
+
 // AC5's other half (#1032): the support form as dev ShyDesk draws it, in its
 // shadow DOM, takes a 44 px touch on every control, adds no sideways scroll
 // at 320 px and paints its text at AA, in the light theme and the dark. The
