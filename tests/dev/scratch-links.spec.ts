@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { tapOn } from '../real-touch';
 import { PASS_COOKIE } from '../../scripts/dev-pass/door.ts';
 
 // SCRATCH, never merged (#1455 AC3): the dev homepage's links to the other
@@ -8,21 +9,12 @@ const TARGETS = [
   { name: 'ShyTalk', host: 'dev.shytalk.app', env: 'PASS_SHYTALK' },
 ];
 
-const DEPLOYED = {
-  tag: '@deployed-only',
-  annotation: {
-    type: 'deployed-only',
-    description: 'it follows links into other live dev sites',
-  },
-};
-
 const follow = async (page: Page, host: string): Promise<Page> => {
   await page.goto('/');
   const link = page.locator(`main a[href^="https://${host}"]`).first();
-  await link.scrollIntoViewIfNeeded();
   const blank = (await link.getAttribute('target')) === '_blank';
   const opened = blank ? page.waitForEvent('popup') : undefined;
-  await link.click();
+  await tapOn(link);
   const landed = opened ? await opened : page;
   await landed.waitForLoadState('domcontentloaded');
   return landed;
@@ -31,7 +23,13 @@ const follow = async (page: Page, host: string): Promise<Page> => {
 for (const { name, host, env } of TARGETS) {
   test(
     `${name}: with no pass the link ends at the sign-in`,
-    DEPLOYED,
+    {
+      tag: '@deployed-only',
+      annotation: {
+        type: 'deployed-only',
+        description: 'it follows links into other live dev sites',
+      },
+    },
     async ({ page }) => {
       const landed = await follow(page, host);
       await expect(landed).toHaveURL(
@@ -42,7 +40,13 @@ for (const { name, host, env } of TARGETS) {
 
   test(
     `${name}: with the sign-in's pass the link arrives on its dev site`,
-    DEPLOYED,
+    {
+      tag: '@deployed-only',
+      annotation: {
+        type: 'deployed-only',
+        description: 'it follows links into other live dev sites',
+      },
+    },
     async ({ page, context }) => {
       const pass = process.env[env];
       if (!pass) throw new Error(`${env} is not set`);
