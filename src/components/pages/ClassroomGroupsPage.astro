@@ -2113,6 +2113,19 @@ const sexWhyText = sexWhy(roster, t);
   .cg-board #cg-tables {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5em), 1fr));
   }
+  /* #1377: the cards in even rows, a shorter last row centred, the set in the
+     middle of the screen. The rule above still answers how many cards fit;
+     board-rows.ts reads that and sets the numbers used here. Screen only, so
+     a sheet printed from the open board keeps its own columns. */
+  @media screen {
+    .cg-board #cg-tables[data-even] {
+      grid-template-columns: repeat(var(--half-columns), minmax(0, 1fr));
+      padding-top: var(--drop, 0);
+    }
+    .cg-board #cg-tables[data-even] > .group {
+      grid-column: var(--first-half, auto) / span 2;
+    }
+  }
   /* …and once the column can hold a name, prefer a word boundary. `anywhere`
      is the page's defence against a long name pushing the layout sideways; on
      the board the column is wide enough that breaking a word is a last
