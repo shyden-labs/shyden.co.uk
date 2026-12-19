@@ -219,22 +219,24 @@ test.describe('header + footer', () => {
           'the menu and the language list at least',
         ).toBeGreaterThan(1);
         for (let i = 0; i < count; i += 1) {
-          // A fresh page each time: an open menu lies over what is below it.
-          if (i > 0) await page.goto(path);
-          const summary = summaries.nth(i);
-          const name = `${i + 1} of ${count}: ${
-            (await summary.getAttribute('aria-label')) ??
-            (await summary.innerText())
-          }`;
-          const before = await summary.evaluate(
-            (el) => (el.parentElement as HTMLDetailsElement).open,
-          );
-          await tapOn(summary);
-          await expect
-            .soft(summary.locator('xpath=..'), name)
-            .toHaveJSProperty('open', !before);
-          await page.keyboard.press(tabKey(browserName));
-          await expect.soft(summary, name).not.toBeFocused();
+          for (const direction of ['forwards', 'backwards'] as const) {
+            // A fresh page each time: an open menu lies over what is below it.
+            await page.goto(path);
+            const summary = summaries.nth(i);
+            const label =
+              (await summary.getAttribute('aria-label')) ??
+              (await summary.innerText());
+            const name = `${i + 1} of ${count}, ${label}, ${direction}`;
+            const before = await summary.evaluate(
+              (el) => (el.parentElement as HTMLDetailsElement).open,
+            );
+            await tapOn(summary);
+            await expect
+              .soft(summary.locator('xpath=..'), name)
+              .toHaveJSProperty('open', !before);
+            await page.keyboard.press(tabKey(browserName, direction));
+            await expect.soft(summary, name).not.toBeFocused();
+          }
         }
       },
     );
