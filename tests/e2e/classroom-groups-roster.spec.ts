@@ -1783,7 +1783,7 @@ test.describe('the roster dropdowns are still reachable by thumb (#249)', () => 
                 : el;
             return {
               what: `${el.tagName.toLowerCase()}[${
-                el.getAttribute('aria-label') ?? el.id ?? '?'
+                el.getAttribute('aria-label') ?? el.id
               }]`,
               height:
                 Math.round(target.getBoundingClientRect().height * 10) / 10,

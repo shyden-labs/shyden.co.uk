@@ -240,7 +240,7 @@ const capturingLines = (file, source) => {
   const functions = new Map();
   /** @type {{ line: number, calls: Set<string> }[]} */
   const tests = [];
-  let tooling = false;
+  let tooling = /** @type {boolean} */ (false);
   /** @param {ts.Node} node */
   const visit = (node) => {
     if (

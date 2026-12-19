@@ -55,8 +55,8 @@ const KNOWN = new Set([
 ]);
 
 export function loadSpec(path: string): OpenApiDoc {
-  const doc = parse(readFileSync(path, 'utf8')) as OpenApiDoc;
-  if (!/^3\.1\./.test(doc?.openapi ?? ''))
+  const doc = parse(readFileSync(path, 'utf8')) as OpenApiDoc | null;
+  if (!doc || !/^3\.1\./.test(doc.openapi))
     throw new Error(`${path}: not OpenAPI 3.1`);
   return doc;
 }
@@ -167,7 +167,7 @@ export function operation(
   path: string,
   method: string,
 ): Operation {
-  const op = doc.paths?.[path]?.[method];
+  const op = doc.paths[path]?.[method];
   if (!op) throw new Error(`the spec has no ${method.toUpperCase()} ${path}`);
   return op;
 }

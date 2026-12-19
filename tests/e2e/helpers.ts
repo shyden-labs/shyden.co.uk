@@ -418,10 +418,7 @@ export const namesByGroup = (root: Locator): Promise<string[][]> =>
     .locator('.group')
     .evaluateAll((cards) =>
       cards.map((card) =>
-        Array.from(
-          card.querySelectorAll('.who'),
-          (who) => who.textContent ?? '',
-        ),
+        Array.from(card.querySelectorAll('.who'), (who) => who.textContent),
       ),
     );
 

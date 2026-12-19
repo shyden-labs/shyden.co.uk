@@ -208,7 +208,7 @@ export function nodeDialer(): Dialer {
           secured.off('error', reject);
           resolve({
             transport: socketTransport(secured),
-            peerDer: secured.getPeerCertificate(true)?.raw,
+            peerDer: secured.getPeerCertificate(true).raw,
           });
         });
       }),

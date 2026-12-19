@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { expectNothingFound, type Reading } from '../unit/spec-scan';
 import ts from 'typescript';
+import { parentOf } from '../parent-of';
 import { parseSource } from '../unit/ast';
 import { callsIn, lineOf } from '../playwright-declarations';
 import { withoutTsComments } from '../unit/source-text';
@@ -34,7 +35,7 @@ const calleeName = ({ expression }: ts.CallExpression): string | undefined =>
 
 /** True when `node` sits inside a variable or function declared with the home's name. */
 const insideHome = (node: ts.Node): boolean => {
-  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+  for (let at = parentOf(node); at; at = parentOf(at)) {
     if (
       (ts.isVariableDeclaration(at) || ts.isFunctionDeclaration(at)) &&
       at.name !== undefined &&

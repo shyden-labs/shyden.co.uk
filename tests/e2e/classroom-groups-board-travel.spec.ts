@@ -165,7 +165,7 @@ const startSampler = (page: Page) =>
       () => (timeline.click ??= since(performance.now())),
       { capture: true },
     );
-    if (PerformanceObserver.supportedEntryTypes?.includes('longtask'))
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask'))
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries())
           timeline.longTasks.push(

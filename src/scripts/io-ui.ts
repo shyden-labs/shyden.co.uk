@@ -569,7 +569,9 @@ export function renderIo(
      * acknowledges receipt" -- what is forgotten is the PENDING HANDOVER,
      * not the teacher's class list, which stays on screen either way.
      */
-    const onMessage = (event: MessageEvent<HandoverMessage>) => {
+    const onMessage = (
+      event: MessageEvent<HandoverMessage | string | null>,
+    ) => {
       if (event.origin !== window.location.origin) return;
       if (event.source !== opened) return;
       const data = event.data;

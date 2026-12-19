@@ -51,7 +51,9 @@ export function treeReading(
         'tests/tree-reading-setup.ts writes it before any test runs.',
     );
   }
-  const reading = parsed as Partial<TreeReading>;
+  const reading = parsed as {
+    [K in keyof TreeReading]?: TreeReading[K] | null;
+  };
   if (
     !Array.isArray(reading.tracked) ||
     !Array.isArray(reading.committable) ||

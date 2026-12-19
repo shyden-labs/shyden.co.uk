@@ -98,6 +98,8 @@ export function renderProjector(
   t: Strings,
   handlers: ProjectorHandlers,
 ): Projector | null {
+  // An older browser may have no fullscreen or no font loading to ask.
+  const maybeDoc = doc as Partial<Document>;
   const board = doc.getElementById('cg-board');
   const bar = doc.getElementById('cg-board-bar');
   const openButton = doc.getElementById('cg-board-open');
@@ -329,7 +331,7 @@ export function renderProjector(
     // into fullscreen on a board that is already `display: none`, leaving
     // the whole page unreachable behind a blank fullscreen surface with no
     // way back but the browser's own.
-    void board
+    void (board as Partial<HTMLElement>)
       .requestFullscreen?.()
       .then(() => {
         // A grant that lands while the board is closed must be UNDONE, not
@@ -338,7 +340,7 @@ export function renderProjector(
         // blank surface.
         if (!open) {
           if (doc.fullscreenElement)
-            void doc.exitFullscreen?.().catch(() => {});
+            void maybeDoc.exitFullscreen?.().catch(() => {});
           return;
         }
         // While a board is open, the grant is that board's, whichever
@@ -369,7 +371,7 @@ export function renderProjector(
       // The late-grant case: already left, but a fullscreen request landed
       // afterwards. Undo just that, and leave the rest alone -- it is
       // already in its closed state.
-      await doc.exitFullscreen?.().catch(() => {});
+      await maybeDoc.exitFullscreen?.().catch(() => {});
       return;
     }
     open = false;
@@ -393,7 +395,7 @@ export function renderProjector(
     // the exception -- the overlay fallback is what the refusal case uses.
     inFullscreen = false;
     if (doc.fullscreenElement) {
-      await doc.exitFullscreen?.().catch(() => {});
+      await maybeDoc.exitFullscreen?.().catch(() => {});
     }
 
     // Back exactly where it came from, before the board is hidden, so the
@@ -478,7 +480,7 @@ export function renderProjector(
   // without any resize, so the verdict `refit` took against the fallback face
   // went stale: `scrolls` stayed on for a sheet that then fitted exactly (#674).
   // Like `resize` above, this stays wired and `refit` ignores it while closed.
-  doc.fonts?.addEventListener('loadingdone', refit);
+  maybeDoc.fonts?.addEventListener('loadingdone', refit);
 
   return {
     setShuffleLabel: (label: string) => {

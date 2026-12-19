@@ -37,5 +37,8 @@
     apply();
     press();
   });
-  os.addEventListener?.('change', press);
+  /** @type {Partial<MediaQueryList>} */ (os).addEventListener?.(
+    'change',
+    press,
+  );
 })();

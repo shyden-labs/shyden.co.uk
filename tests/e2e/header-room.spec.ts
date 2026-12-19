@@ -130,8 +130,7 @@ const headerRow = (page: Page): Promise<Row> =>
         const rects = [plain(el.getBoundingClientRect()), ...texts].filter(
           shows,
         );
-        const name =
-          el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+        const name = el.getAttribute('aria-label') ?? el.textContent.trim();
         return { name, rects, wraps };
       });
     return {

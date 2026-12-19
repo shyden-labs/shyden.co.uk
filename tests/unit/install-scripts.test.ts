@@ -80,7 +80,8 @@ function packagesWithInstallScripts(): string[] {
 }
 
 const allowScripts = (): Record<string, unknown> =>
-  (json('package.json').allowScripts as Record<string, unknown>) ?? {};
+  (json('package.json').allowScripts as Record<string, unknown> | undefined) ??
+  {};
 
 /** `@scope/pkg@1.2.3` -> `@scope/pkg`. */
 const packageName = (key: string): string => key.replace(/(.)@[^@]*$/, '$1');

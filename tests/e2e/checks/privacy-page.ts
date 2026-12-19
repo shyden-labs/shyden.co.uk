@@ -38,7 +38,7 @@ export const PRIVACY_PAGE_CHECKS: readonly PageCheck[] = [
           })
           .map(
             (el) =>
-              `${el.tagName.toLowerCase()}: ${(el.textContent ?? '').slice(0, 40)}`,
+              `${el.tagName.toLowerCase()}: ${el.textContent.slice(0, 40)}`,
           );
       });
       const blocks = page.locator('main article').locator('h1, h2, p, li, a');

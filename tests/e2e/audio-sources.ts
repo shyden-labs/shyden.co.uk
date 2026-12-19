@@ -17,7 +17,8 @@ export const installSourceRecorder = (page: Page) =>
     }
     const w = window as Window & { __cgSources?: Entry[] };
     w.__cgSources = [];
-    const proto = window.AudioScheduledSourceNode?.prototype;
+    const proto = (window as Partial<typeof globalThis>)
+      .AudioScheduledSourceNode?.prototype;
     if (!proto) return;
     const realStart = proto.start;
     const realStop = proto.stop;

@@ -115,9 +115,9 @@ describe('the release content (#362)', () => {
 
   it('renders the change map and the rest as html sections', () => {
     expect(
-      content()?.sections?.map((s: { html?: string }) => typeof s.html),
+      content()?.sections.map((s: { html?: string }) => typeof s.html),
     ).toEqual(['string', 'string']);
-    expect(content()?.sections?.[0]?.html).toContain('#j-a-describe-a-journey');
+    expect(content()?.sections[0]?.html).toContain('#j-a-describe-a-journey');
   });
 
   it.each([['failure'], [null]])(

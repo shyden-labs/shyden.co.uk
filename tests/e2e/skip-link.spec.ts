@@ -60,9 +60,7 @@ test.describe('skip link — WCAG 2.4.1', () => {
             if (el.matches('[data-theme-toggle]')) return 'theme switch';
             if (el.matches('.lang-switch > summary'))
               return 'language switcher';
-            return (
-              el.getAttribute('aria-label') ?? el.textContent?.trim() ?? ''
-            );
+            return el.getAttribute('aria-label') ?? el.textContent.trim();
           }),
       );
       const languages = controls.indexOf('language switcher');

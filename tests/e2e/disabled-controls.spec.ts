@@ -419,8 +419,7 @@ const reasons = async (page: Page): Promise<readonly Reason[]> =>
               // descendant's computed display untouched, so a per-element
               // check reports hidden content as rendered (#17).
               if (target.getClientRects().length === 0) return `${id}=hidden`;
-              if ((target.textContent ?? '').trim() === '')
-                return `${id}=empty`;
+              if (target.textContent.trim() === '') return `${id}=empty`;
               return `${id}=visible`;
             })
             .join(' '),

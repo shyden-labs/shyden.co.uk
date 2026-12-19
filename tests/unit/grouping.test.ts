@@ -647,7 +647,7 @@ describe('buildGroups — the edges of a class size', () => {
     const { groups } = ok(base({ students: 12, random }));
     const all = groups.flat();
     expect(all).toHaveLength(12);
-    expect(all.every((s) => s !== undefined)).toBe(true);
+    expect(all).not.toContain(undefined);
     expect(new Set(all.map((s) => s.number)).size).toBe(12);
   });
 });

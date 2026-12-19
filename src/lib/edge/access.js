@@ -71,7 +71,7 @@ const jsonPart = (text) =>
 
 /**
  * @typedef {{ keys?: (JsonWebKey & { kid?: string })[] }} KeySet
- * @typedef {{ teamDomain: string, aud: string, now: number, keys: KeySet }} AccessCheck
+ * @typedef {{ teamDomain: string, aud: string, now: number, keys: KeySet | null | undefined }} AccessCheck
  */
 
 /**

@@ -1,6 +1,7 @@
 import { itemAt } from '../src/lib/item-at.ts';
 import ts from 'typescript';
 import { codeWithoutLiterals } from './unit/ast';
+import { parentOf } from './parent-of';
 import { withoutTsComments } from './unit/source-text';
 
 /**
@@ -322,7 +323,7 @@ export function enclosingDeclaration(
   node: ts.Node,
   declarations: readonly Declaration[],
 ): Declaration | undefined {
-  for (let at = node.parent; at !== undefined; at = at.parent) {
+  for (let at = parentOf(node); at !== undefined; at = parentOf(at)) {
     const owner = declarations.find(({ body }) => body === at);
     if (owner !== undefined) return owner;
   }

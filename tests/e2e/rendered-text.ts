@@ -39,7 +39,7 @@ export const scan = (text: string) =>
   GLUE_PATTERNS.flatMap(({ source, why }) =>
     [...text.matchAll(new RegExp(source, 'g'))].map((m) => ({
       why,
-      at: m.index ?? 0,
+      at: m.index,
     })),
   );
 

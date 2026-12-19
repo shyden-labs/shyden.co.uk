@@ -144,7 +144,7 @@ describe('the locale metadata table', () => {
 
   it('gives every language a distinct, non-blank short code', () => {
     const codes = MVP_LOCALES.map((l) => LOCALE_METADATA[l].shortName);
-    expect(codes.filter((code) => (code ?? '').trim() !== '')).toHaveLength(5);
+    expect(codes.filter((code) => code.trim() !== '')).toHaveLength(5);
     expect(new Set(codes).size, 'two languages sharing a code').toBe(5);
   });
 

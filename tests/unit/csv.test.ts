@@ -1197,8 +1197,7 @@ describe('a corrected header word keeps old files readable', () => {
     // parser would not accept.
     const accepted = LOCALES.flatMap((locale) =>
       Object.entries(CSV_LOCALES[locale].supersededColumns ?? {}).flatMap(
-        ([column, words]) =>
-          (words ?? []).map((word) => `${locale} ${column} ${word}`),
+        ([column, words]) => words.map((word) => `${locale} ${column} ${word}`),
       ),
     );
     const tested = HEADER_CORRECTIONS.map(

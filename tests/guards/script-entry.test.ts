@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import ts from 'typescript';
+import { parentOf } from '../parent-of';
 import { filesUnder, searched } from '../source-files';
 import { parseFile, parseSource, where } from '../unit/ast';
 import { withoutTsComments } from '../unit/source-text';
@@ -162,7 +163,7 @@ const SHORT_CIRCUIT = new Set([
 const gatesOf = (call: ts.Node): Gate[] => {
   const gates: Gate[] = [];
   let child: ts.Node = call;
-  for (let node = call.parent; node; child = node, node = node.parent) {
+  for (let node = parentOf(call); node; child = node, node = parentOf(node)) {
     if (ts.isIfStatement(node) && child !== node.expression)
       gates.push({
         condition: node.expression,

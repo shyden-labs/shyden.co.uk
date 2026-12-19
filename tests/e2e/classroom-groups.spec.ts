@@ -94,7 +94,9 @@ const installAudioContextCounter = (page: Page) =>
       webkitAudioContext?: typeof AudioContext;
     };
     w.__cgAudioContexts = 0;
-    const RealAudioContext = window.AudioContext ?? w.webkitAudioContext;
+    const RealAudioContext =
+      (window as Partial<typeof globalThis>).AudioContext ??
+      w.webkitAudioContext;
     if (!RealAudioContext) return; // no Web Audio support at all -- nothing to count
     class CountingAudioContext extends RealAudioContext {
       constructor(...args: ConstructorParameters<typeof AudioContext>) {
@@ -2118,7 +2120,7 @@ test.describe('the no-scroll rule, measured', () => {
     const scripts = await page.evaluate(() =>
       [...document.scripts].map((script) => ({
         src: script.getAttribute('src') ?? '',
-        text: script.textContent ?? '',
+        text: script.textContent,
       })),
     );
     // Since #1054 the preview video's key handler is inlined beside it

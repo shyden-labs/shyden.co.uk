@@ -13,9 +13,9 @@ export const recordDealTimes = (page: Page) =>
     const seen = new WeakSet<Element>();
     new MutationObserver((records) => {
       for (const { target } of records) {
-        const el = target as Element;
-        if (el.classList?.contains('dealt') && !seen.has(el)) {
-          seen.add(el);
+        if (!(target instanceof Element)) continue;
+        if (target.classList.contains('dealt') && !seen.has(target)) {
+          seen.add(target);
           w.__cgDealTimes?.push(performance.now());
         }
       }

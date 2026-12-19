@@ -116,7 +116,7 @@ afterAll(async () => {
   // `session` is unset if `startIosSession` itself threw (a failed
   // precondition) -- nothing to tear down in that case, and nothing this
   // file could safely call teardown() on.
-  await session?.teardown();
+  await (session as DeviceSession | undefined)?.teardown();
 }, 120_000);
 
 /**

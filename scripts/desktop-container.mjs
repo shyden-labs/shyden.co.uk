@@ -171,7 +171,9 @@ export function desktopImage(root) {
     ['version', '--format', '{{.Server.Version}}'],
     { encoding: 'utf8', timeout: 30_000 },
   );
-  dockerAnswer({ status: answer.status, stdout: answer.stdout ?? '' });
+  // Node's types promise text, but a docker that never started leaves null.
+  const stdout = /** @type {string | null} */ (answer.stdout);
+  dockerAnswer({ status: answer.status, stdout: stdout ?? '' });
   return pinnedImageRef(
     readFileSync(`${root}/package-lock.json`, 'utf8'),
     readFileSync(`${root}/${DOCKERFILE}`, 'utf8'),

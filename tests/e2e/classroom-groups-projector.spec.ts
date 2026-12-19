@@ -512,7 +512,7 @@ test.describe('the projector view', () => {
     await expect.soft(page.locator('#cg-board .student')).toHaveCount(12);
     const names = await page
       .locator('#cg-board .student')
-      .evaluateAll((els) => els.map((e) => e.textContent ?? ''));
+      .evaluateAll((els) => els.map((e) => e.textContent));
     expect.soft(new Set(names).size).toBe(names.length);
     expect.soft(names).toHaveLength(12);
     // The deal has finished and the button is still usable.
@@ -1341,7 +1341,7 @@ test.describe('the projector board never hides a name', () => {
     await page.addInitScript(() => {
       const w = window as unknown as { __grant?: string; __resized?: boolean };
       addEventListener('resize', () => (w.__resized = true));
-      const real = Element.prototype.requestFullscreen;
+      const { requestFullscreen: real } = Element.prototype as Partial<Element>;
       if (!real) {
         w.__grant = 'unavailable';
         return;
