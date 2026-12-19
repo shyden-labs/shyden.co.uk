@@ -289,7 +289,7 @@ jobs:
           # playwright.dev.config.ts sends DEV_PASS, from the step above, as the
           # dev host's own cookie, to that host alone.
           WEB_BASE_URL: https://dev.shyden.co.uk
-        run: node_modules/.bin/playwright test --config=playwright.dev.config.ts scratch-links
+        run: node_modules/.bin/playwright test --config=playwright.dev.config.ts -g "the link (ends|arrives)"
       - name: Keep the failing check's screenshots
         # A failure in the step above otherwise says only "Test timeout", and
         # the fall-back then replaces the page it failed on (#1233).
