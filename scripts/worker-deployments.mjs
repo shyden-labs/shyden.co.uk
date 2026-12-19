@@ -15,6 +15,7 @@
  *
  * Reads CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as `cf deploy` does.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { argv } from 'node:process';
 import { die, messageOf } from './errors.mjs';
 import { answerOf } from './json-answer.mjs';
@@ -128,12 +129,11 @@ const USAGE =
  * @returns {{ command: 'live' | 'previous', worker: string } | { command: 'restore', worker: string, version: string } | undefined}
  */
 const parse = (args) => {
-  const [command, worker, version, ...rest] = args;
-  if (worker === undefined || rest.length > 0) return undefined;
-  if (command === 'restore')
-    return version === undefined ? undefined : { command, worker, version };
-  if ((command === 'live' || command === 'previous') && version === undefined)
-    return { command, worker };
+  const [command] = args;
+  if ((command === 'live' || command === 'previous') && args.length === 2)
+    return { command, worker: itemAt(args, 1) };
+  if (command === 'restore' && args.length === 3)
+    return { command, worker: itemAt(args, 1), version: itemAt(args, 2) };
   return undefined;
 };
 
