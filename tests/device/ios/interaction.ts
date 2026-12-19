@@ -379,7 +379,7 @@ export class RealTapInteraction implements Interaction {
     if (why !== null || touch === null)
       throw new TapNotLandedError(
         element.selector,
-        `a real tap on ${element.selector} did not land: ${why}`,
+        `a real tap on ${element.selector} did not land: ${String(why)}`,
       );
     const { clientX, clientY } = touch;
     if (
@@ -640,7 +640,7 @@ export async function runTapCanary(
   );
   if (why !== null || touch === null)
     throw new Error(
-      `iPhone real taps are not landing: ${why}. The run stops here; it never falls back to el.click(). ` +
+      `iPhone real taps are not landing: ${String(why)}. The run stops here; it never falls back to el.click(). ` +
         'Is the iPhone unlocked, with Safari in front?',
     );
   return {

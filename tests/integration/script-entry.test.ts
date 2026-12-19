@@ -8,7 +8,7 @@ import { type Probe, PROBES } from '../script-entry-shared';
 const runAsScript = (script: string, probe: Probe) => {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const [name, value] of Object.entries(probe.env ?? {}))
-    if (value === undefined) delete env[name];
+    if (value === undefined) Reflect.deleteProperty(env, name);
     else env[name] = value;
   return spawnSync(process.execPath, [script, ...probe.args], {
     encoding: 'utf8',

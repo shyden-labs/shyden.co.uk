@@ -23,7 +23,9 @@ export const RECORDER_CHECKS: readonly PageCheck[] = [
     'the error recorder reports a console error the page logs',
     async ({ page }) => {
       const reported = recordErrors(page);
-      await page.evaluate(() => console.error('planted console error'));
+      await page.evaluate(() => {
+        console.error('planted console error');
+      });
       await expect
         .soft(reported.expectNone('a planted error'))
         .rejects.toThrow('planted console error');

@@ -10,6 +10,7 @@
  * and it runs on workerd, so no Node API either.
  */
 import { itemAt } from './item-at.ts';
+import { present } from './present.ts';
 import { catalogueLeaves } from './catalogue-leaves';
 import { PRIVACY, legalTexts, type LegalDocument } from './legal/privacy';
 import {
@@ -76,7 +77,7 @@ export interface ReportableString {
   readonly forms: readonly ReportForm[];
 }
 
-const ELLIPSIS = String.fromCharCode(0x2026);
+const ELLIPSIS = String.fromCodePoint(0x2026);
 /** A private-use character: marks a slot inside a form, and never occurs in copy. */
 const SLOT = String.fromCodePoint(0xe000);
 
@@ -325,12 +326,16 @@ const DOUBLE_QUOTES: ReadonlySet<number> = new Set([
   0x201c, 0x201d, 0x201e, 0x201f, 0x2033, 0xff02,
 ]);
 
+/** The code point a character from a spread string starts with. */
+const pointOf = (ch: string): number =>
+  present(ch.codePointAt(0), 'a character');
+
 /** Spec 5's normalisation, applied to the quote and to every form alike. */
 export function normalise(text: string, locale: Locale): string {
-  const folded = [...text.normalize('NFC')]
-    .filter((ch) => !ZERO_WIDTH.has(ch.codePointAt(0)!))
+  const folded = Array.from(text.normalize('NFC'))
+    .filter((ch) => !ZERO_WIDTH.has(pointOf(ch)))
     .map((ch) => {
-      const point = ch.codePointAt(0)!;
+      const point = pointOf(ch);
       if (SINGLE_QUOTES.has(point)) return "'";
       if (DOUBLE_QUOTES.has(point)) return '"';
       return ch;
@@ -497,8 +502,8 @@ const outcome = (
 
 /** Below U+0020 except TAB and LF, or U+007F–U+009F: nothing a browser form sends. */
 const hasControlCharacter = (text: string): boolean =>
-  [...text].some((ch) => {
-    const point = ch.codePointAt(0)!;
+  Array.from(text).some((ch) => {
+    const point = pointOf(ch);
     return (
       (point < 0x20 && point !== 0x09 && point !== 0x0a) ||
       (point >= 0x7f && point <= 0x9f)
@@ -571,6 +576,36 @@ async function readCapped(
   return body;
 }
 
+/** What a report counts against, `null` where the limits are off. */
+interface ReportCount {
+  readonly counter: string;
+  readonly limits: ReportLimits;
+}
+
+/**
+ * The counter this connection's report of `day` goes to, or why none can be
+ * named: Cloudflare sends every visitor's address, so a request without one
+ * did not come through it.
+ */
+async function countFor(
+  request: Request,
+  env: ReportEnv,
+  setting: ReturnType<typeof limitsSetting>,
+  day: string,
+): Promise<ReportCount | null | 'address-missing'> {
+  if (setting.kind !== 'on') return null;
+  const connection = connectionOf(request.headers.get('CF-Connecting-IP'));
+  if (!connection) return 'address-missing' satisfies FailureKind;
+  return {
+    counter: await counterKey(
+      present(env.REPORT_COUNTER_SECRET, 'REPORT_COUNTER_SECRET'),
+      day,
+      connection,
+    ),
+    limits: setting.limits,
+  };
+}
+
 export async function handleReport(
   request: Request,
   env: ReportEnv,
@@ -625,17 +660,10 @@ export async function handleReport(
   }
   const at = now();
   const day = utcDay(at);
-  let count: { counter: string; limits: ReportLimits } | null = null;
-  if (setting.kind === 'on') {
-    const connection = connectionOf(request.headers.get('CF-Connecting-IP'));
-    if (!connection) {
-      log(`report failed: ${'address-missing' satisfies FailureKind}`);
-      return outcome('failed', request, locale, page);
-    }
-    count = {
-      counter: await counterKey(env.REPORT_COUNTER_SECRET!, day, connection),
-      limits: setting.limits,
-    };
+  const count = await countFor(request, env, setting, day);
+  if (count === 'address-missing') {
+    log(`report failed: ${count}`);
+    return outcome('failed', request, locale, page);
   }
   let stored: Stored;
   try {
@@ -689,10 +717,8 @@ export async function reportHealth(
     return json({ ok }, 503);
   }
   try {
-    const { results } = await env.REPORTS.prepare(HEALTH_QUERY).all<{
-      tbl: string;
-      name: string;
-    }>();
+    const answer = await env.REPORTS.prepare(HEALTH_QUERY).all();
+    const results = answer.results as { tbl: string; name: string }[];
     const of = (table: string) =>
       results.filter(({ tbl }) => tbl === table).map(({ name }) => name);
     const reports = schemaMatches(of('reports'));

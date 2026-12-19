@@ -63,15 +63,14 @@ export function showStatus(
 export function enhanceReportForm(form: HTMLFormElement): void {
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   let pending = false;
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
+  const send = async (): Promise<void> => {
     if (pending) return;
     pending = true;
     if (button) button.disabled = true;
     const body = new URLSearchParams();
     for (const [name, value] of new FormData(form))
       if (typeof value === 'string') body.append(name, value);
-    let outcome: Outcome = 'failed';
+    let outcome: Outcome;
     try {
       outcome = await outcomeOf(
         await fetch(form.action, {
@@ -88,5 +87,9 @@ export function enhanceReportForm(form: HTMLFormElement): void {
     }
     if (outcome === 'sent') form.reset();
     showStatus(document, outcome);
+  };
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void send();
   });
 }

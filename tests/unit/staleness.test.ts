@@ -159,7 +159,7 @@ describe('staleReason', () => {
   // with nothing touched in between, which is the common case (every
   // keystroke recomputes it).
   it('is null for two structurally-equal snapshots that are not the same object', () => {
-    const copy: Snapshot = JSON.parse(JSON.stringify(base));
+    const copy = JSON.parse(JSON.stringify(base)) as Snapshot;
     expect(copy).not.toBe(base);
     expect(staleReason(base, copy, en)).toBeNull();
   });

@@ -48,10 +48,10 @@ test('a visitor without a DEV pass meets the gate', async () => {
   expect.soft(basic.status).toBe(401);
 
   // A well-formed pass signed by a key the server does not trust.
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   const forged = await mintPass(
     { aud: 'dev.shyden.co.uk', sub: 'forger', kind: 'machine' },
     { kid: 'functions-local', privateKey: pair.privateKey },

@@ -140,7 +140,10 @@ export async function buildNotes(tag, since, deps) {
   const tickets = [
     ...new Set(technicalLog(log).flatMap((line) => ticketsOf(line))),
   ];
-  const issues = tickets.length > 0 ? await deps.issues() : new Map();
+  const issues =
+    tickets.length > 0
+      ? await deps.issues()
+      : /** @type {Awaited<ReturnType<Deps['issues']>>} */ (new Map());
   // A ticket with no Story line gives its title.
   /** @param {number} ticket */
   const story = (ticket) => {
@@ -213,8 +216,10 @@ export function realDeps() {
   return {
     git: (args) => execFileSync(GIT, args, OPTIONS),
     issues: async () => {
-      /** @type {{ number: number, title: string, body: string | null, pull_request?: unknown }[]} */
-      const listed = await githubGet(`/repos/${repository()}/issues?state=all`);
+      const listed =
+        /** @type {{ number: number, title: string, body: string | null, pull_request?: unknown }[]} */ (
+          await githubGet(`/repos/${repository()}/issues?state=all`)
+        );
       return new Map(
         listed
           .filter((issue) => issue.pull_request === undefined)
@@ -226,8 +231,8 @@ export function realDeps() {
     },
     latestLive: async () => {
       try {
-        const release = await githubGet(
-          `/repos/${repository()}/releases/latest`,
+        const release = /** @type {{ tag_name: string }} */ (
+          await githubGet(`/repos/${repository()}/releases/latest`)
         );
         return release.tag_name;
       } catch (error) {

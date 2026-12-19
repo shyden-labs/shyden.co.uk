@@ -14,7 +14,9 @@ import { robotsDirectives } from '../robots-directives';
 describe('isProdHostname — exact, case-insensitive, fail-safe', () => {
   it.each(['shyden.co.uk', 'SHYDEN.CO.UK', 'Shyden.Co.Uk'])(
     'accepts the prod apex %j (DNS is case-insensitive)',
-    (h) => expect(isProdHostname(h)).toBe(true),
+    (h) => {
+      expect(isProdHostname(h)).toBe(true);
+    },
   );
   it.each([
     'dev.shyden.co.uk', // the dev subdomain — must be treated as non-prod
@@ -23,12 +25,14 @@ describe('isProdHostname — exact, case-insensitive, fail-safe', () => {
     'shyden.co.uk.evil.com', // near-miss suffix attack must not trip the gate
     'notshyden.co.uk',
     '',
-  ])('rejects non-prod / near-miss host %j', (h) =>
-    expect(isProdHostname(h)).toBe(false),
-  );
+  ])('rejects non-prod / near-miss host %j', (h) => {
+    expect(isProdHostname(h)).toBe(false);
+  });
   it.each([null, undefined, 42, {}])(
     'rejects non-string input %p (no throw)',
-    (h) => expect(isProdHostname(h as unknown as string)).toBe(false),
+    (h) => {
+      expect(isProdHostname(h as string)).toBe(false);
+    },
   );
 });
 
@@ -51,12 +55,14 @@ describe('wwwRedirectLocation — www → apex, 301, before auth', () => {
     'https://dev.shyden.co.uk/', // dev is handled by the auth gate, not here
     'https://shyden-site.pages.dev/', // preview host
     'https://www.shyden.co.uk.evil.com/', // near-miss suffix must not match
-  ])('returns null for non-www host %j', (u) =>
-    expect(wwwRedirectLocation(new URL(u))).toBeNull(),
-  );
+  ])('returns null for non-www host %j', (u) => {
+    expect(wwwRedirectLocation(new URL(u))).toBeNull();
+  });
   it.each([null, undefined, 42, {}])(
     'returns null (no throw) for non-URL input %p',
-    (bad) => expect(wwwRedirectLocation(bad as unknown as URL)).toBeNull(),
+    (bad) => {
+      expect(wwwRedirectLocation(bad as URL)).toBeNull();
+    },
   );
 });
 
@@ -131,8 +137,9 @@ describe('legacyPathRedirectLocation: /glory-points to /yeetalk-calculators', ()
 
   it.each([null, undefined, 42, {}])(
     'returns null (no throw) for non-URL input %p',
-    (bad) =>
-      expect(legacyPathRedirectLocation(bad as unknown as URL)).toBeNull(),
+    (bad) => {
+      expect(legacyPathRedirectLocation(bad as URL)).toBeNull();
+    },
   );
 
   it('keeps its written-out locale list equal to PREFIXED_LOCALES, in order', () => {
@@ -158,7 +165,7 @@ describe('the middleware answers the legacy path before the DEV pass gate', () =
     const res = await runGate({
       request: new Request(href),
       env: {},
-      next: never as () => Promise<Response>,
+      next: never,
     });
     expect(res.status).toBe(301);
     expect(res.headers.get('Location')).toBe(location);
@@ -167,7 +174,7 @@ describe('the middleware answers the legacy path before the DEV pass gate', () =
     const res = await runGate({
       request: new Request('https://dev.shyden.co.uk/classroom-groups'),
       env: {},
-      next: never as () => Promise<Response>,
+      next: never,
     });
     expect(res.status).toBe(401);
   });

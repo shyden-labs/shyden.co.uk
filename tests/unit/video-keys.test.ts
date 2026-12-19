@@ -10,15 +10,18 @@ import {
 // The page owns the key, so the browser's own handling is stopped and a
 // press never toggles twice.
 
-const press = (key: string, extra: Partial<VideoKey> = {}): VideoKey => ({
+const press = (
+  key: string,
+  extra: Partial<Omit<VideoKey, 'preventDefault' | 'stopPropagation'>> = {},
+) => ({
   key,
   repeat: false,
   altKey: false,
   ctrlKey: false,
   metaKey: false,
   shiftKey: false,
-  preventDefault: vi.fn(),
-  stopPropagation: vi.fn(),
+  preventDefault: vi.fn<() => void>(),
+  stopPropagation: vi.fn<() => void>(),
   ...extra,
 });
 

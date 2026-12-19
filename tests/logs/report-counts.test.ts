@@ -17,7 +17,7 @@ const DAY = '2026-10-19';
 const NOW = () => new Date(`${DAY}T08:00:00.000Z`);
 const ID = expect.stringMatching(
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-);
+) as unknown;
 
 describe('a counted report binds exactly its own values, never the address (AC3)', () => {
   it.each([

@@ -17,18 +17,19 @@ export const installSourceRecorder = (page: Page) =>
     }
     const w = window as Window & { __cgSources?: Entry[] };
     w.__cgSources = [];
-    const proto = window.AudioScheduledSourceNode?.prototype;
+    const proto = (window as Partial<typeof globalThis>)
+      .AudioScheduledSourceNode?.prototype;
     if (!proto) return;
-    const realStart = proto.start;
-    const realStop = proto.stop;
+    const realStart = Reflect.get(proto, 'start');
+    const realStop = Reflect.get(proto, 'stop');
     proto.start = function (this: AudioScheduledSourceNode, ...args) {
       w.__cgSources?.push({ node: this, stopAt: Infinity, marked: false });
-      return realStart.apply(this, args as Parameters<typeof realStart>);
+      realStart.apply(this, args);
     };
     proto.stop = function (this: AudioScheduledSourceNode, when?: number) {
       const entry = w.__cgSources?.find((e) => e.node === this);
       if (entry) entry.stopAt = when ?? this.context.currentTime;
-      return realStop.call(this, when);
+      realStop.call(this, when);
     };
   });
 

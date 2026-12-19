@@ -69,7 +69,10 @@ describe('the Playwright dashboard reporter', () => {
     const reported = Object.fromEntries(
       events
         .filter(({ event }) => event === 'test')
-        .map(({ title, status }) => [title, status]),
+        .map(({ title, status }): [string, unknown] => [
+          title as string,
+          status,
+        ]),
     );
     expect(reported).toEqual({
       passes: 'passed',

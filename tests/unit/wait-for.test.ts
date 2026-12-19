@@ -26,9 +26,9 @@ describe('waitFor', () => {
       let settled = false;
       let outcome: unknown;
       void waitFor(
-        async () => {
+        () => {
           polls += 1;
-          throw exited;
+          return Promise.reject(exited);
         },
         {
           timeout: 15_000,
@@ -55,10 +55,10 @@ describe('waitFor', () => {
     let polls = 0;
 
     const value = await waitFor(
-      async () => {
+      () => {
         polls += 1;
-        if (polls < 3) throw new TypeError('fetch failed');
-        return 'ready';
+        if (polls < 3) return Promise.reject(new TypeError('fetch failed'));
+        return Promise.resolve('ready');
       },
       {
         timeout: 5_000,
@@ -75,10 +75,10 @@ describe('waitFor', () => {
     let polls = 0;
 
     const value = await waitFor(
-      async () => {
+      () => {
         polls += 1;
-        if (polls < 3) throw new Error('no such element');
-        return 'found';
+        if (polls < 3) return Promise.reject(new Error('no such element'));
+        return Promise.resolve('found');
       },
       { timeout: 5_000, interval: 10, describe: 'an element to appear' },
     );
@@ -117,8 +117,8 @@ describe('waitFor', () => {
     try {
       const verdict = expect(
         waitFor(
-          async () => {
-            throw new TypeError('fetch failed');
+          () => {
+            return Promise.reject(new TypeError('fetch failed'));
           },
           {
             timeout: 300,
@@ -159,7 +159,7 @@ describe('waitFor, polled past its deadline', () => {
       // not the test clock: the warning is Node's own, and a fake timer never
       // raises it (#1205 kept this wait as short as it can be).
       await expect(
-        waitFor(async () => false, {
+        waitFor(() => Promise.resolve(false), {
           timeout: 5,
           interval: 30,
           describe: 'a condition that never holds',

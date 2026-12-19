@@ -108,7 +108,7 @@ export const closingKeywordRefusal = (what, offences) =>
  *
  * @returns {Promise<void>}
  */
-const main = async () => {
+const main = () => {
   const [file, what = 'this message', ...rest] = argv.slice(2);
   if (!file || rest.length > 0)
     die(
@@ -127,6 +127,7 @@ const main = async () => {
 
   const offences = closingKeywordOffences(text);
   if (offences.length > 0) die(closingKeywordRefusal(what, offences));
+  return Promise.resolve();
 };
 
 // Only when run, never when imported: the unit suite imports the detector.

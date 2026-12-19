@@ -29,8 +29,8 @@ function phoneContext(
   outcome: { tab: Page } | { error: Error },
   order: string[] = [],
 ) {
-  const rawNewPage = vi.fn(async () => {
-    throw new Error('a test called the raw CDP newPage');
+  const rawNewPage = vi.fn(() => {
+    return Promise.reject(new Error('a test called the raw CDP newPage'));
   });
   const context = {
     waitForEvent: vi.fn((event: string) => {
@@ -97,8 +97,9 @@ describe('openVisitorTab', () => {
     });
     const { context } = phoneContext({ tab }, order);
     const pacer = {
-      beforeIntent: vi.fn(async () => {
+      beforeIntent: vi.fn(() => {
         order.push('pacer');
+        return Promise.resolve();
       }),
     } as unknown as IntentPacer;
     await openVisitorTab(context, pacer);
@@ -147,9 +148,9 @@ describe('openTabsAsAVisitor', () => {
   it('patches a context once, however many tests ask', async () => {
     const { context } = phoneContext({ tab });
     openTabsAsAVisitor(context);
-    const patched = context.newPage;
+    const patched: unknown = Reflect.get(context, 'newPage');
     openTabsAsAVisitor(context);
-    expect(context.newPage).toBe(patched);
+    expect(Reflect.get(context, 'newPage')).toBe(patched);
     await context.newPage();
     expect(adbCalls).toHaveBeenCalledTimes(1);
   });
@@ -171,9 +172,10 @@ describe('IntentPacer', () => {
     const waits: number[] = [];
     const pacer = new IntentPacer(
       () => now,
-      async (ms) => {
+      (ms) => {
         waits.push(ms);
         now += ms;
+        return Promise.resolve();
       },
     );
     const start = now;

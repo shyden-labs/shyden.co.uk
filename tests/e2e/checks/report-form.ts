@@ -1,3 +1,4 @@
+import { present } from '../../../src/lib/present';
 import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { tapOn } from '../../real-touch';
@@ -95,7 +96,10 @@ export const REPORT_FORM_CHECKS: readonly PageCheck[] = [
       await expectNoHorizontalScroll(page);
       // Page-level scrollWidth is not containment (CLAUDE.md): nothing in the
       // form may escape the footer's own column.
-      const column = await page.locator('footer .inner').boundingBox();
+      const column = present(
+        await page.locator('footer .inner').boundingBox(),
+        'column',
+      );
       expect.soft(column, 'the footer column has a box').not.toBeNull();
       const boxes = await page
         .locator(
@@ -110,7 +114,7 @@ export const REPORT_FORM_CHECKS: readonly PageCheck[] = [
       for (const box of boxes)
         expect
           .soft(box.right, box.name)
-          .toBeLessThanOrEqual(column!.x + column!.width + 0.5);
+          .toBeLessThanOrEqual(column.x + column.width + 0.5);
       // Liveness by content, after the invariant: the widest controls were measured.
       expect
         .soft(boxes.map(({ name }) => name))

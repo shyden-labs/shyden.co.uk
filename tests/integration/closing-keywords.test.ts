@@ -1,3 +1,5 @@
+import { BASH, NODE } from '../../scripts/programs.mjs';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +20,7 @@ describe('the closing-keyword command line', () => {
 
   function runCli(args: readonly string[]): { ok: boolean; output: string } {
     try {
-      execFileSync('node', [CLI, ...args], { encoding: 'utf8', stdio: 'pipe' });
+      execFileSync(NODE, [CLI, ...args], { encoding: 'utf8', stdio: 'pipe' });
       return { ok: true, output: '' };
     } catch (error) {
       const e = error as { stdout?: string; stderr?: string };
@@ -101,12 +103,13 @@ function messagesTheRangeReads(
   env: Record<string, string>,
 ): string[] {
   const [only] = workflowsRunningTheRule();
-  const [range] = (only?.commands ?? []).filter((command) =>
-    command.startsWith('git log'),
+  const range = itemAt(
+    (only?.commands ?? []).filter((command) => command.startsWith('git log')),
+    0,
   );
   expect(range, 'the step reads no commit range').toBeDefined();
   const out = scratchDir('pr-range-out-');
-  execFileSync('bash', ['-c', range!], {
+  execFileSync(BASH, ['-c', range], {
     cwd: dir,
     env: {
       ...withoutLocalGit(process.env),

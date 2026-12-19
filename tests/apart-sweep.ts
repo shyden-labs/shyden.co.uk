@@ -32,7 +32,11 @@ export type ApartSweep = {
  * Build a class of `n` students, apart letters dealt X, Y, Z round, in three
  * modes, `seeds` times each, the seeds `seeded(seed * 97 + n)`.
  */
-export function apartSweep(n: number, seeds: number): ApartSweep {
+export function apartSweep(
+  n: number,
+  seeds: number,
+  firstSeed = 1,
+): ApartSweep {
   const students = Array.from({ length: n }, (_, i) =>
     student({
       number: i + 1,
@@ -56,7 +60,7 @@ export function apartSweep(n: number, seeds: number): ApartSweep {
   const sweep: ApartSweep = { attempts: 0, successes: 0, breaches: [] };
   for (const mode of modes) {
     if (mode.kind === 'groupCount' && mode.count > n) continue;
-    for (let seed = 1; seed <= seeds; seed++) {
+    for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
       sweep.attempts++;
       const input: GroupingInput = {
         students,

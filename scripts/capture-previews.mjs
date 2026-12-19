@@ -67,7 +67,7 @@ async function main() {
       for (const { path, image } of shots) {
         const response = await page.goto(`${ORIGIN}${path}`);
         if (!response?.ok())
-          throw new Error(`${path} answered ${response?.status()}`);
+          throw new Error(`${path} answered ${String(response?.status())}`);
         await page.evaluate(() => document.fonts.ready);
         const file = `public${image}`;
         mkdirSync(dirname(file), { recursive: true });

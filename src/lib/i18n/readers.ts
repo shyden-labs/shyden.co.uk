@@ -1,3 +1,5 @@
+import { excerpt } from '../excerpt.ts';
+import { itemAt } from '../item-at.ts';
 import { cell, type BackTranslationUnit } from './back-translate.ts';
 import {
   GOOGLE_ENGINE,
@@ -338,11 +340,12 @@ export function secondReadingsReview(
 ): string {
   const rows = units.flatMap((unit) => {
     const reading = store.readings[locale][unit.translation];
-    const shown = reading ? independentReadings(reading) : [];
+    if (!reading) return [];
+    const shown = independentReadings(reading);
     return shown.length === 0
       ? []
       : [
-          `| \`${unit.key}\` | ${cell(unit.english)} | ${cell(unit.translation)} | ${(reading as SecondReading).writers.join(', ')} | ${shown
+          `| \`${unit.key}\` | ${cell(unit.english)} | ${cell(unit.translation)} | ${reading.writers.join(', ')} | ${shown
             .map(([reader, english]) => `${reader}: ${cell(english)}`)
             .join('; ')} |`,
         ];
@@ -378,7 +381,7 @@ export const deeplReadBody = (
     escapeXml(text).replace(SLOT, (slot) => `<x>${slot}</x>`),
   ),
   // A source language takes no variant: DeepL reads ZH, not ZH-HANS.
-  source_lang: deeplLanguage(locale).split('-')[0] as string,
+  source_lang: itemAt(deeplLanguage(locale).split('-'), 0),
   target_lang: 'EN-GB',
   tag_handling: 'xml',
   ignore_tags: ['x'],
@@ -408,9 +411,7 @@ export const azureBody = (texts: readonly string[]): { Text: string }[] =>
 /** Azure's readings, checked rather than trusted: one per line sent. */
 export function azureTexts(response: unknown, expected: number): string[] {
   if (!Array.isArray(response))
-    throw new Error(
-      `Azure answered without a list: ${String(JSON.stringify(response)).slice(0, 200)}`,
-    );
+    throw new Error(`Azure answered without a list: ${excerpt(response)}`);
   if (response.length !== expected)
     throw new Error(
       `Azure returned ${response.length} readings for ${expected} lines`,

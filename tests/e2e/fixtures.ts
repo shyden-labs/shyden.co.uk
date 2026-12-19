@@ -453,11 +453,8 @@ const realDeviceTest = base.extend<
     // browser. `new URL(url, baseURL)` passes an already-absolute `url` through unchanged,
     // so specs that pass a full URL are unaffected.
     const rawGoto = page.goto.bind(page);
-    page.goto = (async (url: string, options?: Parameters<Page['goto']>[1]) =>
-      rawGoto(
-        new URL(url, resolvedBaseURL).toString(),
-        options,
-      )) as Page['goto'];
+    page.goto = async (url: string, options?: Parameters<Page['goto']>[1]) =>
+      rawGoto(new URL(url, resolvedBaseURL).toString(), options);
 
     // `page.request` has the identical gap, for the identical reason. Wrapped generically
     // over REQUEST_METHODS -- rather than seven hand-written near-duplicates -- so
@@ -513,7 +510,7 @@ const realDeviceTest = base.extend<
       throw new Error(
         `${unfinished.length} download(s) this test caused did not complete on the phone: ` +
           unfinished
-            .map(({ name, failure }) => `"${name}" (${failure})`)
+            .map(({ name, failure }) => `"${name}" (${String(failure)})`)
             .join(', '),
       );
   },

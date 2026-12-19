@@ -278,7 +278,7 @@ export function main() {
   const release = releaseVerdict({ event, base: env.GITHUB_BASE_REF });
   appendFileSync(
     output,
-    `docs_only=${verdict.docsOnly}\ncapture=${capture.capture}\nrelease=${release}\n`,
+    `docs_only=${String(verdict.docsOnly)}\ncapture=${String(capture.capture)}\nrelease=${String(release)}\n`,
   );
   console.log(
     verdict.docsOnly

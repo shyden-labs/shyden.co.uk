@@ -1,3 +1,4 @@
+import { SH } from '../../scripts/programs.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,7 +65,7 @@ const branchBehindMain = () => {
 };
 
 const runHook = (dir: string) =>
-  spawnSync('sh', [HOOK, 'origin', 'unused'], {
+  spawnSync(SH, [HOOK, 'origin', 'unused'], {
     cwd: dir,
     encoding: 'utf8',
     input: 'refs/heads/feature 1 refs/heads/feature 0\n',

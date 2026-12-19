@@ -91,7 +91,7 @@ const inkInUse = async (page: import('@playwright/test').Page) =>
       if (!seen.has(colour)) {
         seen.set(
           colour,
-          `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}: ${(el.textContent ?? '').trim().slice(0, 30)}`,
+          `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}: ${el.textContent.trim().slice(0, 30)}`,
         );
       }
     }

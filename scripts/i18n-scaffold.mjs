@@ -24,6 +24,7 @@
  * translator could not take, emitted here as `en.<path>` references, so every
  * machine-seeded catalogue carried them in English.
  */
+import { parseJson } from './parse-json.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { die, messageOf } from './errors.mjs';
 import { argv } from 'node:process';
@@ -135,6 +136,7 @@ function render(value, path, indent, locale) {
       throw new Error(
         `${path}: ${messageOf(error)} — "npm run i18n:translate -- ${locale.target} ` +
           '--send" drafts any sentence that is missing',
+        { cause: error },
       );
     }
   }
@@ -219,7 +221,9 @@ export function main() {
 
   if (!existsSync(CACHE))
     die(`${CACHE} does not exist — run i18n:translate first`);
-  const cache = JSON.parse(readFileSync(CACHE, 'utf8'));
+  const cache = /** @type {Record<string, Record<string, string>>} */ (
+    parseJson(readFileSync(CACHE, 'utf8'))
+  );
   const known = Object.hasOwn(cache, target) ? cache[target] : undefined;
   if (!known)
     die(`no cached translations for "${target}" — run i18n:translate`);

@@ -5,6 +5,7 @@
  * preview"), over cf's local D1 with every migration applied. One home for
  * the values the server, the config and the specs must agree on.
  */
+import { CF_CLI, NODE } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cloudflareConfig } from '../../cloudflare.config.ts';
@@ -103,6 +104,7 @@ export async function query(
     if (error instanceof Error && error.name === 'TimeoutError')
       throw new Error(
         `queued ${ceilingMs} ms on the dev server's D1 at ${BASE_URL} without an answer: ${sql}`,
+        { cause: error },
       );
     throw error;
   }
@@ -112,10 +114,13 @@ export async function query(
     log(
       `d1: waited ${waited} ms for the dev server's D1 at ${BASE_URL}, queued behind its own statements: ${sql.slice(0, 120)}`,
     );
-  /** @type {{ success?: boolean, errors?: Array<{ message?: string }>, result?: Array<{ results?: { columns?: string[], rows?: unknown[][] } }> }} */
+  /** @typedef {{ success?: boolean, errors?: Array<{ message?: string }>, result?: Array<{ results?: { columns?: string[], rows?: unknown[][] } }> }} Answer */
+  /** @type {Answer} */
   let answer = {};
   try {
-    answer = JSON.parse(body);
+    /** @type {unknown} */
+    const parsed = JSON.parse(body);
+    answer = /** @type {Answer} */ (parsed);
   } catch {
     // Reported below in the server's own words.
   }
@@ -143,9 +148,9 @@ export async function query(
  */
 export function migrate() {
   const run = spawnSync(
-    'npx',
+    NODE,
     [
-      'cf',
+      CF_CLI,
       'd1',
       'migrations',
       'apply',
@@ -160,7 +165,7 @@ export function migrate() {
   );
   if (run.status !== 0)
     throw new Error(
-      `cf d1 migrations apply failed (${run.status}): ${run.stderr || run.stdout}`,
+      `cf d1 migrations apply failed (${String(run.status)}): ${run.stderr || run.stdout}`,
     );
   return run.stdout;
 }

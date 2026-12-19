@@ -303,9 +303,12 @@ describe('the release-cut status', () => {
         targetUrl: 'https://github.com/shyden-labs/shyden.co.uk/actions/runs/1',
         status: { state: 'success', description: 'sound' },
       },
-      async (url, init) => {
-        calls.push({ url: String(url), init: init ?? {} });
-        return new Response('{}', { status: 201 });
+      (url, init) => {
+        calls.push({
+          url: url instanceof Request ? url.url : String(url),
+          init: init ?? {},
+        });
+        return Promise.resolve(new Response('{}', { status: 201 }));
       },
     );
     expect(
@@ -313,7 +316,7 @@ describe('the release-cut status', () => {
         url,
         method: init.method,
         headers: init.headers,
-        body: JSON.parse(String(init.body)),
+        body: JSON.parse(init.body as string) as unknown,
       })),
     ).toEqual([
       {
@@ -346,10 +349,12 @@ describe('the release-cut status', () => {
           targetUrl: 'https://github.com/x',
           status: { state: 'success', description: 'sound' },
         },
-        async () =>
-          new Response('Resource not accessible by integration', {
-            status: 403,
-          }),
+        () =>
+          Promise.resolve(
+            new Response('Resource not accessible by integration', {
+              status: 403,
+            }),
+          ),
       ),
     ).rejects.toThrow(
       `release-cut: GitHub answered 403 to the status on ${CUT}: Resource not accessible by integration`,

@@ -29,7 +29,9 @@
     root.dataset.theme = theme;
     try {
       localStorage.setItem('theme', theme);
-    } catch {}
+    } catch {
+      // Storage refused: the choice holds for this page alone.
+    }
     press();
   });
   addEventListener('pageshow', (event) => {
@@ -37,5 +39,8 @@
     apply();
     press();
   });
-  os.addEventListener?.('change', press);
+  /** @type {Partial<MediaQueryList>} */ (os).addEventListener?.(
+    'change',
+    press,
+  );
 })();

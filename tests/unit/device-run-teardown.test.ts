@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { describe, expect, it } from 'vitest';
 import {
   cleanUpOnSignal,
@@ -15,8 +16,9 @@ type Group = { name: string; status: 'passed' | 'failed' };
 
 const recorder = () => {
   const events: string[] = [];
-  const cleanup = async () => {
+  const cleanup = () => {
     events.push('cleanup');
+    return Promise.resolve();
   };
   return { events, cleanup };
 };
@@ -26,9 +28,9 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const { events, cleanup } = recorder();
     const groups = await launchAndClean(
       ['desktop', 'android'],
-      async (name: string): Promise<Group> => {
+      (name: string): Promise<Group> => {
         events.push(`ran ${name}`);
-        return { name, status: 'passed' };
+        return Promise.resolve({ name, status: 'passed' });
       },
       cleanup,
     );
@@ -40,9 +42,12 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const { events, cleanup } = recorder();
     const groups = await launchAndClean(
       ['desktop', 'android'],
-      async (name: string): Promise<Group> => {
+      (name: string): Promise<Group> => {
         events.push(`ran ${name}`);
-        return { name, status: name === 'android' ? 'failed' : 'passed' };
+        return Promise.resolve({
+          name,
+          status: name === 'android' ? 'failed' : 'passed',
+        });
       },
       cleanup,
     );
@@ -55,9 +60,9 @@ describe('a device run cleans up however its groups end (#1326)', () => {
     const broken = new Error('the android group could not start');
     const outcome = await launchAndClean(
       ['android'],
-      async () => {
+      () => {
         events.push('ran android');
-        throw broken;
+        return Promise.reject(broken);
       },
       cleanup,
     ).catch((error: unknown) => error);
@@ -76,7 +81,11 @@ describe('a signal stops the run only after its cleanup (#1326)', () => {
       write: (line: string) => events.push(`said ${line.trim()}`),
       exit: (code: number) => events.push(`exit ${code}`),
     });
-    return { events, handlers, run: () => handlers.get(signal)!() };
+    return {
+      events,
+      handlers,
+      run: () => present(handlers.get(signal), 'handlers.get(signal)')(),
+    };
   };
 
   it('listens for both Ctrl-C and a stop request', () => {

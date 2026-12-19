@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { nodesIn, parseFile } from '../unit/ast';
-import { searched, tsFilesUnder } from '../source-files';
+import { tsFilesUnder } from '../source-files';
 
 /**
  * One suite runs unchanged on every target, nothing skipped (Shyden,
@@ -36,13 +36,13 @@ const skipsIn = (file: string): string[] => {
 };
 
 describe('the integration suite skips nothing', () => {
-  it('no test in tests/integration is skipped, on any machine', () => {
-    const files = tsFilesUnder('tests/integration');
-    expect(
-      searched(files.flatMap(skipsIn), {
-        of: files,
-        what: 'integration files',
-      }),
-    ).toEqual([]);
+  const files = tsFilesUnder('tests/integration');
+
+  it.each(files)('no test in %s is skipped, on any machine', (file) => {
+    expect(skipsIn(file)).toEqual([]);
+  });
+
+  it('the integration files are found', () => {
+    expect(files.length).toBeGreaterThan(0);
   });
 });

@@ -1,3 +1,4 @@
+import { SH } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { forDeviceShell } from '../device/device-downloads';
@@ -10,13 +11,9 @@ import { forDeviceShell } from '../device/device-downloads';
  */
 describe('a filename quoted for the phone shell', () => {
   const echoedBySh = (value: string): string => {
-    const run = spawnSync(
-      'sh',
-      ['-c', `printf '%s|' ${forDeviceShell(value)}`],
-      {
-        encoding: 'utf8',
-      },
-    );
+    const run = spawnSync(SH, ['-c', `printf '%s|' ${forDeviceShell(value)}`], {
+      encoding: 'utf8',
+    });
     expect(run.status, run.stderr).toBe(0);
     return run.stdout;
   };

@@ -73,7 +73,9 @@ const openTool = async (
   // flakes, which is how #344 went unexplained. Judged by the function no
   // longer being the browser's own, not by a word inside the stub (#1007).
   expect(
-    await tool.evaluate(() => String(Element.prototype.requestFullscreen)),
+    await tool.evaluate(() =>
+      String(Reflect.get(Element.prototype, 'requestFullscreen')),
+    ),
   ).not.toContain('[native code]');
   return tool;
 };
@@ -98,7 +100,7 @@ test.describe('the copy the operator approved on #161', () => {
       await softVisibleText(step, itemAt(t.howToSteps, 2));
       await shoot(
         tool,
-        `${locale}: the third step reads “${t.howToSteps[2]}”`,
+        `${locale}: the third step reads “${itemAt(t.howToSteps, 2)}”`,
         step,
       );
 

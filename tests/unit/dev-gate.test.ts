@@ -26,10 +26,10 @@ const gate = (context: Parameters<typeof runGate>[0]) =>
   runGate({ ...context, env: { DEV_PASS_KEYS: testKeys, ...context.env } });
 
 beforeAll(async () => {
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   key = { kid: 'test-kid', privateKey: pair.privateKey };
   const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
   testKeys = JSON.stringify({ 'test-kid': jwk.x ?? '' });
@@ -42,9 +42,10 @@ async function pass(aud = DEV_DOOR_HOST, at = now()): Promise<string> {
 }
 
 function origin() {
-  return vi.fn(
-    async (_request?: Request) =>
+  return vi.fn<(request?: Request) => Promise<Response>>(() =>
+    Promise.resolve(
       new Response('page', { status: 200, headers: { 'x-from': 'origin' } }),
+    ),
   );
 }
 

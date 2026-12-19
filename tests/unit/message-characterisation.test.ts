@@ -88,7 +88,7 @@ function withListDecision(
     );
   const oldForms = [
     items.join(', '),
-    `${items.slice(0, -1).join(', ')} ${OLD_CONJUNCTION[locale]} ${items[items.length - 1]}`,
+    `${items.slice(0, -1).join(', ')} ${OLD_CONJUNCTION[locale]} ${itemAt(items, items.length - 1)}`,
   ].filter((form) => before.split(form).length === 2);
   if (oldForms.length !== 1)
     throw new Error(

@@ -1,3 +1,4 @@
+import { excerpt } from '../excerpt.ts';
 import { itemAt } from '../item-at.ts';
 import {
   backTranslationUnits,
@@ -109,7 +110,7 @@ export function usableWriters(value: unknown): value is Writer[] {
   if (!Array.isArray(value) || value.length === 0) return false;
   const order = value.map((writer) => WRITERS.indexOf(writer as Writer));
   return order.every(
-    (at, i) => at >= 0 && (i === 0 || at > (order[i - 1] as number)),
+    (at, i) => at >= 0 && (i === 0 || at > itemAt(order, i - 1)),
   );
 }
 
@@ -299,9 +300,7 @@ export function googleTexts(response: unknown, expected: number): string[] {
     : undefined;
   if (!texts?.every((text) => typeof text === 'string'))
     throw new Error(
-      `expected data.translations to be a list of ${expected} { translatedText }, got ${String(
-        JSON.stringify(translations),
-      ).slice(0, 200)}`,
+      `expected data.translations to be a list of ${expected} { translatedText }, got ${excerpt(translations)}`,
     );
   if (texts.length !== expected)
     throw new Error(
@@ -326,14 +325,15 @@ export function googleRefusal(
   if (typeof error.message !== 'string')
     return {
       quota: status === 429,
-      message: `Google refused (${status}): ${String(
-        typeof body === 'string' ? body : JSON.stringify(body),
-      ).slice(0, 200)}`,
+      message: `Google refused (${status}): ${typeof body === 'string' ? body.slice(0, 200) : excerpt(body)}`,
     };
   const reasons = [
-    ...(Array.isArray(error.errors) ? error.errors : []),
-    ...(Array.isArray(error.details) ? error.details : []),
-  ].map((entry) => String(record(entry).reason ?? ''));
+    ...(Array.isArray(error.errors) ? (error.errors as unknown[]) : []),
+    ...(Array.isArray(error.details) ? (error.details as unknown[]) : []),
+  ].map((entry) => {
+    const { reason } = record(entry);
+    return typeof reason === 'string' ? reason : '';
+  });
   const quota =
     status === 429 ||
     error.status === 'RESOURCE_EXHAUSTED' ||
@@ -479,7 +479,9 @@ export function readingPlan(
     if (sendable(text) === '' || text in store.readings[locale] || seen.has(id))
       return [];
     seen.add(id);
-    return [{ locale, text, chars: [...googleHtml(text)].length, blocks }];
+    return [
+      { locale, text, chars: Array.from(googleHtml(text)).length, blocks },
+    ];
   });
 }
 
@@ -617,7 +619,7 @@ export function applyVerdicts(
       throw new Error(`${locale} ${key}: Google has not read this line`);
     if (!VERDICTS.includes(verdict as Verdict))
       throw new Error(
-        `${locale} ${key}: ${JSON.stringify(verdict)} is not ${VERDICTS.slice(0, -1).join(', ')} or ${VERDICTS.at(-1)}`,
+        `${locale} ${key}: ${JSON.stringify(verdict)} is not ${VERDICTS.slice(0, -1).join(', ')} or ${String(VERDICTS.at(-1))}`,
       );
     if (verdict !== 'agrees' && !note?.trim())
       throw new Error(
@@ -647,16 +649,10 @@ export function verdictReview(
   const rows = units
     .flatMap((unit) => {
       const reading = store.readings[locale][unit.translation];
-      return reading
-        ? [
-            {
-              unit,
-              reading,
-              verdict: (reading.verdict ??
-                'unjudged') as (typeof VERDICT_ORDER)[number],
-            },
-          ]
-        : [];
+      if (!reading) return [];
+      const verdict: (typeof VERDICT_ORDER)[number] =
+        reading.verdict ?? 'unjudged';
+      return [{ unit, reading, verdict }];
     })
     .sort(
       (a, b) =>

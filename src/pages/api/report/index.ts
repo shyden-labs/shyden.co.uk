@@ -6,9 +6,8 @@
  */
 import { env } from 'cloudflare:workers';
 import type { APIRoute } from 'astro';
-import { handleReport, type ReportEnv } from '../../../lib/report';
+import { handleReport } from '../../../lib/report';
 
 export const prerender = false;
 
-export const ALL: APIRoute = ({ request }) =>
-  handleReport(request, env as unknown as ReportEnv);
+export const ALL: APIRoute = ({ request }) => handleReport(request, env);

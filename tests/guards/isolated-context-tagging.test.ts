@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { searched } from '../source-files';
 import {
   declarationsRead,
-  expectNothingFound,
+  itFindsNothing,
   type Reading,
 } from '../unit/spec-scan';
 import ts from 'typescript';
@@ -254,8 +254,8 @@ const analyze = (file: string, text: string): readonly string[] =>
   read(file, text).findings;
 
 describe('a real device has one browser context', () => {
-  it('every test run without JavaScript is tagged @javascript-blocked, no tag is stale, and none calls newContext()', () => {
-    expectNothingFound(read, declarationsRead('tests read'));
+  describe('every test run without JavaScript is tagged @javascript-blocked, no tag is stale, and none calls newContext()', () => {
+    itFindsNothing(read, declarationsRead('tests read'));
   });
 });
 

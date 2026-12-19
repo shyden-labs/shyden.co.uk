@@ -76,7 +76,9 @@ const repositoryIssues = () => {
         );
         if (!Array.isArray(batch))
           throw new Error(`GitHub's page ${page} of issues is not a list`);
-        every.push(...batch);
+        /** @type {unknown[]} */
+        const read = batch;
+        every.push(...read);
         if (batch.length < PAGE) return every;
       }
       throw new Error(

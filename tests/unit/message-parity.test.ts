@@ -107,9 +107,9 @@ function declaredMessages(file: string, name: string): string[] {
         walk(property.initializer, path ? `${path}.${key}` : key);
       }
     } else if (ts.isArrayLiteralExpression(node)) {
-      node.elements.forEach((element, index) =>
-        walk(element, `${path}[${index}]`),
-      );
+      node.elements.forEach((element, index) => {
+        walk(element, `${path}[${index}]`);
+      });
     }
   };
   walk(initializer, '');

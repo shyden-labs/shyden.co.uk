@@ -133,7 +133,7 @@ describe('the check mode', () => {
           title: titleOf('prod-sanity-2', expires),
           body: expect.stringMatching(
             /^The Cloudflare Access service token `prod-sanity-2` expires at .+ UTC, (9|10) days after this check\.\n\n/,
-          ),
+          ) as unknown,
           assignees: ['ShydenMcM'],
         },
       },

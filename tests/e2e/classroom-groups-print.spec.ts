@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -85,7 +86,12 @@ const changeOneAndReload = async (
   await withGroups(page, 2, language.path);
   await openPrintPanel(page);
   const choice = (label: string) => panel(page).getByLabel(label);
-  if (language.choices.find((c) => c.label === changed)!.radio)
+  if (
+    present(
+      language.choices.find((c) => c.label === changed),
+      'language.choices.find((c) => c.label === changed)',
+    ).radio
+  )
     await setCheckedOn(choice(changed));
   else await setCheckedOn(choice(changed), false);
   await tapOn(panel(page).getByRole('button', { name: language.cancel }));
@@ -136,7 +142,7 @@ test.describe('the print panel', () => {
 
     await setCheckedOn(panel(page).getByLabel('Class list'));
     const stored = await page.evaluate(() =>
-      JSON.stringify({ ...localStorage }),
+      JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
     );
     expect.soft(stored).not.toContain('7B');
     // The exact list is asserted HERE and nowhere earlier. Stage 2
@@ -149,7 +155,7 @@ test.describe('the print panel', () => {
     // never on load, and nothing in this test clicks it. Verified by
     // reading the write site, then by running.
     expect
-      .soft(Object.keys(JSON.parse(stored)).sort())
+      .soft(Object.keys(JSON.parse(stored) as object).sort())
       .toEqual([
         'cg-print-absent',
         'cg-print-avatars',

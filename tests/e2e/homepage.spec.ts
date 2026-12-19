@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { tabTo } from '../tab-to';
 import {
   scrollOver,
@@ -103,8 +104,8 @@ const visibleWords = (page: Page) =>
       const text = node.textContent?.trim() ?? '';
       if (!text) continue;
       all.push(text);
-      const box = node.parentElement!;
-      if (box.offsetWidth > 1 || box.offsetHeight > 1) seen.push(text);
+      const box = node.parentElement;
+      if (box && (box.offsetWidth > 1 || box.offsetHeight > 1)) seen.push(text);
     }
     return { seen, all };
   });
@@ -118,7 +119,10 @@ const visibleWords = (page: Page) =>
 const expectBadgesClearAA = async (badges: Locator): Promise<void> => {
   for (const badge of await badges.all())
     expect
-      .soft(await contrastRatio(badge), `"${await badge.textContent()}"`)
+      .soft(
+        await contrastRatio(badge),
+        `"${String(await badge.textContent())}"`,
+      )
       .toBeGreaterThanOrEqual(4.5);
 };
 
@@ -242,18 +246,29 @@ test.describe('homepage content', () => {
       const image = element.querySelector('img');
       return {
         width: style.borderTopWidth,
+        ratio: window.devicePixelRatio,
         style: style.borderTopStyle,
         color: style.borderTopColor,
         border,
-        ratio: image ? getComputedStyle(image).aspectRatio : 'no image',
+        imageRatio: image ? getComputedStyle(image).aspectRatio : 'no image',
       };
     });
     expect.soft(drawn.style, 'bezel border style').toBe('solid');
-    expect.soft(drawn.width, 'bezel border width').toBe('2px');
+    // Declared, or snapped at this screen's ratio, as the focus ring below is
+    // (#805): the real phone reported 1.90476px, which is 5 whole device pixels
+    // at a ratio of 2.625 (#1352).
+    expect
+      .soft(
+        readsAsLineWidth(parseFloat(drawn.width), 2, drawn.ratio),
+        `bezel border width: ${drawn.width} at a ratio of ${drawn.ratio}, declared 2px`,
+      )
+      .toBe(true);
     expect
       .soft(drawn.color, 'bezel border colour is --border')
       .toBe(drawn.border);
-    expect.soft(drawn.ratio, "the capture's aspect-ratio").toBe('280 / 616');
+    expect
+      .soft(drawn.imageRatio, "the capture's aspect-ratio")
+      .toBe('280 / 616');
     await shoot(page, 'the ShyTalk phone frame draws its bezel');
 
     // AC1 of #599: the band scrolls away with the page.
@@ -368,8 +383,8 @@ test.describe('homepage content', () => {
           .toBe(home);
         await expect
           .soft(
-            page.locator(`#${fragment}`),
-            `${home}: nav points at #${fragment}, which the page does not render`,
+            page.locator(`#${String(fragment)}`),
+            `${home}: nav points at #${String(fragment)}, which the page does not render`,
           )
           .toHaveCount(1);
       }
@@ -746,23 +761,25 @@ test.describe('homepage content', () => {
       expect
         .soft(iconRatio, `${theme}: the icon on its disc`)
         .toBeGreaterThanOrEqual(3);
-      const grounds = await page.evaluate(() => ({
-        disc: getComputedStyle(document.querySelector('.band-pause-disc')!)
-          .backgroundColor,
-        strip: getComputedStyle(document.querySelector('.marquee')!)
-          .backgroundColor,
-      }));
-      const disc = parseColour(grounds.disc);
-      const strip = parseColour(grounds.strip);
+      const groundOf = (selector: string) =>
+        page
+          .locator(selector)
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      const grounds = {
+        disc: await groundOf('.band-pause-disc'),
+        strip: await groundOf('.marquee'),
+      };
+      const disc = present(parseColour(grounds.disc), 'disc');
+      const strip = present(parseColour(grounds.strip), 'strip');
       expect
-        .soft(disc?.alpha, `${theme}: the disc paints a solid ground`)
+        .soft(disc.alpha, `${theme}: the disc paints a solid ground`)
         .toBe(1);
       expect
-        .soft(strip?.alpha, `${theme}: the strip paints a solid ground`)
+        .soft(strip.alpha, `${theme}: the strip paints a solid ground`)
         .toBe(1);
       expect
         .soft(
-          contrast(disc!.rgb, strip!.rgb),
+          contrast(disc.rgb, strip.rgb),
           `${theme}: the disc (${grounds.disc}) against the strip (${grounds.strip})`,
         )
         .toBeGreaterThanOrEqual(3);
@@ -793,8 +810,9 @@ test.describe('homepage content', () => {
           const input = element as HTMLInputElement;
           const style = getComputedStyle(input);
           const ringDisc = input
-            .closest('.band-pause')!
-            .querySelector<HTMLElement>('.band-pause-disc')!;
+            .closest('.band-pause')
+            ?.querySelector<HTMLElement>('.band-pause-disc');
+          if (!ringDisc) throw new Error('the pause control has no disc');
           // --accent as the browser resolves it, to hold the ring's colour to.
           const probe = document.createElement('span');
           probe.style.color = 'var(--accent)';
@@ -867,11 +885,11 @@ test.describe('homepage content', () => {
             `the ring reaches ${ring.outer}px from the middle; the disc is ${ring.discRadius}px`,
           )
           .toBeLessThan(ring.discRadius);
-        const colour = parseColour(ring.colour);
-        const ground = parseColour(ring.discGround);
+        const colour = present(parseColour(ring.colour), 'colour');
+        const ground = present(parseColour(ring.discGround), 'ground');
         expect
           .soft(
-            contrast(colour!.rgb, ground!.rgb),
+            contrast(colour.rgb, ground.rgb),
             `${theme}: the ring (${ring.colour}) on the disc (${ring.discGround})`,
           )
           .toBeGreaterThanOrEqual(3);
@@ -962,10 +980,10 @@ test.describe('homepage content', () => {
     const btns = page.locator('.btn');
     await expect(btns.first()).toBeVisible();
     for (const b of await btns.all()) {
-      const box = await b.boundingBox();
+      const box = present(await b.boundingBox(), 'box');
       expect(box).not.toBeNull();
-      expect(Math.round(box!.width)).toBeGreaterThanOrEqual(44);
-      expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     }
     await shoot(
       page,
@@ -1142,7 +1160,9 @@ test.describe('the language band sits under the header (#599)', () => {
             ({ x, y }) => {
               const hit = document.elementFromPoint(x, y);
               if (!hit) return 'nothing';
-              const classes = String(hit.className).trim().split(/\s+/);
+              const classes = (hit.getAttribute('class') ?? '')
+                .trim()
+                .split(/\s+/);
               const name = [hit.tagName.toLowerCase(), ...classes]
                 .filter(Boolean)
                 .join('.');
@@ -1596,7 +1616,11 @@ test.describe('the Yawelo Idle preview video', () => {
       .info()
       .annotations.push({ type: 'source played', description: chosen });
     expect.soft(PROMO_SOURCES.map(([src]) => src)).toContain(chosen);
-    await shoot(page, `the preview plays (${chosen.split('/').pop()})`, video);
+    await shoot(
+      page,
+      `the preview plays (${String(chosen.split('/').pop())})`,
+      video,
+    );
   });
 
   test('every request the homepage makes is ours or the media host', async ({

@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import guards from '../../vitest.guards.config';
 import integration from '../../vitest.integration.config';
 import logs from '../../vitest.logs.config';
-import simulation from '../../vitest.simulation.config';
 import unit from '../../vitest.config';
 
 /**
  * Which setup files each suite takes (#632).
  *
  * The unit suite refuses every process and every connection off this machine;
- * the other suites exist to start processes or read the whole tree, so none
- * may take that refusal. All keep the shared pair. The lists are pinned as
+ * the other suites start processes or check the log lines, so none may take
+ * that refusal. All keep the shared pair. The lists are pinned as
  * literals: a list asserted against the constant the config was built from
  * would move with it and pin nothing.
  */
@@ -25,9 +23,7 @@ describe('the setup files of each suite', () => {
   });
 
   it.each([
-    ['guards', guards],
     ['integration', integration],
-    ['simulation', simulation],
     ['logs', logs],
   ] as const)(
     'give the %s suite the shared pair and nothing that refuses',
@@ -37,9 +33,7 @@ describe('the setup files of each suite', () => {
   );
 
   it.each([
-    ['guards', guards],
     ['integration', integration],
-    ['simulation', simulation],
     ['logs', logs],
   ] as const)(
     'give the %s suite the unit suite global setup',

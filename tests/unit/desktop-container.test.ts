@@ -87,18 +87,22 @@ describe('desktopContainerArgv', () => {
 
 describe('dockerAnswer', () => {
   it('goes on when the daemon answered with a server version', () => {
-    expect(() => dockerAnswer({ status: 0, stdout: '29.1.2\n' })).not.toThrow();
+    expect(() => {
+      dockerAnswer({ status: 0, stdout: '29.1.2\n' });
+    }).not.toThrow();
   });
 
   it('names the Colima claim when the daemon did not answer', () => {
-    expect(() => dockerAnswer({ status: 1, stdout: '' })).toThrow(
+    expect(() => {
+      dockerAnswer({ status: 1, stdout: '' });
+    }).toThrow(
       'Docker did not answer (docker version exited 1); the desktop group runs in a Linux container, so claim Colima first: ~/.claude/scripts/colima-use.zsh claim "<session>" shyden.co.uk',
     );
   });
 
   it('names the Colima claim when docker answered with no server version', () => {
-    expect(() => dockerAnswer({ status: 0, stdout: '\n' })).toThrow(
-      'Docker did not answer (docker version exited 0)',
-    );
+    expect(() => {
+      dockerAnswer({ status: 0, stdout: '\n' });
+    }).toThrow('Docker did not answer (docker version exited 0)');
   });
 });

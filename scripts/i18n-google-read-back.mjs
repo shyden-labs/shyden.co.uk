@@ -43,6 +43,7 @@
  * smallest first. The decisions live in `src/lib/i18n/read-back.ts`; this
  * file is wiring: read, fetch, write.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -119,9 +120,13 @@ const files = {
       throw error;
     }
   },
-  write: (path, text) => writeFileSync(path, text),
+  write: (path, text) => {
+    writeFileSync(path, text);
+  },
   rename: renameSync,
-  remove: (path) => rmSync(path, { force: true }),
+  remove: (path) => {
+    rmSync(path, { force: true });
+  },
 };
 
 /** @type {import('../src/lib/i18n/google-ledger.ts').LockClock} */
@@ -129,7 +134,9 @@ const clock = {
   now: () => Date.now(),
   wait: (ms) => delay(ms),
   alive: processRuns,
-  say: (line) => console.log(line),
+  say: (line) => {
+    console.log(line);
+  },
 };
 
 /**
@@ -150,8 +157,9 @@ async function save(store) {
 
 /** @param {string} key */
 async function readBack(key) {
-  /** @type {Record<string, Record<string, string>>} */
-  const drafts = JSON.parse(readFileSync(DRAFTS, 'utf8'));
+  const drafts = /** @type {Record<string, Record<string, string>>} */ (
+    parseJson(readFileSync(DRAFTS, 'utf8'))
+  );
   const units = unitsByLocale();
   // Every reading names the writers of its lines as the cache says now
   // (#754 AC10), so a re-drafted line is never filed under its old writer.
@@ -163,7 +171,7 @@ async function readBack(key) {
   // A reading of a text no line says any more is dropped first.
   for (const locale of READ_ORDER)
     for (const text of coverage(locale, units[locale], store).stale)
-      delete store.readings[locale][text];
+      Reflect.deleteProperty(store.readings[locale], text);
 
   const plan = readingPlan(units, store, approvedFirst(VERIFIED, units));
   const total = plan.reduce((sum, { chars }) => sum + chars, 0);
@@ -197,9 +205,10 @@ async function readBack(key) {
         ),
       });
       const raw = await response.text();
+      /** @type {unknown} */
       let body;
       try {
-        body = JSON.parse(raw);
+        body = parseJson(raw);
       } catch {
         body = raw;
       }
@@ -309,7 +318,7 @@ async function main() {
 }
 
 if (import.meta.main)
-  await main().catch((error) => {
+  await main().catch((/** @type {unknown} */ error) => {
     console.error(`✗ ${messageOf(error)}`);
     process.exitCode = 1;
   });

@@ -68,9 +68,9 @@ export function main() {
     });
   } catch (error) {
     const detail =
-      String(
-        /** @type {{ stderr?: unknown }} */ (error)?.stderr ?? '',
-      ).trim() || 'git refused';
+      /** @type {{ stderr?: Buffer | null } | null} */ (error)?.stderr
+        ?.toString()
+        .trim() || 'git refused';
     console.log(
       `install-hooks: git would not accept a config here (${detail}), so no ` +
         `hooks were installed. That is expected inside a container or a CI ` +

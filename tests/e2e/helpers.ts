@@ -162,7 +162,7 @@ export const expectStudentsBoxReports = async (
   const shipped = await box.getAttribute('value');
   expect(
     String(expected),
-    `the box ships value="${shipped}", so expecting ${expected} cannot tell a ` +
+    `the box ships value="${String(shipped)}", so expecting ${expected} cannot tell a ` +
       'value written from the roster from the untouched markup',
   ).not.toBe(shipped);
   await expect(box).toHaveValue(String(expected));
@@ -327,7 +327,7 @@ export const downloadText = async (page: Page, button: string | RegExp) => {
   if (onRealDevice()) return deviceDownloadText(download);
   const stream = await download.createReadStream();
   const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Buffer));
   return Buffer.concat(chunks).toString('utf8');
 };
 
@@ -418,10 +418,7 @@ export const namesByGroup = (root: Locator): Promise<string[][]> =>
     .locator('.group')
     .evaluateAll((cards) =>
       cards.map((card) =>
-        Array.from(
-          card.querySelectorAll('.who'),
-          (who) => who.textContent ?? '',
-        ),
+        Array.from(card.querySelectorAll('.who'), (who) => who.textContent),
       ),
     );
 
@@ -487,14 +484,14 @@ export const handoverTo = async (page: Page, language: string | RegExp) => {
 export const refuseFullscreen = (target: Page | BrowserContext) =>
   target.addInitScript(() => {
     Element.prototype.requestFullscreen = function (this: Element) {
-      return new Promise<void>((_, refuse) =>
+      return new Promise<void>((_, refuse) => {
         queueMicrotask(() => {
           this.dispatchEvent(
             new Event('fullscreenerror', { bubbles: true, composed: true }),
           );
           refuse(new TypeError('Permissions check failed'));
-        }),
-      );
+        });
+      });
     };
   });
 
@@ -526,12 +523,12 @@ export const holdFirstGrantUntilTheNext = (page: Page) =>
     const race = { answered: 0, exitsAsked: 0 };
     (window as unknown as { __fullscreenRace: typeof race }).__fullscreenRace =
       race;
-    const realExit = Document.prototype.exitFullscreen;
+    const realExit = Reflect.get(Document.prototype, 'exitFullscreen');
     Document.prototype.exitFullscreen = function () {
       race.exitsAsked += 1;
       return realExit.call(this);
     };
-    const real = Element.prototype.requestFullscreen;
+    const real = Reflect.get(Element.prototype, 'requestFullscreen');
     const counted = (answer: Promise<void>) => {
       queueMicrotask(() => {
         const done = () => {
@@ -593,8 +590,8 @@ export const holdTheTidyUpExit = (page: Page) =>
     };
     (window as unknown as { __tidyUpRace: typeof controls }).__tidyUpRace =
       controls;
-    const realRequest = Element.prototype.requestFullscreen;
-    const realExit = Document.prototype.exitFullscreen;
+    const realRequest = Reflect.get(Element.prototype, 'requestFullscreen');
+    const realExit = Reflect.get(Document.prototype, 'exitFullscreen');
     let requests = 0;
     Element.prototype.requestFullscreen = function (options) {
       requests += 1;
@@ -606,8 +603,12 @@ export const holdTheTidyUpExit = (page: Page) =>
           // Counted from a reaction registered after the page's own, so a
           // test waiting on it knows the page's handler has run.
           answered.then(
-            () => queueMicrotask(() => (race.firstAnswered = true)),
-            () => queueMicrotask(() => (race.firstAnswered = true)),
+            () => {
+              queueMicrotask(() => (race.firstAnswered = true));
+            },
+            () => {
+              queueMicrotask(() => (race.firstAnswered = true));
+            },
           );
         };
       });
@@ -724,8 +725,8 @@ export const resolvedColour = (page: Page, value: string): Promise<string> =>
  */
 export const everywhereItCouldHide = (page: Page) =>
   page.evaluate(() => ({
-    local: JSON.stringify({ ...localStorage }),
-    session: JSON.stringify({ ...sessionStorage }),
+    local: JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
+    session: JSON.stringify(Object.fromEntries(Object.entries(sessionStorage))),
     url: location.href,
     cookies: document.cookie,
   }));

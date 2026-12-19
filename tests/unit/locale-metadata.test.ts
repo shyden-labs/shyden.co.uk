@@ -5,7 +5,6 @@ import {
   MVP_LOCALES,
   LOCALE_METADATA,
   metadataFor,
-  type MvpLocale,
 } from '../../src/lib/i18n/metadata';
 
 /**
@@ -145,7 +144,7 @@ describe('the locale metadata table', () => {
 
   it('gives every language a distinct, non-blank short code', () => {
     const codes = MVP_LOCALES.map((l) => LOCALE_METADATA[l].shortName);
-    expect(codes.filter((code) => (code ?? '').trim() !== '')).toHaveLength(5);
+    expect(codes.filter((code) => code.trim() !== '')).toHaveLength(5);
     expect(new Set(codes).size, 'two languages sharing a code').toBe(5);
   });
 
@@ -162,15 +161,13 @@ describe('the locale metadata table', () => {
 
 describe('looking a locale up', () => {
   it('returns the metadata for a routed locale', () => {
-    expect(metadataFor('id' as Locale).nativeName).toBe('Bahasa Indonesia');
+    expect(metadataFor('id').nativeName).toBe('Bahasa Indonesia');
   });
 
   it('falls back to the default locale rather than throwing', () => {
     // Astro hands components whatever is in the URL. A page that 500s because
     // someone typed /xx/ is worse than one that renders in English.
-    expect(metadataFor('xx' as unknown as MvpLocale).nativeName).toBe(
-      'English',
-    );
+    expect(metadataFor('xx').nativeName).toBe('English');
   });
 });
 

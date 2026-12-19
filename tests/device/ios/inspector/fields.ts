@@ -22,7 +22,7 @@ function summarise(value: PlistValue | undefined): string {
   if (typeof value === 'string')
     return `the string ${JSON.stringify(value.slice(0, 80))}`;
   if (typeof value === 'number' || typeof value === 'boolean')
-    return `the ${typeof value} ${value}`;
+    return `the ${typeof value} ${String(value)}`;
   if (Buffer.isBuffer(value)) return `${value.length} bytes of data`;
   if (Array.isArray(value)) return `an array of ${value.length}`;
   return `a dictionary of ${Object.keys(value).join(', ') || 'nothing'}`;

@@ -22,7 +22,9 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'install-hooks-'));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const install = () => {
   const result = runScriptIn(dir, SCRIPT);

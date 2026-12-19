@@ -41,7 +41,9 @@ const CLASSES = ['cel-wave', 'cel-shine', 'cel-glow'] as const;
 /** Restarts a CSS animation class on every element that matches. */
 const replay = (host: HTMLElement, selector: string, name: string): void => {
   const elements = host.querySelectorAll<HTMLElement>(selector);
-  elements.forEach((el) => el.classList.remove(name));
+  elements.forEach((el) => {
+    el.classList.remove(name);
+  });
   host.getBoundingClientRect(); // a layout read, so the class added back plays again
   elements.forEach((el, k) => {
     el.style.setProperty('--cel-k', String(k));
@@ -190,15 +192,17 @@ export function startCelebration(
   };
 
   const stop = (): void => {
-    timers.forEach((id) => clearTimeout(id));
+    timers.forEach((id) => {
+      clearTimeout(id);
+    });
     timers.length = 0;
     cancelAnimationFrame(frame);
     particles.length = 0;
     canvas.remove();
     for (const name of CLASSES) {
-      host
-        .querySelectorAll(`.${name}`)
-        .forEach((el) => el.classList.remove(name));
+      host.querySelectorAll(`.${name}`).forEach((el) => {
+        el.classList.remove(name);
+      });
     }
     delete host.dataset.celebrating;
     delete host.dataset.celebrationStage;
@@ -217,18 +221,18 @@ export function startCelebration(
         replay(host, '.group-mark', 'cel-shine');
       }
       if (stage.effects.includes('glow')) {
-        host
-          .querySelectorAll('.group')
-          .forEach((el) => el.classList.add('cel-glow'));
+        host.querySelectorAll('.group').forEach((el) => {
+          el.classList.add('cel-glow');
+        });
       }
       launch(stage);
       if (!reduceMotion && frame === 0) frame = requestAnimationFrame(draw);
     });
   });
   at(GLOW_END_S, () => {
-    host
-      .querySelectorAll('.cel-glow')
-      .forEach((el) => el.classList.remove('cel-glow'));
+    host.querySelectorAll('.cel-glow').forEach((el) => {
+      el.classList.remove('cel-glow');
+    });
   });
   at(CELEBRATION_END_S, stop);
 

@@ -44,13 +44,17 @@ describe('release-cut fetches through git by its full path (#1275)', () => {
     }))
       vi.stubEnv(name, value);
     const posted: string[] = [];
-    vi.stubGlobal('fetch', async (url: string) => {
+    vi.stubGlobal('fetch', (url: string) => {
       posted.push(url);
-      return { ok: true, status: 201, text: async () => '' };
+      return Promise.resolve({
+        ok: true,
+        status: 201,
+        text: () => Promise.resolve(''),
+      });
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`exit ${code}`);
+      throw new Error(`exit ${String(code)}`);
     });
 
     await expect(main()).rejects.toThrow('exit 1');

@@ -23,8 +23,13 @@ import { withoutTsComments } from '../unit/source-text';
 import { filesUnder, searched, nonEmpty } from '../source-files';
 
 /** `tsconfig.json` is JSONC: it carries the reason for every option. */
-const tsconfig = (): Record<string, any> =>
-  JSON.parse(withoutTsComments(readFileSync('tsconfig.json', 'utf8')));
+const tsconfig = () =>
+  JSON.parse(withoutTsComments(readFileSync('tsconfig.json', 'utf8'))) as {
+    compilerOptions?: { checkJs?: boolean; allowJs?: boolean };
+    extends?: string;
+    include?: string[];
+    exclude?: string[];
+  };
 
 const scripts = (): string[] =>
   nonEmpty(
@@ -101,16 +106,12 @@ describe('typecheck reads the scripts that deploy this site (#228)', () => {
     expect(searched(opted, { of: read, what: 'scripts read' })).toEqual([]);
   });
 
-  it('reads every script, and as many as there are', () => {
-    const read = scripts();
-    // Cross-checked against the compiler: every script TypeScript itself
-    // would stop checking must be one the raw scan flags. No script does
-    // today, so the planted forms below are what this check runs on.
-    const missed = read.filter((path) => {
-      const text = readFileSync(path, 'utf8');
-      return silencedByCompiler(path, text) && !optsOut(text);
-    });
-    expect(searched(missed, { of: read, what: 'scripts read' })).toEqual([]);
+  // Cross-checked against the compiler: every script TypeScript itself would
+  // stop checking must be one the raw scan flags. No script does today, so
+  // the planted forms below are what this check runs on.
+  it.each(scripts())('reads %s as the compiler does', (path) => {
+    const text = readFileSync(path, 'utf8');
+    expect(silencedByCompiler(path, text) && !optsOut(text)).toBe(false);
   });
 
   it.each([

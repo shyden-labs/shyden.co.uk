@@ -38,6 +38,7 @@
  * so a stopped run resumes where it stopped. The decisions live in
  * `src/lib/i18n/readers.ts`; this file is wiring: read, fetch, write.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -117,7 +118,7 @@ async function post(name, url, init) {
   const raw = await response.text();
   if (!response.ok)
     die(`${name} refused (${response.status}): ${raw.slice(0, 300)}`);
-  return JSON.parse(raw);
+  return parseJson(raw);
 }
 
 /**
@@ -205,8 +206,9 @@ async function main() {
       'refresh-writers': { type: 'boolean' },
     },
   });
-  /** @type {Record<string, Record<string, string>>} */
-  const drafts = JSON.parse(readFileSync(DRAFTS, 'utf8'));
+  const drafts = /** @type {Record<string, Record<string, string>>} */ (
+    parseJson(readFileSync(DRAFTS, 'utf8'))
+  );
   const units = unitsByLocale();
   let store = parseSecondStore(JSON.parse(readFileSync(STORE, 'utf8')));
 
@@ -281,4 +283,5 @@ async function main() {
   );
 }
 
-if (import.meta.main) await main().catch((error) => die(messageOf(error)));
+if (import.meta.main)
+  await main().catch((/** @type {unknown} */ error) => die(messageOf(error)));

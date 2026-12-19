@@ -474,7 +474,7 @@ describe('main', () => {
     it('fails closed on an API error reading the checks', async () => {
       answer([403, {}]);
       await expect(run()).rejects.toThrow(
-        `sonar-verdict: GET ${CHECKS.split(' ')[0]} answered 403; no verdict to read`,
+        `sonar-verdict: GET ${String(CHECKS.split(' ')[0])} answered 403; no verdict to read`,
       );
     });
 

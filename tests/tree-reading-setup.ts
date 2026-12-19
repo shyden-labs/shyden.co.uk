@@ -1,3 +1,5 @@
+import { GIT } from '../scripts/programs.mjs';
+import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,13 +23,13 @@ const git = (args: readonly string[], input?: string) => {
   // Without the variables that point git at a repository (#377): a run handed
   // a GIT_DIR (a pre-push hook in a linked worktree) reads the checkout it is
   // in, as the workers' git calls do after `tests/git-env-setup.ts`.
-  const run = spawnSync('git', [...args], {
+  const run = spawnSync(GIT, [...args], {
     encoding: 'utf8',
     input,
     env: withoutLocalGit(process.env),
   });
   if (run.error !== undefined)
-    throw new Error(`git ${args[0]} did not run: ${String(run.error)}`);
+    throw new Error(`git ${itemAt(args, 0)} did not run: ${String(run.error)}`);
   return run;
 };
 
@@ -36,7 +38,7 @@ const listed = (args: readonly string[]): string[] => {
   const run = git(args);
   if (run.status !== 0)
     throw new Error(
-      `git ${args.join(' ')} failed (${run.status}): ${run.stderr}`,
+      `git ${args.join(' ')} failed (${String(run.status)}): ${run.stderr}`,
     );
   return run.stdout.split('\0').filter((path) => path !== '');
 };
@@ -45,7 +47,9 @@ const listed = (args: readonly string[]): string[] => {
 function ignoredAnswers(paths: readonly string[]): Record<string, boolean> {
   const run = git(['check-ignore', '--stdin'], paths.join('\n'));
   if (run.status !== 0 && run.status !== 1)
-    throw new Error(`git check-ignore failed (${run.status}): ${run.stderr}`);
+    throw new Error(
+      `git check-ignore failed (${String(run.status)}): ${run.stderr}`,
+    );
   const ignored = new Set(run.stdout.split('\n').filter((line) => line !== ''));
   return Object.fromEntries(paths.map((path) => [path, ignored.has(path)]));
 }
@@ -53,7 +57,7 @@ function ignoredAnswers(paths: readonly string[]): Record<string, boolean> {
 export function buildTreeReading(): TreeReading {
   const grep = git(docsNamingArgs());
   if (grep.status !== 0)
-    throw new Error(`git grep failed (${grep.status}): ${grep.stderr}`);
+    throw new Error(`git grep failed (${String(grep.status)}): ${grep.stderr}`);
   return {
     tracked: listed(['ls-files', '-z']),
     committable: listed([

@@ -23,36 +23,36 @@ const command = {
 
 describe('build-evidence-page refuses a path outside the checkout', () => {
   it('refuses an evidence folder outside it, naming it', () => {
-    expect(() => build({ ...command, dir: OUTSIDE })).toThrow(
-      `${OUTSIDE} is outside this checkout`,
-    );
+    expect(() => {
+      build({ ...command, dir: OUTSIDE });
+    }).toThrow(`${OUTSIDE} is outside this checkout`);
   });
 
   it('refuses a page to write outside it, naming it', () => {
     const out = join(OUTSIDE, 'page.html');
-    expect(() => build({ ...command, out })).toThrow(
-      `${out} is outside this checkout`,
-    );
+    expect(() => {
+      build({ ...command, out });
+    }).toThrow(`${out} is outside this checkout`);
   });
 
   it('refuses a content file outside it, naming it', () => {
     const contentPath = join(OUTSIDE, 'content.json');
-    expect(() => build({ ...command, contentPath })).toThrow(
-      `${contentPath} is outside this checkout`,
-    );
+    expect(() => {
+      build({ ...command, contentPath });
+    }).toThrow(`${contentPath} is outside this checkout`);
   });
 
   it('refuses a published listing outside it, naming it', () => {
     const publishedPath = join(OUTSIDE, 'published.json');
-    expect(() => build({ ...command, publishedPath })).toThrow(
-      `${publishedPath} is outside this checkout`,
-    );
+    expect(() => {
+      build({ ...command, publishedPath });
+    }).toThrow(`${publishedPath} is outside this checkout`);
   });
 
   it('refuses an asset map outside it, naming it', () => {
     const assetsPath = join(OUTSIDE, 'assets.json');
-    expect(() => build({ ...command, assetsPath })).toThrow(
-      `${assetsPath} is outside this checkout`,
-    );
+    expect(() => {
+      build({ ...command, assetsPath });
+    }).toThrow(`${assetsPath} is outside this checkout`);
   });
 });

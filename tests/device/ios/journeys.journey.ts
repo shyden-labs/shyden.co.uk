@@ -116,7 +116,7 @@ afterAll(async () => {
   // `session` is unset if `startIosSession` itself threw (a failed
   // precondition) -- nothing to tear down in that case, and nothing this
   // file could safely call teardown() on.
-  await session?.teardown();
+  await (session as DeviceSession | undefined)?.teardown();
 }, 120_000);
 
 /**
@@ -141,7 +141,6 @@ async function skipTheAnimation(): Promise<void> {
  * load) because it is only known once `beforeAll` has resolved.
  */
 function logMode(journeyName: string): void {
-  // eslint-disable-next-line no-console -- the required per-test mode announcement, not incidental debug output
   console.log(`  [mode: ${session.mode}] ${journeyName}`);
 }
 
@@ -776,7 +775,7 @@ describe.each(LOCALES)(
       // --reporter=verbose (package.json's own test:ios script) is what
       // makes this actually appear in the run's own output; see
       // session.ts's identical reasoning for its own mode banner.
-      // eslint-disable-next-line no-console -- see the comment immediately above
+
       console.log(
         `  [Journey 12 geometry, locale ${locale}] innerWidth=${geometry.innerWidth} innerHeight=${geometry.innerHeight} ` +
           `devicePixelRatio=${geometry.devicePixelRatio} #cg-go top=${geometry.goTop}px`,
@@ -994,16 +993,16 @@ describe.each(LOCALES)(
         expect(
           grant.boardShown,
           `the board is showing on a real iPhone (${locale}); fullscreen API ` +
-            `offered: ${grant.apiOffered}`,
+            `offered: ${grant.apiOffered ? 'true' : 'false'}`,
         ).toBe(true);
         expect(
           grant.inFullscreen,
           `this is the REFUSED-grant path, refused by the phone rather than by ` +
-            `a stub (${locale}); fullscreen API offered: ${grant.apiOffered}`,
+            `a stub (${locale}); fullscreen API offered: ${grant.apiOffered ? 'true' : 'false'}`,
         ).toBe(false);
         await shootDevice(session.driver, {
           project,
-          label: `the board open on a refused grant -- API offered: ${grant.apiOffered}`,
+          label: `the board open on a refused grant -- API offered: ${grant.apiOffered ? 'true' : 'false'}`,
         });
 
         const seen =
@@ -1020,10 +1019,10 @@ describe.each(LOCALES)(
         // script) is what puts it in the run's own output rather than nowhere.
         // Read it against FLOOR_PX: a board sitting AT the floor has shrunk as
         // far as it may before scrolling becomes the honest answer.
-        // eslint-disable-next-line no-console -- see the comment immediately above
+
         console.log(
           `  [Journey 14 board, locale ${locale}] ${where}; cards=${seen.cards.length} ` +
-            `unreachable=${seen.unreachable.length} scrollable=${seen.scrollable} ` +
+            `unreachable=${seen.unreachable.length} scrollable=${seen.scrollable ? 'true' : 'false'} ` +
             `floor=${FLOOR_PX}px`,
         );
 

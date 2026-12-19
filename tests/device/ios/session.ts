@@ -214,8 +214,8 @@ async function resolveReachableBaseUrl(
     attempts.push(
       `${candidate.interfaceName} (${candidate.address}): ` +
         (outcome.ok
-          ? `REACHABLE (fetch resolved, type=${outcome.type})`
-          : `unreachable (${outcome.reason})`),
+          ? `REACHABLE (fetch resolved, type=${String(outcome.type)})`
+          : `unreachable (${String(outcome.reason)})`),
     );
     if (outcome.ok) {
       return {

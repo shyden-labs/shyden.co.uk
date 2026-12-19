@@ -1,11 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import type {
-  FullResult,
-  Reporter,
-  TestCase,
-  TestResult,
-} from '@playwright/test/reporter';
+import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { describePathOf, projectNameOf } from './test-identity';
 
 /**
@@ -129,14 +124,12 @@ export default class NavTimingReporter implements Reporter {
     const project = projectNameOf(test);
     const file = relative(process.cwd(), test.location.file);
     const name = describePathOf(test);
-    for (const navigation of collectNavigations(
-      result.steps as readonly NavigationStepLike[],
-    )) {
+    for (const navigation of collectNavigations(result.steps)) {
       this.navigations.push({ project, file, test: name, ...navigation });
     }
   }
 
-  onEnd(_result: FullResult): void {
+  onEnd(): void {
     if (!this.file) return;
     const report: NavTimingReport = {
       navigations: this.navigations,
@@ -147,7 +140,7 @@ export default class NavTimingReporter implements Reporter {
       // Visible and one-time, matching `jsonl-reporter.ts`. The runner treats
       // a missing file as "the collector produced nothing", which is a
       // failure there -- so this cannot be swallowed into a green run.
-      // eslint-disable-next-line no-console -- deliberate, one-time, visible failure notice; see module doc
+
       console.error(
         `[nav-timing-reporter] failed to write ${this.file}: ${(error as Error).message}`,
       );

@@ -35,7 +35,6 @@
  * test.
  */
 import type {
-  FullResult,
   Reporter,
   Suite,
   TestCase,
@@ -89,7 +88,7 @@ export default class JsonlReporter implements Reporter {
     });
   }
 
-  onEnd(_result: FullResult): void {
+  onEnd(): void {
     this.log.append({ event: 'end', at: Date.now() });
   }
 

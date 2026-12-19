@@ -112,34 +112,39 @@ function fakes(handlers: Partial<Record<string, Handler>> = {}) {
   ]);
   for (const [name, handler] of Object.entries(handlers))
     if (handler) answers.set(name, handler);
-  const run = async <T>(script: string, args: unknown[] = []): Promise<T> => {
+  const run = <T>(script: string, args: unknown[] = []): Promise<T> => {
     const name = NAMES.get(script);
     if (name === undefined)
-      throw new Error(`unexpected script: ${script.slice(0, 60)}`);
+      return Promise.reject(
+        new Error(`unexpected script: ${script.slice(0, 60)}`),
+      );
     log.push(name);
-    return (answers.get(name) as Handler)(args) as T;
+    return Promise.resolve((answers.get(name) as Handler)(args) as T);
   };
   const page: ScriptPort = { executeScript: run, executeAsyncScript: run };
   const wda = {
-    async tap(point: Point) {
+    tap(point: Point) {
       log.push('tap');
       taps.push(point);
+      return Promise.resolve();
     },
-    async keys(text: string) {
+    keys(text: string) {
       log.push('keys');
       keys.push(text);
+      return Promise.resolve();
     },
-    async swipe(from: Point, to: Point) {
+    swipe(from: Point, to: Point) {
       log.push('swipe');
       swipes.push([from, to]);
+      return Promise.resolve();
     },
-    async buttonsLabelled(label: string) {
+    buttonsLabelled(label: string) {
       log.push(`menu:${label}`);
-      return menu;
+      return Promise.resolve(menu);
     },
-    async source() {
+    source() {
       log.push('source');
-      return (answers.get('source') as Handler)([]) as string;
+      return Promise.resolve((answers.get('source') as Handler)([]) as string);
     },
   };
   return {
@@ -440,9 +445,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('taps the field, types on the keyboard, waits for the keyboard to settle, and checks the value', async () => {
     let value = '';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       f.log.push('keys');
       value += text;
+      return Promise.resolve();
     };
     await interaction(f).type(element('#cg-count'), '12');
     expect(f.log).toEqual([
@@ -459,8 +465,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('does not tap a field it is already typing in', async () => {
     let value = '';
     const f = fakes({ field: () => ({ value, focused: true }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       value += text;
+
+      return Promise.resolve();
     };
     await interaction(f).type(element('#cg-count'), '12');
     expect(f.taps).toEqual([]);
@@ -488,9 +496,10 @@ describe('RealTapInteraction.type and clear', () => {
   it('clear sends one backspace per character and checks the field is empty', async () => {
     let value = '20';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    f.wda.keys = async (text: string) => {
+    f.wda.keys = (text: string) => {
       f.keys.push(text);
       value = '';
+      return Promise.resolve();
     };
     await interaction(f).clear(element('#cg-count'));
     expect(f.keys).toEqual(['\b\b']);
@@ -579,7 +588,7 @@ describe('RealTapInteraction.select', () => {
   it("opens the menu with a real tap, then taps the option in the phone's own menu and checks the value", async () => {
     let value = 'normal';
     const f = fakes({ field: () => ({ value, focused: false }) });
-    const tap = f.wda.tap;
+    const tap = f.wda.tap.bind(f.wda);
     f.wda.tap = async (point: Point) => {
       await tap(point);
       if (f.taps.length === 2) value = 'skip';

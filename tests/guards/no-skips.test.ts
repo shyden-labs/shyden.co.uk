@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { parseFile, parseSource } from '../unit/ast';
 import { callsIn, lineOf } from '../playwright-declarations';
-import { searched, specFilesUnder } from '../source-files';
+import { nonEmpty, specFilesUnder } from '../source-files';
 
 /**
  * No test skips itself on any browser or phone (#1048). Shyden, 2026-11-05:
@@ -59,11 +60,12 @@ describe('skipsIn', () => {
 });
 
 describe('every spec file', () => {
-  it('holds no test.skip or test.fixme', () => {
-    const specs = specFilesUnder('tests');
-    const found = specs.flatMap((file) =>
-      skipsIn(parseFile(file)).map((at) => `${file}:${at}`),
-    );
-    expect(searched(found, { of: specs, what: 'spec files' })).toEqual([]);
-  });
+  it.each(nonEmpty(specFilesUnder('tests'), 'spec files'))(
+    '%s holds no test.skip or test.fixme',
+    (file) => {
+      // Only a file that names one can call it, so only such a file is parsed.
+      const named = /\b(?:skip|fixme)\b/.test(readFileSync(file, 'utf8'));
+      expect(named ? skipsIn(parseFile(file)) : []).toEqual([]);
+    },
+  );
 });

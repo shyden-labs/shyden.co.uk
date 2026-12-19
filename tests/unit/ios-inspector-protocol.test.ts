@@ -206,7 +206,10 @@ describe('a cross-origin navigation swaps the target', () => {
     );
     await evaluated;
     void page.command('Page.enable').catch(() => undefined);
-    expect(JSON.parse(lastText(transport)).params.targetId).toBe('page-40');
+    expect(
+      (JSON.parse(lastText(transport)) as { params: { targetId: string } })
+        .params.targetId,
+    ).toBe('page-40');
   });
 });
 

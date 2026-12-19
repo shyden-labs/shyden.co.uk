@@ -61,7 +61,12 @@ export const parseColour = (value: string): RGBA | null => {
   const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (hex !== null) {
     const h = itemAt(hex, 1);
-    const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
+    const full =
+      h.length === 3
+        ? Array.from(h)
+            .map((c) => c + c)
+            .join('')
+        : h;
     const channel = (i: number) => parseInt(full.slice(i, i + 2), 16);
     return { rgb: [channel(0), channel(2), channel(4)], alpha: 1 };
   }

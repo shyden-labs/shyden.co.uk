@@ -87,7 +87,7 @@ const textsToRead = (page: Page) =>
       el.setAttribute('data-docs-probe', String(index));
       probes.push({
         index,
-        said: (el.textContent ?? '').trim().slice(0, 40),
+        said: el.textContent.trim().slice(0, 40),
         need: size >= 24 || (bold && size >= 18.66) ? 3 : 4.5,
       });
       index += 1;
@@ -107,7 +107,7 @@ const controlSizes = (page: Page) =>
       .map((el) => {
         const box = el.getBoundingClientRect();
         return {
-          name: `${el.tagName.toLowerCase()} ${(el.textContent ?? '').trim().slice(0, 30)}`,
+          name: `${el.tagName.toLowerCase()} ${el.textContent.trim().slice(0, 30)}`,
           width: box.width,
           height: box.height,
         };

@@ -2,6 +2,7 @@ import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { withoutTsComments } from './source-text';
+import { parentOf } from '../parent-of';
 
 /**
  * The TypeScript-AST machinery the suite's structural readers share (#118):
@@ -74,7 +75,7 @@ export const parseFile = (file: string): ts.SourceFile =>
  */
 export const declaredName = (node: ts.Node): string | null => {
   if (ts.isFunctionDeclaration(node) && node.name) return node.name.text;
-  const parent = node.parent;
+  const parent = parentOf(node);
   if (
     parent &&
     ts.isVariableDeclaration(parent) &&
@@ -293,15 +294,15 @@ const destructuredProperty = (
   if (ts.isArrayBindingPattern(element.parent)) return undefined;
   const wanted = element.propertyName ?? element.name;
   if (!ts.isIdentifier(wanted)) return undefined;
-  let at: ts.Node = element.parent;
+  let at = parentOf(element);
   while (at && !ts.isVariableDeclaration(at)) {
     // Only a nested pattern sits between; anything else is not a shape this
     // resolves, and guessing is what this function exists to avoid.
     if (!ts.isBindingElement(at) && !ts.isObjectBindingPattern(at))
       return undefined;
-    at = at.parent;
+    at = parentOf(at);
   }
-  const source = ts.isVariableDeclaration(at) ? at.initializer : undefined;
+  const source = at?.initializer;
   if (!source) return undefined;
   const literal = objectSourceOf(source);
   // A source whose shape this cannot see into -- `const { specs, sites } =

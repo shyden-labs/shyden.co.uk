@@ -48,7 +48,7 @@ const nextPage = (link) => {
  *
  * @param {string} path the API path, starting with `/`
  * @param {GitHubOptions} [options]
- * @returns {Promise<any>}
+ * @returns {Promise<unknown>}
  */
 export async function githubGet(path, options = {}) {
   const env = options.env ?? process.env;
@@ -67,7 +67,7 @@ export async function githubGet(path, options = {}) {
 
   /** @type {string | null} */
   let url = `${api}${path}${path.includes('?') ? '&' : '?'}per_page=100`;
-  /** @type {any[]} */
+  /** @type {unknown[]} */
   const items = [];
   while (url) {
     const response = await fetchPage(url, { headers });
@@ -75,9 +75,12 @@ export async function githubGet(path, options = {}) {
       throw new Error(
         `GitHub answered ${response.status} for ${path}: ${await response.text()}`,
       );
+    /** @type {unknown} */
     const body = await response.json();
     if (!Array.isArray(body)) return body;
-    items.push(...body);
+    /** @type {unknown[]} */
+    const read = body;
+    items.push(...read);
     url = nextPage(response.headers.get('link'));
   }
   return items;

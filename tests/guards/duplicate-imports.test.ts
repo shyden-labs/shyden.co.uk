@@ -58,6 +58,21 @@ function moduleOf(specifier: string): string {
   return specifier.replace(/\.(?:ts|mjs|js)$/, '').replace(/\/index$/, '');
 }
 
+/**
+ * `text` up to the end of its last static import: what comes after holds
+ * none, and parsing it took this file's tests past their second (#1419). The
+ * cut is sought from the last word `import` that is not a call or
+ * `import.meta`, wherever it stands, so a mention in a comment or a string
+ * only makes the part that is parsed longer.
+ */
+function throughLastImport(text: string): string {
+  const last = [...text.matchAll(/\bimport\b(?!\s*[(.])/g)].at(-1);
+  if (last === undefined) return '';
+  const end = /['"][^'"\n]*['"];?/g;
+  end.lastIndex = last.index;
+  return end.exec(text) === null ? text : text.slice(0, end.lastIndex);
+}
+
 const repeatsIn = (text: string, file = 'case.ts'): string[] =>
   readImports(parseSource(text, file)).repeated;
 
@@ -76,7 +91,7 @@ const fileImports = (
   text: string,
 ): { read: string[]; repeated: string[] } => {
   const readings = programsOf(path, text).map((program) =>
-    readImports(parseSource(program, path)),
+    readImports(parseSource(throughLastImport(program), path)),
   );
   return {
     read: readings.flatMap(({ read }) => read),
@@ -187,43 +202,27 @@ describe('readImports reads declarations, not text', () => {
 });
 
 describe('no source imports one module twice (#390 F59)', () => {
-  const scan = () =>
-    ['src', 'scripts', 'tests']
-      .flatMap((dir) =>
-        filesUnder(dir, (path) => /\.(astro|ts|mjs|js)$/.test(path)),
-      )
-      .map((path) => {
-        const text = readFileSync(path, 'utf8');
-        return { path, text, ...fileImports(path, text) };
-      });
+  const sources = ['src', 'scripts', 'tests'].flatMap((dir) =>
+    filesUnder(dir, (path) => /\.(astro|ts|mjs|js)$/.test(path)),
+  );
 
-  it('src, scripts and tests each import a module once', () => {
-    // The population is the imports judged, not the files opened: a reader
-    // blind to every declaration would open each file and pass (#446).
-    const sources = scan();
-    const repeated = sources.flatMap(({ path, repeated }) =>
-      repeated.map((specifier) => `${path}: ${specifier}`),
-    );
-    const imports = sources.flatMap(({ read }) => read);
+  it.each(sources)('%s imports each module once', (path) => {
+    const text = readFileSync(path, 'utf8');
+    const { read, repeated } = fileImports(path, text);
+    expect(repeated).toEqual([]);
+    // A reader blind to a form of import would judge none and pass (#446).
     expect(
-      searched(repeated, {
-        of: imports,
-        what: 'imports read',
-      }),
-    ).toEqual([]);
+      read.length === 0 &&
+        programsOf(path, text).some((program) =>
+          IMPORTS.test(withoutTsComments(program)),
+        ),
+      `${path} declares an import, and the reader read none`,
+    ).toBe(false);
   });
 
-  it('reads every import the sources declare, and as many as there are', () => {
-    const sources = scan();
-    const unread = sources
-      .filter(
-        ({ path, text, read }) =>
-          read.length === 0 &&
-          programsOf(path, text).some((program) =>
-            IMPORTS.test(withoutTsComments(program)),
-          ),
-      )
-      .map(({ path }) => path);
-    expect(searched(unread, { of: sources, what: 'source files' })).toEqual([]);
+  it.each(['src', 'scripts', 'tests'])('files under %s are read', (dir) => {
+    expect(
+      sources.filter((path) => path.startsWith(`${dir}/`)).length,
+    ).toBeGreaterThan(0);
   });
 });

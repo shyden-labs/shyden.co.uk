@@ -158,7 +158,9 @@ describe('capture-coverage main (#1275)', () => {
     const outside = path.join(path.sep, 'tmp', 'capture-evidence');
     vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'cc', outside]);
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => main()).not.toThrow();
+    expect(() => {
+      main();
+    }).not.toThrow();
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining(`${outside} is outside this checkout`),
     );

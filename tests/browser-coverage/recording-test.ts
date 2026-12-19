@@ -1,7 +1,7 @@
 /**
  * `@playwright/test` for the coverage run alone (#901): the same module, whose
  * `page` records which of the page scripts' code each test ran.
- * `tests/browser-coverage/tsconfig.json` puts it in the real one's place, so no spec
+ * `tests/browser-coverage/tsconfig.recording.json` puts it in the real one's place, so no spec
  * knows, and an ordinary run never loads it.
  */
 import { createHash } from 'node:crypto';
@@ -16,7 +16,7 @@ export const test = base.extend({
   page: async ({ page, baseURL, javaScriptEnabled }, use, testInfo) => {
     // With JavaScript off no page script runs, and Chromium refuses to be
     // asked which did ("Script execution is prohibited").
-    if (javaScriptEnabled === false) {
+    if (!javaScriptEnabled) {
       await use(page);
       return;
     }

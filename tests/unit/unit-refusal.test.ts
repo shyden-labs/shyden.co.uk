@@ -115,7 +115,9 @@ describe('a unit test starts no process', () => {
     });
 
     it(`refuses ${entry} through createRequire`, () => {
-      const required = createRequire(import.meta.url)('node:child_process');
+      const required: unknown = createRequire(import.meta.url)(
+        'node:child_process',
+      );
       calledAs(through(required, entry), entry);
     });
   }
@@ -192,7 +194,11 @@ describe('a unit test connects to nothing off this machine', () => {
       );
       expect(body).toBe('stood in');
     } finally {
-      await new Promise<void>((done) => server.close(() => done()));
+      await new Promise<void>((done) =>
+        server.close(() => {
+          done();
+        }),
+      );
     }
   });
 });

@@ -62,13 +62,17 @@ export function inPageClicks(
           within,
         });
       if (name !== null && IN_PAGE.has(name)) {
-        ts.forEachChild(node.expression, (child) => visit(child, within));
+        ts.forEachChild(node.expression, (child) => {
+          visit(child, within);
+        });
         for (const argument of node.arguments)
           visit(argument, isFunction(argument) ? name : within);
         return;
       }
     }
-    ts.forEachChild(node, (child) => visit(child, within));
+    ts.forEachChild(node, (child) => {
+      visit(child, within);
+    });
   };
   visit(file, null);
   return found;

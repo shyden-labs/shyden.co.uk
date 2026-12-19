@@ -29,10 +29,10 @@ let env: DoorEnv;
 const forward = vi.fn<(request: Request) => Promise<Response>>();
 
 beforeAll(async () => {
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   key = { kid: 'k1', privateKey: pair.privateKey };
   const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
   env = {

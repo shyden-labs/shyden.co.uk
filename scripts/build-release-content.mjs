@@ -19,6 +19,7 @@
  * `--listing-only` asks for it by name.
  */
 
+import { parseJson } from './parse-json.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkoutPath } from './checkout-path.mjs';
@@ -37,14 +38,14 @@ import { githubGet, repositoryOf } from './github-api.mjs';
  * (describes and test, the file dropped). A listing carries no results, so
  * `flattenReport`, which yields one row per result, cannot read it.
  *
- * @param {any} listing
+ * @param {import('./run-report.ts').Report} listing
  * @returns {Set<string>}
  */
 export const listedTitles = (listing) => {
   /** @type {Set<string>} */
   const titles = new Set();
   /**
-   * @param {any} suite
+   * @param {import('./run-report.ts').ReportSuite} suite
    * @param {string[]} path
    */
   const walk = (suite, path) => {
@@ -67,8 +68,8 @@ export const LISTING_CAVEAT =
  * @param {object} input
  * @param {import('./release-map.mjs').Release} input.release
  * @param {{ base: string, head: string, entries: import('./release-inventory.mjs').Entry[] }} input.inventory
- * @param {any} input.report the capture's report, or a listing when there is no manifest
- * @param {any[] | null} input.manifest the capture's manifest rows, or null for a listing-only check
+ * @param {import('./run-report.ts').Report} input.report the capture's report, or a listing when there is no manifest
+ * @param {import('./run-report.ts').Capture[] | null} input.manifest the capture's manifest rows, or null for a listing-only check
  * @param {string | null} input.devVerified the head's dev-verified state
  * @param {boolean} [input.check] validate the release file and write nothing
  */
@@ -92,7 +93,10 @@ export const releaseContentOf = ({
   const statuses = new Map();
   if (!check)
     for (const row of flattenReport(report))
-      statuses.set(row.title, [...(statuses.get(row.title) ?? []), row.status]);
+      statuses.set(row.title, [
+        ...(statuses.get(row.title) ?? []),
+        row.status ?? 'no status',
+      ]);
   const map = changeMapOf({
     inventory,
     release,
@@ -102,9 +106,7 @@ export const releaseContentOf = ({
       manifest === null
         ? listedTitles(report)
         : new Set(
-            capturesOfThisRun(manifest, report).current.map(
-              (/** @type {{ title: string }} */ r) => r.title,
-            ),
+            capturesOfThisRun(manifest, report).current.map((r) => r.title),
           ),
     statuses: check ? null : statuses,
   });
@@ -187,7 +189,7 @@ const manifestRows = (file) =>
     .trim()
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line));
+    .map((line) => parseJson(line));
 
 /** The checkout's origin remote, the repository the release is of. */
 const originUrl = () =>
@@ -205,11 +207,12 @@ const originUrl = () =>
 export const devVerifiedOf = async (sha, options = {}) => {
   const env = options.env ?? process.env;
   const repo = repositoryOf(env, options.readOrigin ?? originUrl);
-  /** @type {{ context: string, state: string }[]} */
-  const statuses = await githubGet(`/repos/${repo}/commits/${sha}/statuses`, {
-    env,
-    fetch: options.fetch,
-  });
+  const statuses = /** @type {{ context: string, state: string }[]} */ (
+    await githubGet(`/repos/${repo}/commits/${sha}/statuses`, {
+      env,
+      fetch: options.fetch,
+    })
+  );
   return (
     statuses.find((status) => status.context === 'dev-verified')?.state ?? null
   );
@@ -261,7 +264,7 @@ export const main = async () => {
     const evidenceDir =
       mode === 'build' ? checkoutPath(values.evidence ?? '') : '';
     const outPath = mode === 'build' ? checkoutPath(values.out ?? '') : '';
-    const release = releaseOf(JSON.parse(readFileSync(releasePath, 'utf8')));
+    const release = releaseOf(parseJson(readFileSync(releasePath, 'utf8')));
     const inventory = inventoryFor({
       base: release.base,
       head,
@@ -275,13 +278,15 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: JSON.parse(readFileSync(listingPath, 'utf8')),
+        report: /** @type {import('./run-report.ts').Report} */ (
+          parseJson(readFileSync(listingPath, 'utf8'))
+        ),
         manifest: null,
         devVerified: null,
         check: true,
       });
       console.log(
-        `build-release-content: ${values.release} holds for ${inventory.head}, as a listing: ${LISTING_CAVEAT}`,
+        `build-release-content: ${String(values.release)} holds for ${inventory.head}, as a listing: ${LISTING_CAVEAT}`,
       );
       return;
     }
@@ -292,13 +297,15 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: JSON.parse(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+        report: /** @type {import('./run-report.ts').Report} */ (
+          parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8'))
+        ),
         manifest: manifestRows(manifestPath),
         devVerified: null,
         check: true,
       });
       console.log(
-        `build-release-content: ${values.release} holds for ${inventory.head}: every cited journey captured in ${values.manifest}`,
+        `build-release-content: ${String(values.release)} holds for ${inventory.head}: every cited journey captured in ${String(values.manifest)}`,
       );
       return;
     }
@@ -306,12 +313,14 @@ export const main = async () => {
     const content = releaseContentOf({
       release,
       inventory,
-      report: JSON.parse(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+      report: /** @type {import('./run-report.ts').Report} */ (
+        parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8'))
+      ),
       manifest: manifestRows(join(dir, EVIDENCE_MANIFEST)),
       devVerified: await devVerifiedOf(inventory.head),
     });
     writeFileSync(outPath, `${JSON.stringify(content, null, 2)}\n`);
-    console.log(`build-release-content: wrote ${values.out}`);
+    console.log(`build-release-content: wrote ${String(values.out)}`);
   } catch (error) {
     console.error(messageOf(error));
     process.exit(1);

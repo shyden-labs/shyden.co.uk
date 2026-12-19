@@ -1,3 +1,4 @@
+import { GIT } from '../scripts/programs.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
@@ -22,7 +23,7 @@ let listed: string[] | undefined;
 
 /** Asks git for the list, with no GIT_* variable at all and from outside any repository. */
 export const askGitForLocalVars = (): string[] =>
-  execFileSync('git', ['rev-parse', '--local-env-vars'], {
+  execFileSync(GIT, ['rev-parse', '--local-env-vars'], {
     cwd: tmpdir(),
     encoding: 'utf8',
     env: Object.fromEntries(
@@ -77,7 +78,7 @@ export const scratchGitEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
 export const scratchGit =
   (dir: string) =>
   (args: readonly string[]): string =>
-    execFileSync('git', args, {
+    execFileSync(GIT, args, {
       cwd: dir,
       encoding: 'utf8',
       env: scratchGitEnv(process.env),

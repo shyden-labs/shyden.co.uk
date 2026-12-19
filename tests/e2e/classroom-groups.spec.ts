@@ -94,7 +94,9 @@ const installAudioContextCounter = (page: Page) =>
       webkitAudioContext?: typeof AudioContext;
     };
     w.__cgAudioContexts = 0;
-    const RealAudioContext = window.AudioContext ?? w.webkitAudioContext;
+    const RealAudioContext =
+      (window as Partial<typeof globalThis>).AudioContext ??
+      w.webkitAudioContext;
     if (!RealAudioContext) return; // no Web Audio support at all -- nothing to count
     class CountingAudioContext extends RealAudioContext {
       constructor(...args: ConstructorParameters<typeof AudioContext>) {
@@ -1674,7 +1676,7 @@ test.describe('site-wide language switching', () => {
         'id_ID',
       ],
     ] as const) {
-      test(`${path}`, async ({ page }) => {
+      test(path, async ({ page }) => {
         await page.goto(path);
         const isId = locale === 'id_ID';
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -1864,10 +1866,12 @@ test.describe('the no-scroll rule, measured', () => {
 
   const measureFit = async (page: Page) => {
     await page.evaluate(() => document.fonts.ready);
-    const { bottom, budget } = await page.evaluate(() => ({
-      bottom: document.getElementById('cg-go')!.getBoundingClientRect().bottom,
-      budget: window.innerHeight,
-    }));
+    const { bottom, budget } = await page
+      .locator('#cg-go')
+      .evaluate((button) => ({
+        bottom: button.getBoundingClientRect().bottom,
+        budget: window.innerHeight,
+      }));
     // Compared RAW and rounded only for the reader: rounding first let a
     // button 0.4px under the fold read as above it (#371, #390 F114).
     expect
@@ -1912,7 +1916,8 @@ test.describe('the no-scroll rule, measured', () => {
       // block -- would leave the pixel measurement passing wherever the page
       // happened to fit anyway.
       const { position, padding, bar, shadow } = await page.evaluate(() => {
-        const row = document.getElementById('cg-go')!.closest('.actions')!;
+        const row = document.getElementById('cg-go')?.closest('.actions');
+        if (!row) throw new Error('#cg-go is not in an .actions row');
         return {
           position: getComputedStyle(row).position,
           padding: parseFloat(
@@ -2115,7 +2120,7 @@ test.describe('the no-scroll rule, measured', () => {
     const scripts = await page.evaluate(() =>
       [...document.scripts].map((script) => ({
         src: script.getAttribute('src') ?? '',
-        text: script.textContent ?? '',
+        text: script.textContent,
       })),
     );
     // Since #1054 the preview video's key handler is inlined beside it

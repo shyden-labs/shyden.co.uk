@@ -19,7 +19,7 @@ afterEach(async () => {
 /** A server on a free port that answers each connection with `reply`. */
 async function answering(reply: string): Promise<number> {
   const server = createServer((socket) => {
-    socket.once('data', (data) => socket.end(`${reply}:${data}`));
+    socket.once('data', (data) => socket.end(`${reply}:${String(data)}`));
   });
   open.push(server);
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
@@ -30,8 +30,10 @@ function ask(port: number, words: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1', () => socket.write(words));
     let heard = '';
-    socket.on('data', (data) => (heard += data));
-    socket.on('end', () => resolve(heard));
+    socket.on('data', (data: Buffer) => (heard += data.toString()));
+    socket.on('end', () => {
+      resolve(heard);
+    });
     socket.on('error', reject);
   });
 }

@@ -108,26 +108,32 @@ describe('choosing the iPhone', () => {
     connectionType: 'USB',
   };
 
-  it('takes the one device on USB', () =>
-    expect(onlyIphone([USB_PHONE])).toBe(USB_PHONE));
-  it('a device seen only over the network does not count', () =>
-    expect(onlyIphone([NETWORK, USB_PHONE])).toBe(USB_PHONE));
-  it('no device on USB says to plug it in and trust this Mac', () =>
+  it('takes the one device on USB', () => {
+    expect(onlyIphone([USB_PHONE])).toBe(USB_PHONE);
+  });
+  it('a device seen only over the network does not count', () => {
+    expect(onlyIphone([NETWORK, USB_PHONE])).toBe(USB_PHONE);
+  });
+  it('no device on USB says to plug it in and trust this Mac', () => {
     expect(() => onlyIphone([NETWORK])).toThrow(
       new UsbmuxError(
         'no iPhone on USB: is it plugged in, unlocked and trusting this Mac?',
       ),
-    ));
-  it('two on USB names both, so the run can say which', () =>
+    );
+  });
+  it('two on USB names both, so the run can say which', () => {
     expect(() => onlyIphone([USB_PHONE, OTHER])).toThrow(
       `two devices on USB (${THROWAWAY_PAIR.udid}, OTHER-UDID): name the one to use`,
-    ));
-  it('takes the named one of two', () =>
-    expect(onlyIphone([USB_PHONE, OTHER], 'OTHER-UDID')).toBe(OTHER));
-  it('a named phone that is absent names both sides', () =>
+    );
+  });
+  it('takes the named one of two', () => {
+    expect(onlyIphone([USB_PHONE, OTHER], 'OTHER-UDID')).toBe(OTHER);
+  });
+  it('a named phone that is absent names both sides', () => {
     expect(() => onlyIphone([USB_PHONE], 'MISSING-UDID')).toThrow(
       `the iPhone MISSING-UDID is not on USB; usbmuxd has ${THROWAWAY_PAIR.udid}`,
-    ));
+    );
+  });
 });
 
 describe('reading the pair record', () => {

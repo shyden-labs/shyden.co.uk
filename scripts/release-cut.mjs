@@ -121,7 +121,7 @@ export function releaseCutFindings({ headRef, headSha, git }) {
       isAncestor(git, itemAt(parents, 1), 'origin/develop');
     if (!cutOfDevelop)
       findings.push(
-        `main holds ${sha}, which is not the merge of a cut of develop: main takes release cuts and nothing else`,
+        `main holds ${String(sha)}, which is not the merge of a cut of develop: main takes release cuts and nothing else`,
       );
   }
   return findings;
@@ -257,7 +257,7 @@ export async function main() {
   await postStatus({ ...post, status });
   if (status.state !== 'success') process.exit(1);
   console.log(
-    `release-cut: ${headRef} at ${headSha} is a cut of develop, and its merge lands exactly its tree`,
+    `release-cut: ${String(headRef)} at ${headSha} is a cut of develop, and its merge lands exactly its tree`,
   );
 }
 

@@ -150,7 +150,9 @@ describe('handing the socket over once usbmuxd connects it', () => {
     const { transport: handed, firstBytes } = link.handOver();
     expect(handed).toBe(transport);
     expect(firstBytes).toEqual(Buffer.from([0, 0, 0, 9]));
-    expect(() => link.send(Buffer.from('x'))).toThrow(LinkError);
+    expect(() => {
+      link.send(Buffer.from('x'));
+    }).toThrow(LinkError);
   });
 });
 

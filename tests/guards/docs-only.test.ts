@@ -86,6 +86,10 @@ const codeText = (path: string): string | undefined => {
   const raw = readFileSync(path);
   if (raw.includes(0)) return undefined;
   const text = raw.toString('utf8');
+  // Stripping only removes text, so a file that names nothing under docs/ and
+  // no handover with its comments in names none without them.
+  if (![DOCS_TREE, ...DOCS_ONLY_FILES].some((name) => text.includes(name)))
+    return text;
   const strip = CODE_TEXT.find(([extension]) => extension.test(path))?.[1];
   return strip ? strip(text) : text;
 };
@@ -105,7 +109,7 @@ describe('the parts of docs/ that code reads are never documentation alone', () 
     for (const file of reading) {
       const text = codeText(file);
       if (text === undefined) continue;
-      for (const [, segment] of text.matchAll(/docs\/([\w.-]+)/g)) {
+      for (const [, segment = ''] of text.matchAll(/docs\/([\w.-]+)/g)) {
         const tree = `${DOCS_TREE}${segment}/`;
         if (docs.some((path) => path.startsWith(tree))) named.add(tree);
         else if (docs.includes(`${DOCS_TREE}${segment}`))

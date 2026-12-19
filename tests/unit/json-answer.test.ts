@@ -7,7 +7,7 @@ import { githubJson } from '../../scripts/json-answer.mjs';
  * client (#390 F39). `fetch` is stood in: a unit test reaches no network.
  */
 const answering = (status: number, body: string) => {
-  const fetch = vi.fn(async () => new Response(body, { status }));
+  const fetch = vi.fn(() => Promise.resolve(new Response(body, { status })));
   vi.stubGlobal('fetch', fetch);
   return fetch;
 };

@@ -78,6 +78,7 @@ export const readCommits = ({ base, head, git }) => {
       throw error;
     throw new Error(
       `release-inventory: ${base} is not an ancestor of ${head}, so no line of commits runs from one to the other`,
+      { cause: error },
     );
   }
   return linesOf(
@@ -240,7 +241,7 @@ const capturingLines = (file, source) => {
   const functions = new Map();
   /** @type {{ line: number, calls: Set<string> }[]} */
   const tests = [];
-  let tooling = false;
+  let tooling = /** @type {boolean} */ (false);
   /** @param {ts.Node} node */
   const visit = (node) => {
     if (

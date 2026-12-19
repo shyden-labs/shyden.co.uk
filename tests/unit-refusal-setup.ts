@@ -73,7 +73,10 @@ export function targetOf(args: readonly unknown[]): {
     return { host: first, port: '', local: true };
   return {
     host: typeof second === 'string' ? second : 'localhost',
-    port: String(first ?? ''),
+    port:
+      typeof first === 'number' || typeof first === 'string'
+        ? String(first)
+        : '',
     local: false,
   };
 }
@@ -109,13 +112,9 @@ if (!(PATCHED in net)) {
       return original.apply(this, args);
     };
   };
-  wrapped(net as unknown as Record<string, unknown>, 'connect', 'net.connect');
-  wrapped(
-    net as unknown as Record<string, unknown>,
-    'createConnection',
-    'net.createConnection',
-  );
-  wrapped(tls as unknown as Record<string, unknown>, 'connect', 'tls.connect');
+  wrapped(net, 'connect', 'net.connect');
+  wrapped(net, 'createConnection', 'net.createConnection');
+  wrapped(tls, 'connect', 'tls.connect');
   wrapped(
     net.Socket.prototype as unknown as Record<string, unknown>,
     'connect',
@@ -123,13 +122,13 @@ if (!(PATCHED in net)) {
   );
 
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const host = url.hostname.replace(/^\[|\]$/g, '');
     if (!LOOPBACK.has(host) && url.protocol !== 'data:')
       refuse('fetch', `It fetched ${url.host}, which is off this machine.`);
     return realFetch(input, init);
-  }) as typeof fetch;
+  };
 
   syncBuiltinESMExports();
 }

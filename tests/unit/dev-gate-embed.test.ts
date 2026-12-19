@@ -17,10 +17,10 @@ let testKeys: string;
 const signin = vi.fn<(request: Request) => Promise<Response>>();
 
 beforeAll(async () => {
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   key = { kid: 'test-kid', privateKey: pair.privateKey };
   const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
   testKeys = JSON.stringify({ 'test-kid': jwk.x ?? '' });
@@ -44,7 +44,7 @@ async function ask(audience: string) {
     key,
     Math.floor(Date.now() / 1000),
   );
-  const next = vi.fn(async () => new Response('page'));
+  const next = vi.fn(() => Promise.resolve(new Response('page')));
   const response = await runGate({
     request: new Request(
       `https://${DEV_DOOR_HOST}/__devpass/embed?${new URLSearchParams({ for: audience }).toString()}`,

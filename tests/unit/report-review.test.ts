@@ -107,6 +107,12 @@ describe('a stored row is checked before it is printed (AC2)', () => {
     });
   });
 
+  it('refuses a SELECT that did not succeed, so no review reads as empty', () => {
+    expect(() => reportRows([{ success: false, results: [] }])).toThrow(
+      /the SELECT did not succeed: .*false/,
+    );
+  });
+
   // Stand-in (#822): one refusal of a row it cannot trust. Order, the empty
   // table and every other refusal are the logs suite's.
   it('stand-in: refuses a row missing a column, naming it', () => {
@@ -269,7 +275,7 @@ describe('the engine client has one home (AC4)', () => {
   beforeAll(async () => {
     server = createServer((request, response) => {
       let raw = '';
-      request.on('data', (chunk) => (raw += chunk));
+      request.on('data', (chunk: Buffer) => (raw += chunk.toString()));
       request.on('end', () => {
         if (request.method === 'GET' && request.url === '/languages') {
           requests.push({ path: request.url, body: {} });
@@ -319,7 +325,14 @@ describe('the engine client has one home (AC4)', () => {
     await call(`${url}/languages`);
     requests.length = 0;
   });
-  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  afterAll(
+    () =>
+      new Promise<void>((resolve) =>
+        server.close(() => {
+          resolve();
+        }),
+      ),
+  );
 
   /**
    * Send a sentinel, and split what the stand-in recorded into the requests
@@ -385,7 +398,11 @@ describe('the engine client has one home (AC4)', () => {
     const closed = createServer();
     await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done));
     const { port } = closed.address() as AddressInfo;
-    await new Promise<void>((done) => closed.close(() => done()));
+    await new Promise<void>((done) =>
+      closed.close(() => {
+        done();
+      }),
+    );
     await expect(
       call(`http://127.0.0.1:${port}/languages`),
     ).rejects.toMatchObject({
@@ -412,11 +429,15 @@ describe('the engine client has one home (AC4)', () => {
         { kind: 'made', text: 'EN(Báo cáo)' },
         {
           kind: 'failed',
-          reason: expect.stringMatching(/answered 400: unsupported text/),
+          reason: expect.stringMatching(
+            /answered 400: unsupported text/,
+          ) as unknown,
         },
         {
           kind: 'failed',
-          reason: expect.stringMatching(/cannot read zh into English/),
+          reason: expect.stringMatching(
+            /cannot read zh into English/,
+          ) as unknown,
         },
       ]);
       expect(requests.map(({ path, body }) => [path, body.q])).toEqual([
@@ -457,7 +478,7 @@ describe('the engine client has one home (AC4)', () => {
       ]);
       expect(results[2]).toEqual({
         kind: 'failed',
-        reason: expect.stringMatching(/^BACK_TRANSLATE_URL must be/),
+        reason: expect.stringMatching(/^BACK_TRANSLATE_URL must be/) as unknown,
       });
     });
 

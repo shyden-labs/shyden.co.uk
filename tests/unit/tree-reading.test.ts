@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import unit from '../../vitest.config';
 import integration from '../../vitest.integration.config';
 import logs from '../../vitest.logs.config';
-import simulation from '../../vitest.simulation.config';
 import { isDocsOnlyPath } from '../../scripts/docs-only.mjs';
 import { NEW_BASELINE, STRAY_SNAPSHOT } from '../git-questions';
 import { scratchDir, writeUnder } from '../scratch-dir';
@@ -86,10 +85,6 @@ describe('the tree reading every guard shares (#631)', () => {
 
   it('is read by the config the integration suite shares', () => {
     expect(integration.test?.globalSetup).toBe(unit.test?.globalSetup);
-  });
-
-  it('is read by the config the simulation suite shares (#650)', () => {
-    expect(simulation.test?.globalSetup).toBe(unit.test?.globalSetup);
   });
 
   it('is read by the config the logs suite shares (#822)', () => {

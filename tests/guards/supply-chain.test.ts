@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -67,21 +68,45 @@ const dependabot = () =>
  * is checked for — the sub-path note spells out `patterns: ["actions/cache*"]`
  * verbatim. Matched against the raw text, that prose SATISFIES the sub-path
  * guard on its own: the repo could reference `actions/cache` at three
- * sub-paths with no group whatsoever and still go green, and the position of
- * the comment (above the groups) makes the ordering check pass too. Caught by
- * mutation while adding that ordering check.
+ * sub-paths with no group whatsoever and still go green.
  */
 const configBody = () => withoutYamlComments(dependabot());
 
 /**
- * The config split into one text block per `package-ecosystem:` entry, so a
- * group's position is judged against the catch-all of ITS OWN ecosystem
- * rather than whichever one happens to appear first in the file.
+ * Every Dependabot group that would take another group's packages.
+ *
+ * Dependabot scores the groups a package fits, whatever their order, and a
+ * group with no patterns outscores any wildcard (dependabot-core#13098), so it
+ * must exclude each pattern group's patterns, spelled the same (#881).
  */
-const ecosystemBlocks = () =>
-  configBody()
-    .split(/(?=^\s*-\s*package-ecosystem:)/m)
-    .filter((block) => /package-ecosystem:/.test(block));
+const swallowedGroups = (text: string): string[] => {
+  const known = new Set(['patterns', 'update-types', 'exclude-patterns']);
+  const config = parseCleanYaml(text, DEPENDABOT) as {
+    updates: {
+      'package-ecosystem': string;
+      groups?: Record<
+        string,
+        { patterns?: string[]; 'exclude-patterns'?: string[] }
+      >;
+    }[];
+  };
+  return config.updates.flatMap((entry) => {
+    const groups = Object.entries(entry.groups ?? {});
+    const claimed = groups.flatMap(([, group]) => group.patterns ?? []);
+    return groups.flatMap(([name, group]) => {
+      const at = `${entry['package-ecosystem']}: ${name}`;
+      const unknown = Object.keys(group)
+        .filter((rule) => !known.has(rule))
+        .map((rule) => `${at} uses ${rule}, which this check does not know`);
+      const taken = group.patterns
+        ? []
+        : claimed
+            .filter((p) => !group['exclude-patterns']?.includes(p))
+            .map((p) => `${at} does not exclude ${p}`);
+      return [...unknown, ...taken];
+    });
+  });
+};
 
 /**
  * Every `owner/repo` referenced at MORE THAN ONE sub-path, with the distinct
@@ -94,9 +119,9 @@ const subPathRepos = (): [string, Set<string>][] => {
     const ref = text.match(/uses:\s*([^@\s]+)@/)?.[1];
     if (!ref) continue;
     const [owner, repo] = ref.split('/');
-    const key = `${owner}/${repo}`;
+    const key = `${String(owner)}/${String(repo)}`;
     if (!refs.has(key)) refs.set(key, new Set());
-    refs.get(key)!.add(ref);
+    present(refs.get(key), 'refs.get(key)').add(ref);
   }
   return [...refs.entries()].filter(([, seen]) => seen.size > 1);
 };
@@ -131,6 +156,15 @@ describe('the CI supply chain is pinned', () => {
   });
 });
 
+const GROUP = { cache: { patterns: ['actions/cache*'] } };
+const CATCH_ALL = { 'patch-updates': { 'update-types': ['patch'] } };
+const excluding = (pattern: string) => ({
+  'patch-updates': {
+    'update-types': ['patch'],
+    'exclude-patterns': [pattern],
+  },
+});
+
 describe('Dependabot keeps the pins from rotting', () => {
   /**
    * ShyTalk shipped this bug, so it is guarded here before it can happen.
@@ -163,42 +197,37 @@ describe('Dependabot keeps the pins from rotting', () => {
     ).toEqual([]);
   });
 
-  /**
-   * Declaring the group is not enough — it has to WIN.
-   *
-   * Dependabot assigns a dependency to the FIRST group whose patterns match
-   * and then stops looking. `patch-updates` is a catch-all keyed on
-   * update-type, so it swallows a patch bump of `actions/cache/restore`
-   * before an `actions/cache*` group declared BELOW it is ever consulted.
-   * The group is present, the config reads correct, and the sub-paths still
-   * arrive in separate PRs — SHY-0226 all over again. Order is the control,
-   * not presence, so the presence test above cannot stand alone.
-   *
-   * Dormant today (this repo uses no sub-path actions) and verified by
-   * mutation, not by watching it pass.
-   */
-  it('a sub-path group is declared before the catch-all that would swallow it', () => {
-    const misordered = subPathRepos().flatMap(([key]) =>
-      ecosystemBlocks()
-        .filter((block) => withoutYamlQuotes(block).includes(`${key}*`))
-        .filter((block) => {
-          const catchAll = block.indexOf('patch-updates:');
-          return (
-            catchAll !== -1 &&
-            catchAll < withoutYamlQuotes(block).indexOf(`${key}*`)
-          );
-        })
-        .map(() => `${key} grouped after patch-updates`),
-    );
+  it('every group with no patterns leaves each pattern group its packages (#881)', () => {
+    expect(swallowedGroups(dependabot())).toEqual([]);
+  });
 
-    const blocks = ecosystemBlocks();
-    expect(
-      searched(misordered, {
-        of: blocks,
-        what: 'Dependabot ecosystem blocks',
-      }),
-      'Dependabot assigns to the FIRST matching group and stops',
-    ).toEqual([]);
+  it.each([
+    ['excluded, group first', [GROUP, excluding('actions/cache*')], []],
+    ['excluded, group last', [excluding('actions/cache*'), GROUP], []],
+    ['no pattern group at all', [CATCH_ALL], []],
+    [
+      'not excluded, group first',
+      [GROUP, CATCH_ALL],
+      ['npm: patch-updates does not exclude actions/cache*'],
+    ],
+    [
+      'excluded in other words',
+      [GROUP, excluding('actions/cache/*')],
+      ['npm: patch-updates does not exclude actions/cache*'],
+    ],
+    [
+      'a rule this check does not know',
+      [{ dev: { 'dependency-type': 'development', patterns: ['a'] } }],
+      ['npm: dev uses dependency-type, which this check does not know'],
+    ],
+  ])('reads a config with %s', (_case, groups, findings) => {
+    const entry = {
+      'package-ecosystem': 'npm',
+      groups: Object.assign({}, ...groups) as object,
+    };
+    expect(swallowedGroups(JSON.stringify({ updates: [entry] }))).toEqual(
+      findings,
+    );
   });
 
   it('a Dependabot config exists', () => {
@@ -578,7 +607,7 @@ describe('no installed sharp carries CVE-2026-96889', () => {
     );
     const vulnerable = sharps
       .filter(([, { version }]) => !atLeast(version ?? '', '0.35.5'))
-      .map(([path, { version }]) => `${path} = ${version}`);
+      .map(([path, { version }]) => `${path} = ${String(version)}`);
     expect(
       searched(vulnerable, { of: sharps, what: 'locked copies of sharp' }),
       'a sharp below 0.35.5 bundles the librsvg of CVE-2026-96889 (#595)',
@@ -626,7 +655,7 @@ describe('no installed ws carries GHSA-37g9-w4hg-h9qr', () => {
     );
     const vulnerable = copies
       .filter(([, { version }]) => !atLeast(version ?? '', '8.23.0'))
-      .map(([path, { version }]) => `${path} = ${version}`);
+      .map(([path, { version }]) => `${path} = ${String(version)}`);
     expect(
       searched(vulnerable, { of: copies, what: 'locked copies of ws' }),
       'a ws below 8.23.0 has the unbounded pong of GHSA-37g9-w4hg-h9qr (#1392)',

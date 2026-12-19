@@ -86,7 +86,8 @@ export type BoardGeometry = ReturnType<typeof measureBoard>;
  * one spelling of the wrapper too, and so the serialisation has somewhere to
  * be asserted.
  */
-export const measureBoardScript = (): string => `return (${measureBoard})();`;
+export const measureBoardScript = (): string =>
+  `return (${measureBoard.toString()})();`;
 
 /**
  * The board's box beside the window's size, both ways the window reports it,

@@ -125,6 +125,7 @@ export async function main() {
     );
     return 1;
   }
+  /** @type {unknown} */
   let body;
   try {
     const response = await fetch(ACCOUNTS, {

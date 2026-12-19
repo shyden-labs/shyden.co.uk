@@ -32,29 +32,33 @@ const withPhone = async (initialFocus: string) => {
 describe('the per-test Chrome foreground check', () => {
   it('passes after one window read when Chrome holds the foreground', async () => {
     const { checkChromeForeground, calls } = await withPhone(CHROME_FOCUS);
-    expect(() => checkChromeForeground('a test')).not.toThrow();
+    expect(() => {
+      checkChromeForeground('a test');
+    }).not.toThrow();
     expect(calls).toEqual([['shell', 'dumpsys', 'window']]);
   });
 
   it('fails naming the test and the app holding the foreground', async () => {
     const { checkChromeForeground } = await withPhone(ASSISTANT_FOCUS);
-    expect(() =>
-      checkChromeForeground('the grouping survives a reload'),
-    ).toThrow(
+    expect(() => {
+      checkChromeForeground('the grouping survives a reload');
+    }).toThrow(
       /"the grouping survives a reload".*com\.google\.android\.googlequicksearchbox/s,
     );
   });
 
   it('never relaunches Chrome when another app holds the foreground', async () => {
     const { checkChromeForeground, calls } = await withPhone(ASSISTANT_FOCUS);
-    expect(() => checkChromeForeground('a test')).toThrow();
+    expect(() => {
+      checkChromeForeground('a test');
+    }).toThrow();
     expect(calls.filter((args) => args.includes('am'))).toEqual([]);
   });
 
   it('names the absence when the window dump has no focus line', async () => {
     const { checkChromeForeground } = await withPhone('');
-    expect(() => checkChromeForeground('a test')).toThrow(
-      /no mCurrentFocus line/,
-    );
+    expect(() => {
+      checkChromeForeground('a test');
+    }).toThrow(/no mCurrentFocus line/);
   });
 });

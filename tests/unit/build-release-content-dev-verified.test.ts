@@ -7,15 +7,15 @@ import { devVerifiedOf } from '../../scripts/build-release-content.mjs';
  */
 function answering(statuses: unknown) {
   const urls: string[] = [];
-  const fetch = (async (url: string) => {
+  const fetch = ((url: string) => {
     urls.push(url);
-    return {
+    return Promise.resolve({
       ok: true,
       status: 200,
       headers: { get: () => null },
-      json: async () => statuses,
-      text: async () => JSON.stringify(statuses),
-    };
+      json: () => Promise.resolve(statuses),
+      text: () => Promise.resolve(JSON.stringify(statuses)),
+    });
   }) as unknown as typeof globalThis.fetch;
   return { fetch, urls };
 }

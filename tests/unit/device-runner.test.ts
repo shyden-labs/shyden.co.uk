@@ -45,7 +45,7 @@ async function serving(
 ): Promise<{ server: Server; port: number; seen: string[] }> {
   const seen: string[] = [];
   const server = createServer((request, response) => {
-    seen.push(`${request.method} ${request.url}`);
+    seen.push(`${String(request.method)} ${String(request.url)}`);
     const { status, body } = answer(request.method ?? '', request.url ?? '');
     response.writeHead(status, { 'content-type': 'text/html' });
     response.end(body);
@@ -87,7 +87,10 @@ describe('waitUntil: the timeout bounds the whole wait', () => {
   it('answers the predicate’s own value, not a boolean', async () => {
     const answer = { ok: true };
     expect(
-      await waitUntil(async () => answer, { timeoutMs: 50, describe: 'x' }),
+      await waitUntil(() => Promise.resolve(answer), {
+        timeoutMs: 50,
+        describe: 'x',
+      }),
     ).toBe(answer);
   });
 
@@ -103,7 +106,12 @@ describe('waitUntil: the timeout bounds the whole wait', () => {
 
   it('takes a slow answer that arrives in time', async () => {
     const answer = await waitUntil(
-      () => new Promise((resolve) => setTimeout(() => resolve('late'), 20)),
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            resolve('late');
+          }, 20),
+        ),
       { timeoutMs: 1_000, describe: 'a slow answer' },
     );
     expect(answer).toBe('late');
@@ -620,10 +628,12 @@ describe('contained: one group that cannot report does not take the others with 
   it('turns a group that threw into a failed row naming why, and keeps its sibling', async () => {
     const sibling = { name: 'desktop', status: 'passed' };
     const [ios, desktop] = await Promise.all([
-      contained('ios', async () => {
-        throw new Error('expected the iOS report to be valid JSON');
+      contained('ios', () => {
+        return Promise.reject(
+          new Error('expected the iOS report to be valid JSON'),
+        );
       }),
-      contained('desktop', async () => sibling),
+      contained('desktop', () => Promise.resolve(sibling)),
     ]);
     expect(desktop).toBe(sibling);
     expect(ios).toMatchObject({
@@ -852,8 +862,8 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
   const page = (id: string) => ({ id, type: 'page', url: 'about:blank' });
 
   it('records no tab when Chrome is not running, without asking DevTools', async () => {
-    const list = vi.fn(async () => {
-      throw new Error('fetch failed');
+    const list = vi.fn(() => {
+      return Promise.reject(new Error('fetch failed'));
     });
     expect(
       await readTabsBefore({ chromeState: () => 'stopped', list }),
@@ -865,7 +875,7 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
     expect(
       await readTabsBefore({
         chromeState: () => 'running',
-        list: async () => [page('a'), page('b')],
+        list: () => Promise.resolve([page('a'), page('b')]),
       }),
     ).toEqual({ ids: ['a', 'b'] });
   });
@@ -874,8 +884,8 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
     expect(
       await readTabsBefore({
         chromeState: () => 'running',
-        list: async () => {
-          throw new Error('fetch failed');
+        list: () => {
+          return Promise.reject(new Error('fetch failed'));
         },
       }),
     ).toEqual({ unknown: 'fetch failed' });
@@ -887,7 +897,7 @@ describe('readTabsBefore: the tabs to leave after the run (#1337)', () => {
         chromeState: () => {
           throw new Error('adb shell gave no answer');
         },
-        list: async () => [],
+        list: () => Promise.resolve([]),
       }),
     ).toEqual({ unknown: 'adb shell gave no answer' });
   });
@@ -916,14 +926,15 @@ describe('stopStarted: an interrupted run still stops what it started (#1326)', 
     const written: string[] = [];
     const running = new Set([
       {
-        stop: async () => {
+        stop: () => {
           stopped.push('first');
-          throw new Error('xcodebuild would not exit');
+          return Promise.reject(new Error('xcodebuild would not exit'));
         },
       },
       {
-        stop: async () => {
+        stop: () => {
           stopped.push('second');
+          return Promise.resolve();
         },
       },
     ]);

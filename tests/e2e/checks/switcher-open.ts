@@ -1,3 +1,4 @@
+import { present } from '../../../src/lib/present';
 import type { Page } from '@playwright/test';
 import { itemAt } from '../../../src/lib/item-at.ts';
 import { expect } from '../fixtures';
@@ -417,7 +418,10 @@ export const SWITCHER_OPEN_CHECKS: readonly PageCheck[] = [
     run: async ({ page, took }) => {
       await expect.soft(page.locator(`${SWITCHER} > summary`)).toBeVisible();
       await openSwitcher(page);
-      const box = (await page.locator(`${SWITCHER} ul`).boundingBox())!;
+      const box = present(
+        await page.locator(`${SWITCHER} ul`).boundingBox(),
+        'page.locator(`${SWITCHER} ul`).boundingBox()',
+      );
       expect
         .soft(box.x, 'dropdown escapes the left edge')
         .toBeGreaterThanOrEqual(0);

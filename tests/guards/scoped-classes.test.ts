@@ -248,37 +248,21 @@ describe('scopedClassReport', () => {
 
 describe('every class a scoped rule names is one its own file can carry', () => {
   /** Read inside each test: a report built at collection hides a failure. */
-  const reports = () =>
-    filesUnder('src', (path) => path.endsWith('.astro')).map((file) => ({
-      file,
-      ...scopedClassReport(readFileSync(file, 'utf8')),
-    }));
+  const files = filesUnder('src', (path) => path.endsWith('.astro'));
+  const reportOf = (file: string) =>
+    scopedClassReport(readFileSync(file, 'utf8'));
 
-  it('holds for every .astro file under src/', () => {
-    const all = reports();
-    const dead = all.flatMap(({ file, dead }) =>
-      dead.map((name) => `${file}: .${name}`),
-    );
-    const judged = all.flatMap(({ named }) => named);
-    expect(
-      searched(dead, {
-        of: judged,
-        what: 'classes named in scoped styles',
-      }),
-    ).toEqual([]);
+  it.each(files)('holds for %s', (file) => {
+    const { dead, unreadable } = reportOf(file);
+    expect(dead, 'classes a scoped style names and nothing writes').toEqual([]);
+    expect(unreadable, 'class values the reader cannot read').toEqual([]);
   });
 
-  it('can read every class those files write', () => {
-    const all = reports();
-    const unreadable = all.flatMap(({ file, unreadable }) =>
-      unreadable.map((expression) => `${file}: ${expression}`),
-    );
-    const judged = all.flatMap(({ read }) => read);
-    expect(
-      searched(unreadable, {
-        of: judged,
-        what: 'class values read',
-      }),
-    ).toEqual([]);
-  });
+  // The reader judged something, so an empty finding is a verdict.
+  it.each(['named', 'read'] as const)(
+    'some file has a class the report lists as %s',
+    (list) => {
+      expect(files.some((file) => reportOf(file)[list].length > 0)).toBe(true);
+    },
+  );
 });

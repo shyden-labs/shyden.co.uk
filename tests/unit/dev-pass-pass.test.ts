@@ -30,10 +30,7 @@ let other: CryptoKey;
 let keys: PublicKeys;
 
 async function keyPair(): Promise<CryptoKeyPair> {
-  return (await crypto.subtle.generateKey('Ed25519', true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
+  return await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
 }
 
 beforeAll(async () => {

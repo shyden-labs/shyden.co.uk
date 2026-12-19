@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import ts from 'typescript';
+import { parentOf } from '../parent-of';
 import { filesUnder, searched } from '../source-files';
 import { parseFile, parseSource, where } from '../unit/ast';
 import { withoutTsComments } from '../unit/source-text';
@@ -162,7 +163,7 @@ const SHORT_CIRCUIT = new Set([
 const gatesOf = (call: ts.Node): Gate[] => {
   const gates: Gate[] = [];
   let child: ts.Node = call;
-  for (let node = call.parent; node; child = node, node = node.parent) {
+  for (let node = parentOf(call); node; child = node, node = parentOf(node)) {
     if (ts.isIfStatement(node) && child !== node.expression)
       gates.push({
         condition: node.expression,
@@ -559,7 +560,11 @@ describe('a script asks whether it was run directly with import.meta.main alone 
     // The population is the reads of process.argv judged, not the scripts
     // opened: a reader blind to every read would open each script and pass
     // (#446).
-    const readings = modules.map((file) => readArgv(parseFile(file)));
+    const readings = modules
+      // A read of `process.argv` names it, so a file without the word is not
+      // parsed.
+      .filter((file) => readFileSync(file, 'utf8').includes('argv'))
+      .map((file) => readArgv(parseFile(file)));
     const reads = readings.flatMap(({ findings }) => findings);
     const argvReads = readings.flatMap(({ judged }) => judged);
     expect(
@@ -570,22 +575,12 @@ describe('a script asks whether it was run directly with import.meta.main alone 
     ).toEqual([]);
   });
 
-  it('judges every read of process.argv the scripts make, and as many as there are', () => {
-    const readings = modules.map((file) => ({
-      file,
-      judged: readArgv(parseFile(file)).judged.length,
-      written:
-        withoutTsComments(readFileSync(file, 'utf8')).match(ARGV)?.length ?? 0,
-    }));
-    // Two readers, the parse tree and the text: a script where they disagree
-    // holds a form the tree reader is blind to.
-    const disagree = readings
-      .filter(({ judged, written }) => judged !== written)
-      .map(
-        ({ file, judged, written }) =>
-          `${file}: ${judged} judged, ${written} written`,
-      );
-    expect(searched(disagree, { of: modules, what: 'scripts' })).toEqual([]);
+  // Two readers, the parse tree and the text: a script where they disagree
+  // holds a form the tree reader is blind to.
+  it.each(modules)('judges every read of process.argv %s makes', (file) => {
+    expect(readArgv(parseFile(file)).judged).toHaveLength(
+      withoutTsComments(readFileSync(file, 'utf8')).match(ARGV)?.length ?? 0,
+    );
   });
 
   it('decides on import.meta.main alone', () => {
@@ -640,22 +635,14 @@ describe('a script does no work while it loads (#276)', () => {
     ).toEqual([]);
   });
 
-  it('judges every load-time statement the scripts hold, and as many as there are', () => {
-    const readings = modules.map((file) => {
-      const sf = parseFile(file);
-      return {
-        file,
-        judged: loadTimeWork(sf).judged.length,
-        // Counted apart from the rule's own loop: every top-level statement
-        // but an import or an export, which build the module's interface.
-        held: sf.statements.filter(
-          (st) => !ts.isImportDeclaration(st) && !ts.isExportDeclaration(st),
-        ).length,
-      };
-    });
-    const skipped = readings
-      .filter(({ judged, held }) => judged !== held)
-      .map(({ file, judged, held }) => `${file}: ${judged} of ${held} judged`);
-    expect(searched(skipped, { of: modules, what: 'scripts' })).toEqual([]);
+  it.each(modules)('judges every load-time statement %s holds', (file) => {
+    const sf = parseFile(file);
+    // Counted apart from the rule's own loop: every top-level statement but an
+    // import or an export, which build the module's interface.
+    expect(loadTimeWork(sf).judged).toHaveLength(
+      sf.statements.filter(
+        (st) => !ts.isImportDeclaration(st) && !ts.isExportDeclaration(st),
+      ).length,
+    );
   });
 });

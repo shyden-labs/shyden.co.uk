@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -16,15 +17,10 @@ import {
 import { REQUIRED_CHECKS } from '../../scripts/deploy-gate.mjs';
 import { ENGINES } from '../engines';
 import { BUILT_SITE } from '../built-site';
+import { declarationsIn } from '../playwright-declarations';
+import { parseFile } from '../unit/ast';
 
 const WORKFLOWS = '.github/workflows';
-const loadParser = async () => {
-  const [{ parseFile }, { declarationsIn }] = await Promise.all([
-    import('../unit/ast'),
-    import('../playwright-declarations'),
-  ]);
-  return { parseFile, declarationsIn };
-};
 const workflow = (name: string) => readFileSync(join(WORKFLOWS, name), 'utf8');
 
 /**
@@ -32,12 +28,10 @@ const workflow = (name: string) => readFileSync(join(WORKFLOWS, name), 'utf8');
  * commented out, or spelled inside a string, is not one: counting `test(` in
  * the raw text counted both (#218).
  */
-const plainTestsIn = async (spec: string) => {
-  const { parseFile, declarationsIn } = await loadParser();
-  return declarationsIn(parseFile(spec)).filter(
+const plainTestsIn = (spec: string) =>
+  declarationsIn(parseFile(spec)).filter(
     ({ kind, modifier }) => kind === 'test' && modifier === '',
   );
-};
 
 /**
  * A workflow's text with its COMMENT LINES REMOVED.
@@ -90,14 +84,17 @@ const workflowTriggers = (file: string): string[] => {
   const on = parsed.on ?? parsed['true'];
   if (typeof on === 'string') return [on];
   if (Array.isArray(on)) return on.map(String);
-  return Object.keys((on ?? {}) as object);
+  return Object.keys(on ?? {});
 };
 
 /** One job of a workflow, parsed, naming itself in the failure when missing. */
 const jobNamed = (file: string, id: string): WorkflowJob => {
-  const job = workflowJobs(workflow(file), file).find((each) => each.id === id);
+  const job = present(
+    workflowJobs(workflow(file), file).find((each) => each.id === id),
+    'job',
+  );
   expect(job, `${file} defines no job '${id}'`).toBeDefined();
-  return job!;
+  return job;
 };
 
 /** Every workflow's jobs, parsed, beside the file they came from. */
@@ -170,12 +167,12 @@ describe('the deploy pipeline runs what it claims to', () => {
     ).not.toEqual([]);
   });
 
-  it('the dev sanity suite exists and is more than a stub', async () => {
+  it('the dev sanity suite exists and is more than a stub', () => {
     // A guard that only checked the workflow REFERENCES the config would pass
     // against an emptied suite.
-    expect(
-      (await plainTestsIn('tests/dev/dev-sanity.spec.ts')).length,
-    ).toBeGreaterThan(0);
+    expect(plainTestsIn('tests/dev/dev-sanity.spec.ts').length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('the dev deploy is gated on a gate that SUCCEEDED, never on one that skipped', () => {
@@ -281,7 +278,10 @@ describe('the deploy pipeline runs what it claims to', () => {
   const RELEASE_REF_JOB = 'release-tag-only';
   const releaseRefPattern = (): RegExp => {
     const script = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join('\n');
-    const found = /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script);
+    const found = present(
+      /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script),
+      'found',
+    );
     expect(
       found,
       `${RELEASE_REF_JOB} tests no ref against a pattern`,
@@ -289,7 +289,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(script, `${RELEASE_REF_JOB} fails without naming the ref`).toMatch(
       /::error::[^\n]*\$GITHUB_REF[\s\S]*exit 1/,
     );
-    return new RegExp(itemAt(found!, 1));
+    return new RegExp(itemAt(found, 1));
   };
 
   it.each(['refs/tags/v0.1.0', 'refs/tags/v1.20.300'])(
@@ -351,7 +351,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     for (const [name, script] of checks)
       expect(
         script,
-        `${name} has no ${RELEASE_REF_JOB} job like deploy-prod's`,
+        `${String(name)} has no ${RELEASE_REF_JOB} job like deploy-prod's`,
       ).toBe(deployProd);
   });
 
@@ -412,13 +412,13 @@ describe('the deploy pipeline runs what it claims to', () => {
   });
   type ParsedWorkflow = {
     concurrency?: string | { group?: unknown; 'cancel-in-progress'?: unknown };
-    jobs?: Record<string, { steps?: { run?: unknown }[] }>;
+    jobs?: Record<string, { steps?: { run?: string }[] }>;
   };
   const parsedWorkflow = (name: string) =>
     parseCleanYaml(workflow(name), name) as ParsedWorkflow;
   const changesProd = ({ jobs }: ParsedWorkflow) => {
     const scripts = Object.values(jobs ?? {})
-      .flatMap((job) => (job.steps ?? []).map((step) => String(step.run ?? '')))
+      .flatMap((job) => (job.steps ?? []).map((step) => step.run ?? ''))
       .join('\n');
     return deploysProd(scripts) || rollsProdBack(scripts);
   };
@@ -729,9 +729,9 @@ describe('the deploy pipeline runs what it claims to', () => {
     );
   });
 
-  it('the prod sanity suite exists and is more than a stub', async () => {
+  it('the prod sanity suite exists and is more than a stub', () => {
     expect(
-      (await plainTestsIn('tests/prod/prod-sanity.spec.ts')).length,
+      plainTestsIn('tests/prod/prod-sanity.spec.ts').length,
     ).toBeGreaterThan(0);
   });
 });
@@ -836,9 +836,9 @@ describe('build-and-test stands for the whole suite, run as shards (#163)', () =
 
   // The laptop runs only format, typecheck and unit (operator, 2026-10-09, a
   // global rule; #653), so CI is the one place each other vitest suite runs:
-  // a deleted step would leave it run nowhere, and the pre-push hook no longer
-  // stands behind the guards. One test per suite CI alone runs.
-  it.each(['test:guards', 'test:integration'])(
+  // a deleted step would leave it run nowhere. One test per suite CI alone
+  // runs.
+  it.each(['test:integration'])(
     'runs %s in a job build-and-test stands for, the only place it runs',
     (script) => {
       const jobs = workflowJobs(workflow('ci.yml'), 'ci.yml');
@@ -1139,7 +1139,7 @@ describe('neither bot can push, commit or amend (#889)', () => {
     ...new Set(
       Object.values(parsed(file).jobs).flatMap(({ steps }) =>
         (steps ?? []).flatMap(({ uses }) =>
-          uses === undefined ? [] : [uses.split('@')[0]!.toLowerCase()],
+          uses === undefined ? [] : [itemAt(uses.split('@'), 0).toLowerCase()],
         ),
       ),
     ),
@@ -1796,26 +1796,32 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     env?: Record<string, string>;
   };
   const stepsOf = (file: string, job: string): Step[] =>
-    (
-      parseCleanYaml(workflow(file), file) as {
-        jobs: Record<string, { steps: Step[] }>;
-      }
-    ).jobs[job]!.steps;
+    itemAt(
+      (
+        parseCleanYaml(workflow(file), file) as {
+          jobs: Record<string, { steps: Step[] }>;
+        }
+      ).jobs,
+      job,
+    ).steps;
 
   it('a pull request whose branch lacks main fails `scope`, which build-and-test stands for', () => {
-    const step = stepsOf('ci.yml', 'scope').find(
-      (s) => s.name === 'The branch contains main',
+    const step = present(
+      stepsOf('ci.yml', 'scope').find(
+        (s) => s.name === 'The branch contains main',
+      ),
+      'step',
     );
     expect(
       step,
       "ci.yml's scope has no step 'The branch contains main'",
     ).toBeDefined();
-    expect(step!.if).toBe("${{ github.event_name == 'pull_request' }}");
-    expect(step!.env?.HEAD_SHA).toBe(
+    expect(step.if).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(step.env?.HEAD_SHA).toBe(
       '${{ github.event.pull_request.head.sha }}',
     );
-    expect(step!.run).toContain('compare/main...$HEAD_SHA');
-    expect(step!.run).toContain('behind_by');
+    expect(step.run).toContain('compare/main...$HEAD_SHA');
+    expect(step.run).toContain('behind_by');
     expect(jobNamed('ci.yml', 'build-and-test').needs).toContain('scope');
   });
 
@@ -1828,7 +1834,7 @@ describe('main inside every branch, and inside develop (#1375)', () => {
       at,
       "deploy-dev.yml's gate has no step 'Refuse a merge commit that does not bring in main'",
     ).toBeGreaterThanOrEqual(0);
-    const step = steps[at]!;
+    const step = itemAt(steps, at);
     expect(step.env).toEqual({
       BEFORE: '${{ github.event.before }}',
       AFTER: '${{ github.sha }}',
@@ -1885,7 +1891,7 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
   });
 
   it('a tag on neither develop nor main is refused before anything is built', () => {
-    const steps = parsed().jobs['deploy-test']!.steps;
+    const steps = itemAt(parsed().jobs, 'deploy-test').steps;
     const refuse = steps.findIndex(
       (s) => s.name === 'Refuse a tag on neither develop nor main',
     );
@@ -1894,14 +1900,14 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
     );
     expect(refuse, 'no refusal step').toBeGreaterThanOrEqual(0);
     expect(build, 'no build step').toBeGreaterThan(refuse);
-    const run = steps[refuse]!.run ?? '';
+    const run = itemAt(steps, refuse).run ?? '';
     expect(run).toContain(
       'git merge-base --is-ancestor "$TAG^{commit}" origin/develop',
     );
     expect(run).toContain(
       'git merge-base --is-ancestor "$TAG^{commit}" origin/main',
     );
-    expect(steps[refuse]!.if).toBe("${{ github.ref_type == 'tag' }}");
+    expect(itemAt(steps, refuse).if).toBe("${{ github.ref_type == 'tag' }}");
   });
 
   it('TEST is built as production is, and deployed to its own Worker and database', () => {
@@ -1918,11 +1924,14 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
   it('TEST is smoke-checked in a real browser after the deploy, at test.shyden.co.uk', () => {
     const job = jobNamed(FILE, 'smoke-test');
     expect(job.needs).toContain('deploy-test');
-    const step = parsed().jobs['smoke-test']!.steps.find((s) =>
-      s.run?.includes('--config=playwright.prod.config.ts'),
+    const step = present(
+      itemAt(parsed().jobs, 'smoke-test').steps.find((s) =>
+        s.run?.includes('--config=playwright.prod.config.ts'),
+      ),
+      'step',
     );
     expect(step, 'no smoke step').toBeDefined();
-    expect(step!.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
+    expect(step.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
   });
 
   it('a tag, once TEST passes its smoke, becomes a pre-release with both change logs', () => {
@@ -2015,11 +2024,14 @@ describe('each environment deploys its own Worker with cf, built in its mode', (
         { steps?: { name?: string; env?: Record<string, unknown> }[] }
       >;
     };
-    const step = Object.values(verify.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .find((each) => each.name === 'Sanity-check the live dev site');
+    const step = present(
+      Object.values(verify.jobs)
+        .flatMap((job) => job.steps ?? [])
+        .find((each) => each.name === 'Sanity-check the live dev site'),
+      'step',
+    );
     expect(step, 'deploy-dev.yml has no sanity step').toBeDefined();
-    expect(step!.env?.WEB_BASE_URL).toBe(
+    expect(step.env?.WEB_BASE_URL).toBe(
       'https://shyden-site-dev.shyden-labs-dev.workers.dev',
     );
   });

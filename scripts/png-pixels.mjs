@@ -106,7 +106,7 @@ const predict = (filter, left, up, corner) => {
     if (toUp <= toCorner) return up;
     return corner;
   }
-  throw new Error(`unknown PNG row filter ${filter}`);
+  throw new Error(`unknown PNG row filter ${String(filter)}`);
 };
 
 /**

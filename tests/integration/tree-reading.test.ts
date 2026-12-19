@@ -1,3 +1,4 @@
+import { GIT } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +15,7 @@ import { treeReading } from '../tree-reading';
  * start git; the unit suite may not.
  */
 const git = (args: readonly string[], input?: string): string => {
-  const run = spawnSync('git', [...args], { encoding: 'utf8', input });
+  const run = spawnSync(GIT, [...args], { encoding: 'utf8', input });
   expect([0, 1], run.stderr).toContain(run.status);
   return run.stdout;
 };
@@ -71,7 +72,7 @@ describe('the tree reading is what git says now (#631)', () => {
       Object.fromEntries(asked.map((path) => [path, ignored.has(path)])),
     );
     const kept = asked.filter((path) => !ignored.has(path));
-    const wrong = kept.filter((path) => answers[path] !== false);
+    const wrong = kept.filter((path) => answers[path]);
     expect(searched(wrong, { of: kept, what: 'unignored questions' })).toEqual(
       [],
     );

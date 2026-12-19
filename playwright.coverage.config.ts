@@ -17,7 +17,7 @@ if (process.env.TEST_WORKER_INDEX === undefined)
 
 export default defineConfig({
   ...base,
-  tsconfig: './tests/browser-coverage/tsconfig.json',
+  tsconfig: './tests/browser-coverage/tsconfig.recording.json',
   outputDir: 'test-results/coverage',
   webServer: {
     command:

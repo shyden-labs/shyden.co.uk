@@ -10,8 +10,10 @@ import { CAPTURE_REFUSED, captureAfterPaint } from '../e2e/painted';
 const recorder = () => {
   const order: string[] = [];
   const page = {
-    evaluate: async () => {
+    evaluate: () => {
       order.push('painted');
+
+      return Promise.resolve();
     },
   };
   return { order, page };
@@ -20,16 +22,18 @@ const recorder = () => {
 describe('captureAfterPaint (#676)', () => {
   it('awaits a painted frame before it takes the capture', async () => {
     const { order, page } = recorder();
-    await captureAfterPaint(page, async () => {
+    await captureAfterPaint(page, () => {
       order.push('taken');
-      return Buffer.from('png');
+      return Promise.resolve(Buffer.from('png'));
     });
     expect(order).toEqual(['painted', 'taken']);
   });
 
   it('returns the capture it took', async () => {
     const { page } = recorder();
-    const shot = await captureAfterPaint(page, async () => Buffer.from('png'));
+    const shot = await captureAfterPaint(page, () =>
+      Promise.resolve(Buffer.from('png')),
+    );
     expect(shot.toString()).toBe('png');
   });
 
@@ -38,8 +42,8 @@ describe('captureAfterPaint (#676)', () => {
     const refused = new Error(
       `page.screenshot: Protocol error (Page.captureScreenshot): ${CAPTURE_REFUSED}`,
     );
-    const failure = await captureAfterPaint(page, async () => {
-      throw refused;
+    const failure = await captureAfterPaint(page, () => {
+      return Promise.reject(refused);
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toContain('#676');
@@ -51,8 +55,8 @@ describe('captureAfterPaint (#676)', () => {
     const other = new Error(
       'page.screenshot: Target page, context or browser has been closed',
     );
-    const failure = await captureAfterPaint(page, async () => {
-      throw other;
+    const failure = await captureAfterPaint(page, () => {
+      return Promise.reject(other);
     }).catch((error: unknown) => error);
     expect(failure).toBe(other);
   });

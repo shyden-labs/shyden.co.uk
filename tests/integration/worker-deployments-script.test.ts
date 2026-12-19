@@ -1,7 +1,12 @@
 import { itemAt } from '../../src/lib/item-at.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
@@ -46,10 +51,13 @@ const serving = (id: string): Reply => ({
 });
 
 beforeAll(async () => {
-  server = createServer(async (request, response) => {
-    const key = `${request.method} ${request.url}`;
+  const answer = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> => {
+    const key = `${String(request.method)} ${String(request.url)}`;
     let body = '';
-    for await (const chunk of request) body += chunk;
+    for await (const chunk of request) body += (chunk as Buffer).toString();
     received.push({
       method: request.method ?? '',
       url: request.url ?? '',
@@ -65,7 +73,8 @@ beforeAll(async () => {
     };
     response.writeHead(reply.status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(reply.body));
-  });
+  };
+  server = createServer((request, response) => void answer(request, response));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -73,7 +82,9 @@ afterAll(
   () =>
     new Promise<void>((resolve) => {
       server.closeAllConnections();
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     }),
 );
 beforeEach(() => {
@@ -96,9 +107,11 @@ const run = (
       },
     });
     let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('close', (code) => resolve({ code, out }));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.on('close', (code) => {
+      resolve({ code, out });
+    });
   });
 
 const asked = () => received.map(({ method, url }) => `${method} ${url}`);

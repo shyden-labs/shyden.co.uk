@@ -184,13 +184,6 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:unit
-      # Every guard that reads the whole tree (#638). One limit, measured, on the command
-      # itself (tests/unit/suite-budgets.test.ts).
-      - run: npm run test:guards
-      # Every real run of the engine over many seeded inputs (#650); the unit
-      # suite keeps a stand-in of each. One limit, measured, on the command
-      # itself (tests/unit/suite-budgets.test.ts).
-      - run: npm run test:simulation
       # Every test that starts a process (#630). The unit suite starts none.
       # One limit, measured, on the command itself (tests/unit/suite-budgets.test.ts).
       - run: npm run test:integration
@@ -530,10 +523,12 @@ jobs:
       # The selection is read into a variable first: an assignment stops the
       # step when the inventory fails, where `$(...)` inside the command would
       # hand Playwright no test ids and run the WHOLE suite under capture.
-      - run: |
+      - shell: bash
+        run: |
           tests=$(node scripts/release-inventory.mjs --tests)
           test -n "$tests"
-          npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} $tests
+          read -r -d '' -a ids <<< "$tests" || true
+          npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${ids[@]}"
         # Each shard counts the SELECTION it was handed, not the whole suite,
         # and writes down what it ran, for build-and-test to add up exactly as
         # it adds up the e2e shards (scripts/e2e-shards.mjs, #774).

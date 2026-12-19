@@ -30,9 +30,9 @@ export const fakeDriver = (b64 = PNG_BASE64) => {
   let calls = 0;
   return {
     calls: () => calls,
-    screenshot: async () => {
+    screenshot: () => {
       calls += 1;
-      return b64;
+      return Promise.resolve(b64);
     },
   };
 };

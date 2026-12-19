@@ -57,7 +57,7 @@ export function remoteImageAllowances(config: string): Allowances {
         );
         continue;
       }
-      const name = element.name?.getText(sf).replace(/^['"]|['"]$/g, '') ?? '?';
+      const name = element.name.getText(sf).replace(/^['"]|['"]$/g, '');
       const path = `${prefix}${name}`;
       properties.push(path);
       const value = ts.isPropertyAssignment(element)
@@ -96,7 +96,7 @@ export function maxStaleBranch(source: string): 'gated' | 'ungated' {
     );
   // Gated when the condition consults what the advisory says it ignores:
   // whether the cache is shared, or whether the entry carries a Set-Cookie.
-  let gated = false;
+  let gated = false as boolean;
   const look = (node: ts.Node): void => {
     if (ts.isStringLiteral(node) && node.text === 'set-cookie') gated = true;
     if (ts.isPropertyAccessExpression(node) && node.name.text === '_isShared')

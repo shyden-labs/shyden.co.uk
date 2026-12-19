@@ -71,7 +71,7 @@ export function cloudflareConfig(
 ): WorkerConfig {
   if (!isMode(mode)) {
     throw new Error(
-      `cloudflare.config: unknown mode "${mode}"; expected one of ${Object.keys(ENVIRONMENTS).join(', ')}`,
+      `cloudflare.config: unknown mode "${String(mode)}"; expected one of ${Object.keys(ENVIRONMENTS).join(', ')}`,
     );
   }
   const environment = ENVIRONMENTS[mode];

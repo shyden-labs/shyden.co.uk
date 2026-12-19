@@ -384,8 +384,10 @@ describe('the harness never runs itself', () => {
     // "Committed output, not a build step" — the ticket. A translate step in
     // `build` would spend quota on every CI run and make a deploy depend on a
     // third-party API being up.
-    const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-    for (const [name, cmd] of Object.entries<string>(pkg.scripts)) {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    for (const [name, cmd] of Object.entries(pkg.scripts)) {
       if (name === 'i18n:translate') continue;
       expect(cmd, `${name} runs the translator`).not.toContain(
         'i18n-translate',
@@ -507,9 +509,9 @@ describe('a draft whose English is retired is dropped', () => {
     // The population proved live is the DRAFTS: an empty cache is the one
     // world in which this passes having read nothing. An empty collection is
     // not -- every draft would then be stale, and this goes red.
-    const cache: Record<string, Record<string, string>> = JSON.parse(
+    const cache = JSON.parse(
       readFileSync(join('src', 'lib', 'i18n', '.translations.json'), 'utf8'),
-    );
+    ) as Record<string, Record<string, string>>;
     const sent = translatableSentences();
     const stale = Object.entries(cache).flatMap(([locale, drafts]) =>
       Object.keys(drafts)

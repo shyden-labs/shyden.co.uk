@@ -3,7 +3,10 @@ import { SHARED_SETUP, UNIT_ONLY_SETUP } from './tests/setup-files.ts';
 
 export default defineConfig({
   test: {
-    include: ['tests/unit/**/*.test.ts'],
+    // Every suite that starts no process: the unit tests, the guards over the
+    // whole tree and the runs of the engine (repo-template's "Where each kind
+    // of test runs", #1419).
+    include: ['tests/{unit,guards,simulation}/**/*.test.ts'],
     // In every worker: forget the repository the run was handed, so no git
     // process a test starts can act on it (#377), and refuse a worker whose
     // TMPDIR is not the run's own (#390 F56); then, for the unit suite alone,

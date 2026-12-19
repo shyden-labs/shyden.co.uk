@@ -13,11 +13,15 @@
     "dev": "ASTRO_DEV_BACKGROUND=1 astro dev",
     "build": "astro build",
     "preview": "ASTRO_PREVIEW_BACKGROUND=1 astro preview",
+    "release:build": "node scripts/release.ts build",
+    "db:bookmark": "node scripts/release.ts bookmark",
+    "db:migrate": "node scripts/release.ts migrate",
+    "db:restore": "node scripts/release.ts restore",
+    "deploy:release": "node scripts/release.ts deploy",
+    "test:smoke": "node scripts/release.ts smoke",
     "typecheck": "astro check --minimumFailingSeverity hint",
     "test:unit": "vitest run --configLoader native",
     "test:coverage": "vitest run --configLoader native --coverage",
-    "test:guards": "vitest run --configLoader native --config vitest.guards.config.ts --testTimeout=25000",
-    "test:simulation": "vitest run --configLoader native --config vitest.simulation.config.ts --testTimeout=700",
     "test:integration": "vitest run --configLoader native --config vitest.integration.config.ts --testTimeout=30000",
     "test:logs": "vitest run --configLoader native --config vitest.logs.config.ts --testTimeout=1000",
     "ceilings:record": "node scripts/record-ios-ceilings.mjs",
@@ -36,7 +40,8 @@
     "test": "npm run format && npm run typecheck && npm run test:unit",
     "format": "prettier --check .",
     "i18n:scaffold": "node scripts/i18n-scaffold.mjs",
-    "prepare": "node scripts/install-hooks.mjs"
+    "prepare": "node scripts/install-hooks.mjs",
+    "lint": "eslint --max-warnings 0 ."
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -50,15 +55,21 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@cloudflare/vite-plugin": "2.2.0",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@shyden-labs/playwright-devices": ">=0.3.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "ast-v8-to-istanbul": "1.0.8",
+    "ast-v8-to-istanbul": "1.1.1",
     "cf": "1.1.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-astro": "3.2.3",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
     "prettier": "3.10.3",
     "prettier-plugin-astro": "1.1.2",
     "typescript": "^6.0.3",
+    "typescript-eslint": "8.75.0",
     "vite": "8.4.4",
     "vitest": "5.1.2",
     "yaml": "^2.9.1"
@@ -78,5 +89,9 @@
   },
   "scarfSettings": {
     "enabled": false
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown",
+    "*.{ts,mts,cts,js,mjs,cjs}": "eslint --max-warnings 0"
   }
 }

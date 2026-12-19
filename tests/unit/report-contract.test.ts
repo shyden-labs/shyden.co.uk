@@ -204,7 +204,8 @@ const HEALTH_CASES: readonly (readonly [
       runGate({
         request: new Request(`https://shyden.co.uk${HEALTH}`),
         env: {},
-        next: async () => new Response('reached the handler', { status: 200 }),
+        next: () =>
+          Promise.resolve(new Response('reached the handler', { status: 200 })),
       }),
     '403',
   ],

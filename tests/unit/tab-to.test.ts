@@ -16,12 +16,14 @@ const walk = (
   let presses = 0;
   const page = {
     keyboard: {
-      press: async (k: string) => {
+      press: (k: string) => {
         pressed.push(k);
         if (k === key) presses += 1;
+
+        return Promise.resolve();
       },
     },
-    evaluate: async () => `button#step-${presses}`,
+    evaluate: () => Promise.resolve(`button#step-${presses}`),
     context: () => ({
       browser: () =>
         engine === null
@@ -31,7 +33,7 @@ const walk = (
   } as unknown as Page;
   const target = {
     page: () => page,
-    evaluate: async () => reachAt !== null && presses >= reachAt,
+    evaluate: () => Promise.resolve(reachAt !== null && presses >= reachAt),
     toString: () => "locator('#target')",
   } as unknown as Locator;
   return { page, target, pressed };
@@ -76,8 +78,8 @@ describe('tabTo: reaches a control by real Tab presses (#1034)', () => {
 
   it('folds a walk that never moves into one step, so a stuck focus reads as stuck', async () => {
     const { target, page } = walk(null);
-    (page as unknown as { evaluate: () => Promise<string> }).evaluate =
-      async () => 'summary';
+    (page as unknown as { evaluate: () => Promise<string> }).evaluate = () =>
+      Promise.resolve('summary');
     await expect(tabTo(target)).rejects.toThrow(
       `${TAB_CEILING} presses of Tab never gave locator('#target') focus; the walk ended summary (x${TAB_CEILING})`,
     );

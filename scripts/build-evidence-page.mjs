@@ -27,6 +27,7 @@
  * fewer, is reflected without touching this code.
  */
 
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -75,23 +76,23 @@ export const esc = (s) =>
  * two formats have to agree by construction rather than by a heuristic that
  * repairs one into the other.
  *
- * @param {any} report
+ * @param {import('./run-report.ts').Report} report
  */
 export const flattenReport = (report) => {
-  /** @type {{ title: string, block: string, project: string, status: string, duration: number, file: string, video: string | undefined }[]} */
+  /** @type {{ title: string, block: string, project: string, status: string | undefined, duration: number | undefined, file: string | undefined, video: string | undefined }[]} */
   const out = [];
   /**
-   * @param {any} suite
+   * @param {import('./run-report.ts').ReportSuite} suite
    * @param {string[]} ancestors
-   * @param {string} file The spec file this suite came from. Only the top-level
+   * @param {string | undefined} file The spec file this suite came from. Only the top-level
    *   (file) suite carries one, so it is threaded down to the describes.
    */
   const walk = (suite, ancestors, file) => {
-    for (const child of suite.suites || [])
+    for (const child of suite.suites ?? [])
       walk(child, child.title ? [...ancestors, child.title] : ancestors, file);
-    for (const spec of suite.specs || [])
-      for (const t of spec.tests)
-        for (const r of t.results)
+    for (const spec of suite.specs ?? [])
+      for (const t of spec.tests ?? [])
+        for (const r of t.results ?? [])
           out.push({
             title: [...ancestors, spec.title].filter(Boolean).join(' > '),
             // The describes this journey sits in, joined the same way the
@@ -107,13 +108,11 @@ export const flattenReport = (report) => {
             // opt-in per spec, so "no recording" means one of two different
             // things and the page must not spell them the same way.
             file: spec.file ?? file,
-            video: (r.attachments || []).find(
-              (/** @type {{ name: string }} */ a) => a.name === 'video',
-            )?.path,
+            video: (r.attachments ?? []).find((a) => a.name === 'video')?.path,
           });
   };
   // Each top-level entry is a FILE; its children are the describes.
-  for (const suite of report.suites || []) walk(suite, [], suite.file);
+  for (const suite of report.suites ?? []) walk(suite, [], suite.file);
   return out;
 };
 
@@ -135,7 +134,7 @@ const blockKey = (/** @type {{ file: string, block: string }} */ s) =>
  * policy is derived from the report (a block records when any of its own
  * results carries a video, #292), never stated a second time.
  *
- * @param {{ title: string, project: string, file?: string, block: string, video?: string | undefined }[]} specs
+ * @param {{ title: string, project: string, file?: string | undefined, block: string, video?: string | undefined }[]} specs
  * @param {string} title
  * @param {string} engine
  * @returns {string}
@@ -169,7 +168,7 @@ export const noRecordingNote = (specs, title, engine) => {
  *
  * @param {{ dir: string, root: string, exists: (file: string) => boolean,
  *   read: (file: string, what: string) => unknown }} io
- * @returns {any}
+ * @returns {import('./run-report.ts').Report}
  */
 export const evidenceReportOf = ({ dir, root, exists, read }) => {
   const playwright = join(dir, EVIDENCE_REPORT);
@@ -181,7 +180,10 @@ export const evidenceReportOf = ({ dir, root, exists, read }) => {
       `build-evidence-page: ${dir} holds both ${EVIDENCE_REPORT} and ` +
         `${VITEST_EVIDENCE_REPORT}; refusing to choose which run the page describes`,
     );
-  if (hasPlaywright) return read(playwright, 'the evidence report');
+  if (hasPlaywright)
+    return /** @type {import('./run-report.ts').Report} */ (
+      read(playwright, 'the evidence report')
+    );
   if (hasVitest)
     return playwrightShapeOfVitest(
       read(vitest, 'the real-device iOS evidence report'),
@@ -213,13 +215,14 @@ const instantOf = (value) =>
 /**
  *  `webkit 15, firefox 2`: rows counted by engine, in first-seen order.
  *
- * @param {any[]} rows
+ * @param {readonly { project: string }[]} rows
  */
 const byEngine = (rows) => {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const row of rows)
     counts.set(row.project, (counts.get(row.project) ?? 0) + 1);
-  return [...counts].map(([engine, n]) => `${engine} ${n}`).join(', ');
+  return [...counts].map(([engine, n]) => `${engine} ${String(n)}`).join(', ');
 };
 
 /**
@@ -239,8 +242,9 @@ const byEngine = (rows) => {
  * rather than guessed at: a report with no readable start, a stamp that is not
  * an instant, and a manifest in which nothing is the run's own.
  *
- * @param {any[]} manifest
- * @param {any} report
+ * @template {{ file: string, project: string, at?: unknown }} Row
+ * @param {readonly Row[]} manifest
+ * @param {import('./run-report.ts').Report} report
  */
 export const capturesOfThisRun = (manifest, report) => {
   const startTime = report.stats?.startTime;
@@ -252,8 +256,9 @@ export const capturesOfThisRun = (manifest, report) => {
         "an earlier run's. Refusing to guess.",
     );
 
-  /** @type {any[]} */
+  /** @type {Row[]} */
   const current = [];
+  /** @type {Row[]} */
   const earlier = [];
   for (const row of manifest) {
     if (row.at === undefined) {
@@ -273,7 +278,7 @@ export const capturesOfThisRun = (manifest, report) => {
   if (!current.length)
     throw new Error(
       `build-evidence-page: nothing in ${EVIDENCE_MANIFEST} was captured by ` +
-        `the run ${EVIDENCE_REPORT} describes, which started ${startTime}` +
+        `the run ${EVIDENCE_REPORT} describes, which started ${String(startTime)}` +
         (earlier.length
           ? `; its ${earlier.length} row(s) are an earlier run's: ${byEngine(earlier)}`
           : '') +
@@ -288,7 +293,7 @@ export const capturesOfThisRun = (manifest, report) => {
  * and from which engines. Without it, a page built from part of a directory
  * reads exactly like one built from all of it.
  *
- * @param {any} earlier
+ * @param {readonly { project: string }[]} earlier
  */
 export const earlierLine = (earlier) =>
   earlier.length
@@ -300,7 +305,7 @@ export const earlierLine = (earlier) =>
  * @param {string} s
  */
 export const slugOf = (s) =>
-  String(s)
+  s
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-+|(?<!-)-+$/g, '')
     .toLowerCase();
@@ -316,7 +321,7 @@ export const slugOf = (s) =>
  * decision (#165). A result with NO recording attached is not a loss -- an
  * ordinary run records nothing.
  *
- * @param {any} report
+ * @param {import('./run-report.ts').Report} report
  */
 export const videoCandidates = (report) => {
   const candidates = [];
@@ -421,6 +426,7 @@ export const ASSET_MAX_FILE_BYTES = 20 * 1024 * 1024;
  * @returns {Record<string, string>}
  */
 export const assetUploads = (candidates) => {
+  /** @type {Map<string, string>} */
   const uploads = new Map();
   const collisions = [];
   for (const { key, abs } of candidates) {
@@ -683,8 +689,11 @@ export const checksOf = (checks, journeyIds) => {
   const ids = [];
   /** @type {Map<string, string[]>} */
   const groups = new Map();
-  for (const check of checks) {
-    const { id, group, label } = check ?? {};
+  for (const check of /** @type {unknown[]} */ (checks)) {
+    const { id, group, label } =
+      /** @type {{ id?: unknown, group?: unknown, label?: unknown } | null} */ (
+        check
+      ) ?? {};
     if (
       typeof id !== 'string' ||
       !/^[a-z0-9-]+$/.test(id) ||
@@ -724,7 +733,7 @@ export const checksOf = (checks, journeyIds) => {
   };
 };
 
-/** @param {{ status?: string } | undefined} r */
+/** @param {{ status?: string | undefined } | undefined} r */
 const dot = (r) =>
   `<span class="dot ${r?.status === 'passed' ? 'ok' : 'bad'}" title="${esc(r?.status ?? 'not run')}"></span>`;
 
@@ -737,20 +746,26 @@ const videoKey = (id, engine) => `${id}|${engine}`;
 
 /**
  * An image's width and height attributes, when its size is known.
- * @param {{ w: number, h: number } | undefined} d
+ * @param {{ w: number, h: number } | null | undefined} d
  */
 const sizeAttrs = (d) => (d ? ` width="${d.w}" height="${d.h}"` : '');
 
 /**
+ * How long a result took, or a dash where the engine ran none.
+ * @param {{ duration?: number | undefined } | null | undefined} r
+ */
+const tookOf = (r) => (r ? `${String(r.duration)}ms` : '&mdash;');
+
+/**
  * One engine's cell in the engine matrix.
- * @param {{ status?: string, duration?: number } | undefined} r
+ * @param {{ status?: string | undefined, duration?: number | undefined } | undefined} r
  */
 const matrixCell = (r) =>
-  `<td>${dot(r)} <span class="mono dim">${r ? r.duration + 'ms' : '&mdash;'}</span></td>`;
+  `<td>${dot(r)} <span class="mono dim">${tookOf(r)}</span></td>`;
 
 /**
  * One journey's row in the engine matrix.
- * @param {{ title: string, results: Array<{ status?: string, duration?: number } | undefined> }} j
+ * @param {{ title: string, results: Array<Parameters<typeof matrixCell>[0]> }} j
  */
 const matrixRow = (j) =>
   `<tr><td class="j">${esc(j.title)}</td>${j.results.map(matrixCell).join('')}</tr>`;
@@ -764,7 +779,14 @@ const matrixHead = (e) => `<th>${esc(e)}</th>`;
 /**
  * The page, as a string. Pure: every input is passed in, nothing is read here.
  *
- * @param {{ manifest: any[], report: any, content: any, shots: Map<string, any>, dims?: Map<string, any>, videos?: Map<string, string> }} input
+ * @param {{
+ *   manifest: readonly import('./run-report.ts').Capture[],
+ *   report: import('./run-report.ts').Report,
+ *   content: import('./run-report.ts').PageContent,
+ *   shots: Map<string, string | undefined>,
+ *   dims?: Map<string, { w: number, h: number } | null | undefined>,
+ *   videos?: Map<string, string>,
+ * }} input
  */
 export const renderEvidencePage = ({
   manifest,
@@ -828,13 +850,11 @@ export const renderEvidencePage = ({
   for (const m of manifest) if (!order.includes(m.title)) order.push(m.title);
   for (const s of specs) if (!order.includes(s.title)) order.push(s.title);
 
-  const missing = manifest.filter(
-    (/** @type {{ file: string }} */ m) => !shots.has(m.file),
-  );
+  const missing = manifest.filter((m) => !shots.has(m.file));
   if (missing.length)
     throw new Error(
       `build-evidence-page: missing image data for ${missing.length} captured ` +
-        `assertion(s), first ${missing[0].file}. Refusing to emit a page that ` +
+        `assertion(s), first ${itemAt(missing, 0).file}. Refusing to emit a page that ` +
         'claims evidence it does not carry.',
     );
 
@@ -842,22 +862,15 @@ export const renderEvidencePage = ({
     const rows = manifest.filter(
       (/** @type {{ title: string }} */ m) => m.title === title,
     );
-    const orders = [
-      ...new Set(rows.map((/** @type {{ order: number }} */ r) => r.order)),
-    ].sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
+    const orders = [...new Set(rows.map((r) => r.order))].sort((a, b) => a - b);
     return {
       id: slugOf(title),
       title,
       assertions: orders.map((n) => ({
         order: n,
-        label:
-          rows.find((/** @type {{ order: number }} */ r) => r.order === n)
-            ?.label ?? '',
+        label: rows.find((r) => r.order === n)?.label ?? '',
         shots: engines.map((e) =>
-          rows.find(
-            (/** @type {{ project: string, order: number }} */ r) =>
-              r.project === e && r.order === n,
-          ),
+          rows.find((r) => r.project === e && r.order === n),
         ),
       })),
       results: engines.map((e) =>
@@ -868,7 +881,7 @@ export const renderEvidencePage = ({
   const checks = checksOf(content.checks, new Set(journeys.map((j) => j.id)));
   const signoff = content.signoff ?? {};
 
-  const stats = report.stats || {};
+  const stats = report.stats ?? {};
 
   const journeyHtml = journeys
     .map(
@@ -884,7 +897,7 @@ export const renderEvidencePage = ({
       <h3>${esc(j.title)}</h3>
       <p class="j-meta"><span class="mono">${j.assertions.length}</span> assertions &times;
         <span class="mono">${engines.length}</span> engines &middot;
-        ${j.results.map((r, k) => `<span class="eng">${dot(r)}<span class="mono">${esc(engines[k])}</span> <span class="mono dim">${r ? r.duration + 'ms' : '&mdash;'}</span></span>`).join('')}
+        ${j.results.map((r, k) => `<span class="eng">${dot(r)}<span class="mono">${esc(engines[k])}</span> <span class="mono dim">${tookOf(r)}</span></span>`).join('')}
       </p>
     </div>
   </header>
@@ -897,7 +910,7 @@ export const renderEvidencePage = ({
       ${a.shots
         .map((s, k) =>
           s
-            ? `<figure class="shot"><img loading="lazy"${sizeAttrs(dims.get(s.file))} src="${shots.get(s.file)}" alt="${esc(s.label)} &mdash; ${esc(s.project)}"><figcaption class="mono">${esc(s.project)}</figcaption></figure>`
+            ? `<figure class="shot"><img loading="lazy"${sizeAttrs(dims.get(s.file))} src="${shots.get(s.file) ?? ''}" alt="${esc(s.label)} &mdash; ${esc(s.project)}"><figcaption class="mono">${esc(s.project)}</figcaption></figure>`
             : `<figure class="shot absent"><div class="novid mono">not captured</div><figcaption class="mono">${esc(engines[k])}</figcaption></figure>`,
         )
         .join('')}
@@ -911,7 +924,7 @@ export const renderEvidencePage = ({
       ${engines
         .map((e) =>
           videos.has(videoKey(j.id, e))
-            ? `<figure><video controls preload="none" src="${videos.get(videoKey(j.id, e))}"></video><figcaption class="mono">${esc(e)}</figcaption></figure>`
+            ? `<figure><video controls preload="none" src="${videos.get(videoKey(j.id, e)) ?? ''}"></video><figcaption class="mono">${esc(e)}</figcaption></figure>`
             : `<figure class="absent"><div class="novid mono">${esc(noteFor(j.title, e))}</div><figcaption class="mono">${esc(e)}</figcaption></figure>`,
         )
         .join('')}
@@ -921,23 +934,19 @@ export const renderEvidencePage = ({
     )
     .join('');
 
-  const idsHtml = (content.ids || [])
-    .map(
-      (/** @type {{ label: string, value: string }} */ i) =>
-        `<span><b>${esc(i.label)}</b> ${esc(i.value)}</span>`,
-    )
+  const idsHtml = (content.ids ?? [])
+    .map((i) => `<span><b>${esc(i.label)}</b> ${esc(i.value)}</span>`)
     .join('');
-  const sectionsHtml = (content.sections || [])
-    .map(
-      (/** @type {{ heading: string, body?: string, html?: string }} */ s) =>
-        s.html !== undefined
-          ? `<h2>${esc(s.heading)}</h2>\n${s.html}`
-          : `<h2>${esc(s.heading)}</h2>\n<p class="sub">${s.body}</p>`,
+  const sectionsHtml = (content.sections ?? [])
+    .map((s) =>
+      s.html !== undefined
+        ? `<h2>${esc(s.heading)}</h2>\n${s.html}`
+        : `<h2>${esc(s.heading)}</h2>\n<p class="sub">${s.body ?? ''}</p>`,
     )
     .join('\n');
-  const mutationsHtml = (content.mutations || [])
+  const mutationsHtml = (content.mutations ?? [])
     .map(
-      (/** @type {Record<string, string>} */ m) =>
+      (m) =>
         `<tr><td>${esc(m.id)}</td><td>${m.what}</td><td class="pred">${esc(m.predicted)}</td><td class="act">${esc(m.actual)}</td></tr>`,
     )
     .join('');
@@ -1513,6 +1522,7 @@ const textAt = (file, what) => {
   } catch (error) {
     throw new Error(
       `build-evidence-page: could not read ${what} at ${file}: ${messageOf(error)}`,
+      { cause: error },
     );
   }
 };
@@ -1523,11 +1533,11 @@ const textAt = (file, what) => {
  *
  * @param {string} text
  * @param {string} where
- * @returns {any}
+ * @returns {unknown}
  */
 export const jsonFrom = (text, where) => {
   try {
-    return JSON.parse(text);
+    return parseJson(text);
   } catch {
     // Not the parser's message: Node's repeats the text it could not read,
     // and that text is the file's own (#1275).
@@ -1690,9 +1700,11 @@ export const build = (command) => {
       .flatMap((line, i) =>
         line.trim()
           ? [
-              jsonFrom(
-                line,
-                `the evidence manifest at ${manifestFile} line ${i + 1}`,
+              /** @type {import('./run-report.ts').Capture} */ (
+                jsonFrom(
+                  line,
+                  `the evidence manifest at ${manifestFile} line ${String(i + 1)}`,
+                )
               ),
             ]
           : [],
@@ -1731,9 +1743,8 @@ export const build = (command) => {
     );
   // Only now: `--plan` needs no content, and reading it would refuse a plan
   // over an argument the plan does not use.
-  const content = jsonAt(
-    /** @type {string} */ (contentPath),
-    'the page content',
+  const content = /** @type {import('./run-report.ts').PageContent} */ (
+    jsonAt(/** @type {string} */ (contentPath), 'the page content')
   );
 
   // Read ONCE: the same buffer answers what the file is and how big it
@@ -1768,8 +1779,9 @@ export const build = (command) => {
   // One map answers both kinds; each is checked both ways against its own
   // plan, so a shot missing from it, or one no capture of this run asked for,
   // refuses exactly as a recording does.
-  /** @type {Record<string, string>} */
-  const uploaded = assetsPath ? jsonAt(assetsPath, 'the asset map') : {};
+  const uploaded = /** @type {Record<string, string>} */ (
+    assetsPath ? jsonAt(assetsPath, 'the asset map') : {}
+  );
   /** @param {(key: string) => boolean} keep */
   const part = (keep) =>
     Object.fromEntries(Object.entries(uploaded).filter(([key]) => keep(key)));

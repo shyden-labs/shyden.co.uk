@@ -29,9 +29,12 @@ export function redirectFor(url) {
 
 export default {
   /** @param {Request} request */
-  async fetch(request) {
+  fetch(request) {
     const location = redirectFor(request.url);
-    if (location === null) return new Response('Not found', { status: 404 });
-    return new Response(null, { status: 308, headers: { location } });
+    if (location === null)
+      return Promise.resolve(new Response('Not found', { status: 404 }));
+    return Promise.resolve(
+      new Response(null, { status: 308, headers: { location } }),
+    );
   },
 };
