@@ -88,6 +88,19 @@ const pieces = (text: string, separator: string): string[] =>
  */
 const WHOLE_NUMBER = /^\d+$/;
 
+/** What is wrong with one member of a set, or `null` when it can be used. */
+const memberProblem = (
+  member: string,
+  count: number,
+  seen: ReadonlySet<number>,
+): NumberSetsProblemKind | null => {
+  const number = Number(member);
+  if (!WHOLE_NUMBER.test(member) || number < 1) return 'notAWholeNumber';
+  if (number > MAX_STUDENTS) return 'aboveMaximum';
+  if (number > count) return 'aboveCount';
+  return seen.has(number) ? 'duplicate' : null;
+};
+
 /**
  * One field's text, read left to right, stopping at the FIRST thing wrong.
  * A teacher fixes that, re-reads, and is told about the next -- never handed
@@ -128,14 +141,10 @@ export const parseNumberSets = (
   for (const setText of setTexts) {
     const numbers: number[] = [];
     for (const member of pieces(setText, ',')) {
-      if (!WHOLE_NUMBER.test(member)) return refuse('notAWholeNumber', member);
-      const number = Number(member);
-      if (number < 1) return refuse('notAWholeNumber', member);
-      if (number > MAX_STUDENTS) return refuse('aboveMaximum', member);
-      if (number > count) return refuse('aboveCount', member);
-      if (seen.has(number)) return refuse('duplicate', member);
-      seen.add(number);
-      numbers.push(number);
+      const wrong = memberProblem(member, count, seen);
+      if (wrong) return refuse(wrong, member);
+      seen.add(Number(member));
+      numbers.push(Number(member));
     }
     // AC5. Checked after the members, so `3` in a pairing field is reported
     // as the lonely set it is rather than passing validation and vanishing.
