@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { describe, expect, it } from 'vitest';
 import {
   cleanUpOnSignal,
@@ -80,7 +81,11 @@ describe('a signal stops the run only after its cleanup (#1326)', () => {
       write: (line: string) => events.push(`said ${line.trim()}`),
       exit: (code: number) => events.push(`exit ${code}`),
     });
-    return { events, handlers, run: () => handlers.get(signal)!() };
+    return {
+      events,
+      handlers,
+      run: () => present(handlers.get(signal), 'handlers.get(signal)')(),
+    };
   };
 
   it('listens for both Ctrl-C and a stop request', () => {

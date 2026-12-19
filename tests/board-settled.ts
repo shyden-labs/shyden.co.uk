@@ -95,7 +95,8 @@ export async function boardSettled(page: Page): Promise<number> {
   const still = await page.evaluate(
     ({ frames, ceiling }) =>
       new Promise<{ ok: boolean; at: number }>((resolve) => {
-        const board = document.getElementById('cg-board')!;
+        const board = document.getElementById('cg-board');
+        if (!board) throw new Error('#cg-board is missing');
         const shape = () => {
           const b = board.getBoundingClientRect();
           const v = window.visualViewport;

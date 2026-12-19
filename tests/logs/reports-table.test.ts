@@ -9,6 +9,7 @@
  * list and the health check's column comparison
  * (tests/unit/report-endpoint.test.ts).
  */
+import { present } from '../../src/lib/present';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -27,9 +28,12 @@ describe('the migration', () => {
     withoutSqlComments(readFileSync('migrations/0001_reports.sql', 'utf8'));
 
   it('creates exactly the columns the endpoint writes and the health check expects', () => {
-    const body = /CREATE TABLE reports \(([\s\S]*)\);/.exec(sql())?.[1];
+    const body = present(
+      /CREATE TABLE reports \(([\s\S]*)\);/.exec(sql())?.[1],
+      'body',
+    );
     expect(body, 'a CREATE TABLE reports statement').toBeDefined();
-    const columns = body!
+    const columns = body
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
@@ -62,11 +66,12 @@ describe('the counts migration (#872)', () => {
     );
 
   it('creates exactly the count columns the endpoint writes, keyed by day and counter (#872)', () => {
-    const body = /CREATE TABLE report_counts \(([\s\S]*)\);/.exec(
-      countsSql(),
-    )?.[1];
+    const body = present(
+      /CREATE TABLE report_counts \(([\s\S]*)\);/.exec(countsSql())?.[1],
+      'body',
+    );
     expect(body, 'a CREATE TABLE report_counts statement').toBeDefined();
-    const lines = body!
+    const lines = body
       .split('\n')
       .map((line) => line.trim().replace(/,$/, ''))
       .filter(Boolean);
@@ -111,9 +116,9 @@ describe('the runbook', () => {
 
   it('lists every stored column, and holds both deletes (AC7)', () => {
     const text = runbook();
-    const select = /^SELECT (.+)$/m.exec(text)?.[1];
+    const select = present(/^SELECT (.+)$/m.exec(text)?.[1], 'select');
     expect(select, 'a SELECT line in the runbook').toBeDefined();
-    expect(select!.split(', ')).toEqual([...REPORT_COLUMNS]);
+    expect(select.split(', ')).toEqual([...REPORT_COLUMNS]);
     expect(text).toMatch(/^DELETE FROM reports WHERE id = '<id>';$/m);
     expect(text).toMatch(
       /^DELETE FROM reports WHERE note LIKE 'automated dev check %';$/m,

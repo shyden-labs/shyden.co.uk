@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { GROUP_ONLY } from '../group-tags';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
@@ -63,8 +64,13 @@ test(
       hint.boundingBox(),
       form.getByText(t.suggestionLabel, { exact: true }).boundingBox(),
     ]);
-    expect(between!.y).toBeGreaterThanOrEqual(quoteHint!.y + quoteHint!.height);
-    expect(between!.y + between!.height).toBeLessThanOrEqual(suggestion!.y);
+    expect(present(between, 'between').y).toBeGreaterThanOrEqual(
+      present(quoteHint, 'quoteHint').y +
+        present(quoteHint, 'quoteHint').height,
+    );
+    expect(
+      present(between, 'between').y + present(between, 'between').height,
+    ).toBeLessThanOrEqual(present(suggestion, 'suggestion').y);
     // A formatter that re-wraps `<textarea></textarea>` gives it a default
     // value of whitespace, which a visitor would then submit.
     await expect(

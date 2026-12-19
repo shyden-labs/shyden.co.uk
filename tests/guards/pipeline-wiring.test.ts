@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -95,9 +96,12 @@ const workflowTriggers = (file: string): string[] => {
 
 /** One job of a workflow, parsed, naming itself in the failure when missing. */
 const jobNamed = (file: string, id: string): WorkflowJob => {
-  const job = workflowJobs(workflow(file), file).find((each) => each.id === id);
+  const job = present(
+    workflowJobs(workflow(file), file).find((each) => each.id === id),
+    'job',
+  );
   expect(job, `${file} defines no job '${id}'`).toBeDefined();
-  return job!;
+  return job;
 };
 
 /** Every workflow's jobs, parsed, beside the file they came from. */
@@ -281,7 +285,10 @@ describe('the deploy pipeline runs what it claims to', () => {
   const RELEASE_REF_JOB = 'release-tag-only';
   const releaseRefPattern = (): RegExp => {
     const script = jobNamed('deploy-prod.yml', RELEASE_REF_JOB).runs.join('\n');
-    const found = /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script);
+    const found = present(
+      /\[\[\s*"\$GITHUB_REF"\s*=~\s*(\S+)\s*\]\]/.exec(script),
+      'found',
+    );
     expect(
       found,
       `${RELEASE_REF_JOB} tests no ref against a pattern`,
@@ -289,7 +296,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(script, `${RELEASE_REF_JOB} fails without naming the ref`).toMatch(
       /::error::[^\n]*\$GITHUB_REF[\s\S]*exit 1/,
     );
-    return new RegExp(itemAt(found!, 1));
+    return new RegExp(itemAt(found, 1));
   };
 
   it.each(['refs/tags/v0.1.0', 'refs/tags/v1.20.300'])(
@@ -1739,19 +1746,22 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     ).steps;
 
   it('a pull request whose branch lacks main fails `scope`, which build-and-test stands for', () => {
-    const step = stepsOf('ci.yml', 'scope').find(
-      (s) => s.name === 'The branch contains main',
+    const step = present(
+      stepsOf('ci.yml', 'scope').find(
+        (s) => s.name === 'The branch contains main',
+      ),
+      'step',
     );
     expect(
       step,
       "ci.yml's scope has no step 'The branch contains main'",
     ).toBeDefined();
-    expect(step!.if).toBe("${{ github.event_name == 'pull_request' }}");
-    expect(step!.env?.HEAD_SHA).toBe(
+    expect(step.if).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(step.env?.HEAD_SHA).toBe(
       '${{ github.event.pull_request.head.sha }}',
     );
-    expect(step!.run).toContain('compare/main...$HEAD_SHA');
-    expect(step!.run).toContain('behind_by');
+    expect(step.run).toContain('compare/main...$HEAD_SHA');
+    expect(step.run).toContain('behind_by');
     expect(jobNamed('ci.yml', 'build-and-test').needs).toContain('scope');
   });
 
@@ -1854,11 +1864,14 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
   it('TEST is smoke-checked in a real browser after the deploy, at test.shyden.co.uk', () => {
     const job = jobNamed(FILE, 'smoke-test');
     expect(job.needs).toContain('deploy-test');
-    const step = itemAt(parsed().jobs, 'smoke-test').steps.find((s) =>
-      s.run?.includes('--config=playwright.prod.config.ts'),
+    const step = present(
+      itemAt(parsed().jobs, 'smoke-test').steps.find((s) =>
+        s.run?.includes('--config=playwright.prod.config.ts'),
+      ),
+      'step',
     );
     expect(step, 'no smoke step').toBeDefined();
-    expect(step!.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
+    expect(step.env?.WEB_BASE_URL).toBe('https://test.shyden.co.uk');
   });
 
   it('a tag, once TEST passes its smoke, becomes a pre-release with both change logs', () => {
@@ -1951,11 +1964,14 @@ describe('each environment deploys its own Worker with cf, built in its mode', (
         { steps?: { name?: string; env?: Record<string, unknown> }[] }
       >;
     };
-    const step = Object.values(verify.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .find((each) => each.name === 'Sanity-check the live dev site');
+    const step = present(
+      Object.values(verify.jobs)
+        .flatMap((job) => job.steps ?? [])
+        .find((each) => each.name === 'Sanity-check the live dev site'),
+      'step',
+    );
     expect(step, 'deploy-dev.yml has no sanity step').toBeDefined();
-    expect(step!.env?.WEB_BASE_URL).toBe(
+    expect(step.env?.WEB_BASE_URL).toBe(
       'https://shyden-site-dev.shyden-labs-dev.workers.dev',
     );
   });

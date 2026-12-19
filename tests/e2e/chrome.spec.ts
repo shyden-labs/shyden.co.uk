@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -315,9 +316,12 @@ test.describe('the header and its menu, at every width', () => {
               await atLeast44(a, `"${String(await a.textContent())}"`);
             }
             // The last link (Contact) previously overflowed past the edge.
-            const lastBox = await links.last().boundingBox();
+            const lastBox = present(
+              await links.last().boundingBox(),
+              'lastBox',
+            );
             expect
-              .soft(lastBox!.x + lastBox!.width)
+              .soft(lastBox.x + lastBox.width)
               .toBeLessThanOrEqual(await layoutWidth(page));
           }
 
@@ -334,9 +338,12 @@ test.describe('the header and its menu, at every width', () => {
               await expect.soft(nav).toHaveCSS('flex-direction', 'row');
               await expect.soft(nav).toHaveCSS('position', 'static');
             }
-            const lastBox = await links.last().boundingBox();
+            const lastBox = present(
+              await links.last().boundingBox(),
+              'lastBox',
+            );
             expect
-              .soft(lastBox!.x + lastBox!.width)
+              .soft(lastBox.x + lastBox.width)
               .toBeLessThanOrEqual(await layoutWidth(page));
           }
         },

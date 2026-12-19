@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -190,9 +191,9 @@ describe('putting a colour onto its ground', () => {
     // The case `print-legibility.spec.ts` read wrong before #277: it dropped
     // the alpha and measured this ink as pure black, 21:1 -- a colour it
     // would have passed as readable while the sheet shows barely a tint.
-    const faint = parseColour('rgba(0, 0, 0, 0.1)');
-    expect(contrast(faint!.rgb, WHITE)).toBeCloseTo(21, 5);
-    const onPaper = over(faint!, WHITE);
+    const faint = present(parseColour('rgba(0, 0, 0, 0.1)'), 'faint');
+    expect(contrast(faint.rgb, WHITE)).toBeCloseTo(21, 5);
+    const onPaper = over(faint, WHITE);
     expect(onPaper).toEqual([230, 230, 230]);
     expect(contrast(onPaper, WHITE)).toBeLessThan(1.3);
   });

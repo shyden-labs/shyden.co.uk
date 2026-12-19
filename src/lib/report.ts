@@ -10,6 +10,7 @@
  * and it runs on workerd, so no Node API either.
  */
 import { itemAt } from './item-at.ts';
+import { present } from './present.ts';
 import { catalogueLeaves } from './catalogue-leaves';
 import { PRIVACY, legalTexts, type LegalDocument } from './legal/privacy';
 import {
@@ -325,12 +326,16 @@ const DOUBLE_QUOTES: ReadonlySet<number> = new Set([
   0x201c, 0x201d, 0x201e, 0x201f, 0x2033, 0xff02,
 ]);
 
+/** The code point a character from a spread string starts with. */
+const pointOf = (ch: string): number =>
+  present(ch.codePointAt(0), 'a character');
+
 /** Spec 5's normalisation, applied to the quote and to every form alike. */
 export function normalise(text: string, locale: Locale): string {
   const folded = [...text.normalize('NFC')]
-    .filter((ch) => !ZERO_WIDTH.has(ch.codePointAt(0)!))
+    .filter((ch) => !ZERO_WIDTH.has(pointOf(ch)))
     .map((ch) => {
-      const point = ch.codePointAt(0)!;
+      const point = pointOf(ch);
       if (SINGLE_QUOTES.has(point)) return "'";
       if (DOUBLE_QUOTES.has(point)) return '"';
       return ch;
@@ -498,7 +503,7 @@ const outcome = (
 /** Below U+0020 except TAB and LF, or U+007F–U+009F: nothing a browser form sends. */
 const hasControlCharacter = (text: string): boolean =>
   [...text].some((ch) => {
-    const point = ch.codePointAt(0)!;
+    const point = pointOf(ch);
     return (
       (point < 0x20 && point !== 0x09 && point !== 0x0a) ||
       (point >= 0x7f && point <= 0x9f)
@@ -633,7 +638,11 @@ export async function handleReport(
       return outcome('failed', request, locale, page);
     }
     count = {
-      counter: await counterKey(env.REPORT_COUNTER_SECRET!, day, connection),
+      counter: await counterKey(
+        present(env.REPORT_COUNTER_SECRET, 'REPORT_COUNTER_SECRET'),
+        day,
+        connection,
+      ),
       limits: setting.limits,
     };
   }

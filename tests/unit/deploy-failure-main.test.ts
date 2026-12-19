@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { main } from '../../scripts/deploy-failure.mjs';
@@ -190,7 +191,12 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     routes[JOBS] = { status: 500, body: { message: 'boom' } };
     expect(await main([])).toBe(0);
     const notice = String(
-      (asked.find(({ at }) => at === NEW_ISSUE)!.body as { body: string }).body,
+      (
+        present(
+          asked.find(({ at }) => at === NEW_ISSUE),
+          'asked.find(({ at }) => at === NEW_ISSUE)',
+        ).body as { body: string }
+      ).body,
     );
     expect(notice).toContain("the run's needs (");
     expect(notice).toContain("the run's jobs (GitHub answered HTTP 500)");
@@ -200,7 +206,12 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     delete routes[LOG];
     expect(await main([])).toBe(0);
     const notice = String(
-      (asked.find(({ at }) => at === NEW_ISSUE)!.body as { body: string }).body,
+      (
+        present(
+          asked.find(({ at }) => at === NEW_ISSUE),
+          'asked.find(({ at }) => at === NEW_ISSUE)',
+        ).body as { body: string }
+      ).body,
     );
     expect(notice).toContain("the failed job's log (GitHub answered HTTP 404)");
   });

@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -539,10 +540,12 @@ describe('the runbook', () => {
 
   it('says the table holds no personal information, and deletes a report that does (#830 AC3)', () => {
     const text = runbook();
-    const section =
+    const section = present(
       /^## Personal information \(#830\)$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(
         text,
-      )?.[1];
+      )?.[1],
+      'section',
+    );
     expect(section, 'a "## Personal information (#830)" section').toBeDefined();
     expect(section).toMatch(
       /^The table holds no personal information by design\b/m,
@@ -551,7 +554,7 @@ describe('the runbook', () => {
     expect(text).toMatch(/^DELETE FROM reports WHERE id = '<id>';$/m);
     // Each paragraph folded to one line, so its line breaks are prose and the
     // matcher is anchored to the whole paragraph.
-    const asked = section!
+    const asked = section
       .split(/\n\s*\n/)
       .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
       .find((paragraph) => paragraph.startsWith('The form asks visitors'));

@@ -157,7 +157,8 @@ const scoreRuns = async (
       const canvas = document.createElement('canvas');
       canvas.width = img.width;
       canvas.height = img.height;
-      const g = canvas.getContext('2d', { willReadFrequently: true })!;
+      const g = canvas.getContext('2d', { willReadFrequently: true });
+      if (!g) throw new Error('this browser gave no 2d canvas');
       g.drawImage(img, 0, 0);
       return boxes.map((rects) => {
         const seen = new Set<number>();

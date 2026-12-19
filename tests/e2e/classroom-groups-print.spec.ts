@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -85,7 +86,12 @@ const changeOneAndReload = async (
   await withGroups(page, 2, language.path);
   await openPrintPanel(page);
   const choice = (label: string) => panel(page).getByLabel(label);
-  if (language.choices.find((c) => c.label === changed)!.radio)
+  if (
+    present(
+      language.choices.find((c) => c.label === changed),
+      'language.choices.find((c) => c.label === changed)',
+    ).radio
+  )
     await setCheckedOn(choice(changed));
   else await setCheckedOn(choice(changed), false);
   await tapOn(panel(page).getByRole('button', { name: language.cancel }));

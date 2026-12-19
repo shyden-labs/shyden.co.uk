@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -574,11 +575,14 @@ describe('engineName: the engine the Dockerfile builds, unless a run names one',
     // Read here by a different route from the one under test: the tag is
     // what sits between the image's ':' and its '@' on the FROM line.
     const dockerfile = readFileSync('docker/libretranslate/Dockerfile', 'utf8');
-    const from = dockerfile
-      .split('\n')
-      .find((line) => line.startsWith('FROM libretranslate/libretranslate:'));
+    const from = present(
+      dockerfile
+        .split('\n')
+        .find((line) => line.startsWith('FROM libretranslate/libretranslate:')),
+      'from',
+    );
     expect(from, 'the Dockerfile has a FROM line').toBeDefined();
-    const tag = itemAt(from!.split(':'), 1).split('@')[0];
+    const tag = itemAt(from.split(':'), 1).split('@')[0];
     expect(tag).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(engineName({}, dockerfile)).toBe(`LibreTranslate ${tag}`);
   });

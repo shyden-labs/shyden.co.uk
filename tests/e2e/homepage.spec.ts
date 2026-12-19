@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { tabTo } from '../tab-to';
 import {
   scrollOver,
@@ -103,8 +104,8 @@ const visibleWords = (page: Page) =>
       const text = node.textContent?.trim() ?? '';
       if (!text) continue;
       all.push(text);
-      const box = node.parentElement!;
-      if (box.offsetWidth > 1 || box.offsetHeight > 1) seen.push(text);
+      const box = node.parentElement;
+      if (box && (box.offsetWidth > 1 || box.offsetHeight > 1)) seen.push(text);
     }
     return { seen, all };
   });
@@ -749,23 +750,25 @@ test.describe('homepage content', () => {
       expect
         .soft(iconRatio, `${theme}: the icon on its disc`)
         .toBeGreaterThanOrEqual(3);
-      const grounds = await page.evaluate(() => ({
-        disc: getComputedStyle(document.querySelector('.band-pause-disc')!)
-          .backgroundColor,
-        strip: getComputedStyle(document.querySelector('.marquee')!)
-          .backgroundColor,
-      }));
-      const disc = parseColour(grounds.disc);
-      const strip = parseColour(grounds.strip);
+      const groundOf = (selector: string) =>
+        page
+          .locator(selector)
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      const grounds = {
+        disc: await groundOf('.band-pause-disc'),
+        strip: await groundOf('.marquee'),
+      };
+      const disc = present(parseColour(grounds.disc), 'disc');
+      const strip = present(parseColour(grounds.strip), 'strip');
       expect
-        .soft(disc?.alpha, `${theme}: the disc paints a solid ground`)
+        .soft(disc.alpha, `${theme}: the disc paints a solid ground`)
         .toBe(1);
       expect
-        .soft(strip?.alpha, `${theme}: the strip paints a solid ground`)
+        .soft(strip.alpha, `${theme}: the strip paints a solid ground`)
         .toBe(1);
       expect
         .soft(
-          contrast(disc!.rgb, strip!.rgb),
+          contrast(disc.rgb, strip.rgb),
           `${theme}: the disc (${grounds.disc}) against the strip (${grounds.strip})`,
         )
         .toBeGreaterThanOrEqual(3);
@@ -796,8 +799,9 @@ test.describe('homepage content', () => {
           const input = element as HTMLInputElement;
           const style = getComputedStyle(input);
           const ringDisc = input
-            .closest('.band-pause')!
-            .querySelector<HTMLElement>('.band-pause-disc')!;
+            .closest('.band-pause')
+            ?.querySelector<HTMLElement>('.band-pause-disc');
+          if (!ringDisc) throw new Error('the pause control has no disc');
           // --accent as the browser resolves it, to hold the ring's colour to.
           const probe = document.createElement('span');
           probe.style.color = 'var(--accent)';
@@ -870,11 +874,11 @@ test.describe('homepage content', () => {
             `the ring reaches ${ring.outer}px from the middle; the disc is ${ring.discRadius}px`,
           )
           .toBeLessThan(ring.discRadius);
-        const colour = parseColour(ring.colour);
-        const ground = parseColour(ring.discGround);
+        const colour = present(parseColour(ring.colour), 'colour');
+        const ground = present(parseColour(ring.discGround), 'ground');
         expect
           .soft(
-            contrast(colour!.rgb, ground!.rgb),
+            contrast(colour.rgb, ground.rgb),
             `${theme}: the ring (${ring.colour}) on the disc (${ring.discGround})`,
           )
           .toBeGreaterThanOrEqual(3);
@@ -965,10 +969,10 @@ test.describe('homepage content', () => {
     const btns = page.locator('.btn');
     await expect(btns.first()).toBeVisible();
     for (const b of await btns.all()) {
-      const box = await b.boundingBox();
+      const box = present(await b.boundingBox(), 'box');
       expect(box).not.toBeNull();
-      expect(Math.round(box!.width)).toBeGreaterThanOrEqual(44);
-      expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     }
     await shoot(
       page,

@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapAt, tapOn } from '../real-touch';
@@ -185,9 +186,9 @@ test.describe('the projector view', () => {
         ),
       )
       .toBe('hidden');
-    const boardZ = await page.evaluate(
-      () => getComputedStyle(document.getElementById('cg-board')!).zIndex,
-    );
+    const boardZ = await page
+      .locator('#cg-board')
+      .evaluate((board) => getComputedStyle(board).zIndex);
     expect.soft(Number(boardZ)).toBeGreaterThan(0);
 
     await expectFaded(page); // condition, not a sleep
@@ -244,7 +245,9 @@ test.describe('the projector view', () => {
       // hides it otherwise, rather than by asserting once and moving on.
       await page.waitForFunction(
         () =>
-          !document.getElementById('cg-board-bar')!.classList.contains('faded'),
+          document
+            .getElementById('cg-board-bar')
+            ?.classList.contains('faded') === false,
         null,
         { timeout: 5000 },
       );
@@ -285,7 +288,7 @@ test.describe('the projector view', () => {
     await page.waitForFunction(
       () =>
         document.fullscreenElement !== null ||
-        !document.getElementById('cg-board')!.hidden,
+        document.getElementById('cg-board')?.hidden === false,
     );
     await expect(page.locator('#cg-board')).toBeVisible();
     await expect(page.locator('#cg-board #cg-results')).toBeVisible();
@@ -367,7 +370,7 @@ test.describe('the projector view', () => {
     await expect(page.locator('#cg-board')).toBeHidden();
     // Read here, not before the click: on a phone the click scrolls the button
     // into view, and a box read before it points off the screen afterwards.
-    const box = (await open.boundingBox())!;
+    const box = present(await open.boundingBox(), 'open.boundingBox()');
 
     type Race = {
       firstAnswered: boolean;
@@ -413,7 +416,7 @@ test.describe('the projector view', () => {
     // actionability wait, which would hold it until the window had closed.
     await tapAt(page, centre.x, centre.y);
     const reopened = await page.evaluate(
-      () => !document.getElementById('cg-board')!.hidden,
+      () => document.getElementById('cg-board')?.hidden === false,
     );
     test.info().annotations.push({
       type: 'reopened-in-flight',
@@ -429,7 +432,9 @@ test.describe('the projector view', () => {
     test.info().annotations.push({
       type: 'open-after-exit',
       description: String(
-        await page.evaluate(() => !document.getElementById('cg-board')!.hidden),
+        await page.evaluate(
+          () => document.getElementById('cg-board')?.hidden === false,
+        ),
       ),
     });
     expect(hit).toBe('HTML');
@@ -644,7 +649,9 @@ test.describe('the board before a shuffle (#743)', () => {
       waiting.first().locator('.number').boundingBox(),
       waiting.first().locator('.who').boundingBox(),
     ]);
-    expect(who!.x).toBeGreaterThan(number!.x + number!.width);
+    expect(present(who, 'who').x).toBeGreaterThan(
+      present(number, 'number').x + present(number, 'number').width,
+    );
   });
 
   // One anonymous class (10 students, groups of 4), one journey: the waiting
@@ -973,7 +980,8 @@ test.describe('the projector board holds a real name', () => {
     await expect(page.locator('#cg-board')).not.toHaveAttribute('hidden', /.*/);
 
     const board = await page.evaluate(() => {
-      const card = document.querySelector('#cg-results .group')!;
+      const card = document.querySelector('#cg-results .group');
+      if (!card) throw new Error('no group is drawn in #cg-results');
       const who = [...document.querySelectorAll('#cg-results .who')].sort(
         (a, b) => (b.textContent || '').length - (a.textContent || '').length,
       )[0];
@@ -1445,7 +1453,11 @@ test.describe('absent students on the board (#999)', () => {
       absent.first().locator('.number').boundingBox(),
       absent.first().locator('.absent-tag').boundingBox(),
     ]);
-    expect.soft(tag!.x).toBeGreaterThan(number!.x + number!.width);
+    expect
+      .soft(present(tag, 'tag').x)
+      .toBeGreaterThan(
+        present(number, 'number').x + present(number, 'number').width,
+      );
 
     await tapOn(
       page
@@ -1468,8 +1480,11 @@ test.describe('absent students on the board (#999)', () => {
       row.boundingBox(),
     ]);
     expect
-      .soft(rowBox!.y)
-      .toBeGreaterThanOrEqual(lastGroup!.y + lastGroup!.height);
+      .soft(present(rowBox, 'rowBox').y)
+      .toBeGreaterThanOrEqual(
+        present(lastGroup, 'lastGroup').y +
+          present(lastGroup, 'lastGroup').height,
+      );
     // The grouped note takes over from the waiting sentence.
     await expect.soft(board(page).locator('#cg-waiting-absent')).toBeHidden();
     await expect
@@ -1581,11 +1596,14 @@ test.describe('absent students on the board (#999)', () => {
     );
     expect(overflow).toBe(0);
     // Containment, not only the page: every chip inside the board's stage.
-    const stage = await page.locator('#cg-board-stage').boundingBox();
+    const stage = present(
+      await page.locator('#cg-board-stage').boundingBox(),
+      'stage',
+    );
     for (const box of await board(page)
       .locator('#cg-waiting-list .waiting-student')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
-      expect(box).toBeLessThanOrEqual(stage!.x + stage!.width + 0.5);
+      expect(box).toBeLessThanOrEqual(stage.x + stage.width + 0.5);
   });
 
   // English is not here: the first journey above opens this same class on

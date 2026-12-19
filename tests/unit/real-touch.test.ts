@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
@@ -900,11 +901,14 @@ describe('scrollOver', () => {
       type: 'touchStart',
       touchPoints: [{ x: 140, y: 320 }],
     });
-    expect(touches.at(-2)![1]).toEqual({
+    expect(present(touches.at(-2), 'touches.at(-2)')[1]).toEqual({
       type: 'touchMove',
       touchPoints: [{ x: 140, y: 120 }],
     });
-    expect(touches.at(-1)![1]).toEqual({ type: 'touchEnd', touchPoints: [] });
+    expect(present(touches.at(-1), 'touches.at(-1)')[1]).toEqual({
+      type: 'touchEnd',
+      touchPoints: [],
+    });
   });
 
   it('fails naming the element when it has no box to put a finger on', async () => {

@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { recordDealTimes, dealSpread } from './deal-times';
 import { tapOn } from '../real-touch';
@@ -138,7 +139,9 @@ const startSampler = (page: Page) =>
         if (r.target instanceof HTMLElement && travelling(r.target, r.oldValue))
           took.add(Number(r.target.dataset.number));
     });
-    observer.observe(document.getElementById('cg-board')!, {
+    const board = document.getElementById('cg-board');
+    if (!board) throw new Error('#cg-board is missing');
+    observer.observe(board, {
       subtree: true,
       attributes: true,
       attributeFilter: ['class'],
@@ -220,7 +223,11 @@ const startSampler = (page: Page) =>
         // says whether a hidden container hides it; opacity is not, so a
         // container faded to nothing is found by walking up to the board.
         const visible = (el: Element | null) => {
-          if (!laidOut(el) || getComputedStyle(el!).visibility === 'hidden')
+          if (
+            !el ||
+            !laidOut(el) ||
+            getComputedStyle(el).visibility === 'hidden'
+          )
             return false;
           for (let up: Element | null = el; up; up = up.parentElement) {
             if (Number(getComputedStyle(up).opacity) === 0) return false;
@@ -257,10 +264,12 @@ const startSampler = (page: Page) =>
         (e) => Number(e.dataset.number),
       );
       if (flying.length) timeline.firstFlight ??= since(performance.now());
+      const waiting = document.getElementById('cg-waiting');
+      if (!waiting) throw new Error('#cg-waiting is missing');
       if (flying.length)
         flights.push({
           flying,
-          listHeight: document.getElementById('cg-waiting')!.offsetHeight,
+          listHeight: waiting.offsetHeight,
           cards: Array.from(
             document.querySelectorAll('#cg-board .group'),
             (g) => {
@@ -535,7 +544,10 @@ test.describe('the board deals by moving students into their cards', () => {
   });
 
   test('the schedule is the one travelSchedule states', async ({ page }) => {
-    const schedule = travelSchedule(COUNT, 'normal')!;
+    const schedule = present(
+      travelSchedule(COUNT, 'normal'),
+      "travelSchedule(COUNT, 'normal')",
+    );
     await openWaitingBoard(page, String(COUNT), '4');
     await recordAnimations(page);
     const started = Date.now();

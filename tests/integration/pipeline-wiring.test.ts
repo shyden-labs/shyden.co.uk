@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { describe, it, expect } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,9 +42,12 @@ describe('the deploy pipeline runs what it claims to', () => {
       'steps in the rollback job',
     );
   const rollbackStep = (name: string): RollbackStep => {
-    const step = rollbackSteps().find((each) => each.name === name);
+    const step = present(
+      rollbackSteps().find((each) => each.name === name),
+      'step',
+    );
     expect(step, `rollback.yml has no step named '${name}'`).toBeDefined();
-    return step!;
+    return step;
   };
 
   // A step's script as the runner runs it: bash with -eo pipefail and no

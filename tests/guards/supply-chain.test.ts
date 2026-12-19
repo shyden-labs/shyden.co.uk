@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -96,7 +97,7 @@ const subPathRepos = (): [string, Set<string>][] => {
     const [owner, repo] = ref.split('/');
     const key = `${owner}/${repo}`;
     if (!refs.has(key)) refs.set(key, new Set());
-    refs.get(key)!.add(ref);
+    present(refs.get(key), 'refs.get(key)').add(ref);
   }
   return [...refs.entries()].filter(([, seen]) => seen.size > 1);
 };

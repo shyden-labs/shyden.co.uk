@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { retiredBefore, storeReport } from '../../src/lib/report-store';
@@ -54,7 +55,10 @@ describe('a report older than a year is deleted when the next one is written', (
   it('ends the batch with the delete, bound to the cutoff, with the limits off', async () => {
     const { db, batches } = scriptedDatabase([STORED_OFF]);
     await storeReport(db, ROW, DAY, null);
-    const last = itemAt(batches, 0).at(-1)!;
+    const last = present(
+      itemAt(batches, 0).at(-1),
+      'itemAt(batches, 0).at(-1)',
+    );
     expect(last.query).toBe('DELETE FROM reports WHERE received_at < ?1');
     expect(last.values).toEqual(['2025-10-19']);
   });
@@ -62,7 +66,10 @@ describe('a report older than a year is deleted when the next one is written', (
   it('ends the batch with the same delete with the limits on, and still answers sent', async () => {
     const { db, batches } = scriptedDatabase([storedOn(1, 1)]);
     expect(await storeReport(db, ROW, DAY, COUNT)).toBe('sent');
-    const last = itemAt(batches, 0).at(-1)!;
+    const last = present(
+      itemAt(batches, 0).at(-1),
+      'itemAt(batches, 0).at(-1)',
+    );
     expect(last.query).toBe('DELETE FROM reports WHERE received_at < ?1');
     expect(last.values).toEqual(['2025-10-19']);
   });

@@ -1864,10 +1864,12 @@ test.describe('the no-scroll rule, measured', () => {
 
   const measureFit = async (page: Page) => {
     await page.evaluate(() => document.fonts.ready);
-    const { bottom, budget } = await page.evaluate(() => ({
-      bottom: document.getElementById('cg-go')!.getBoundingClientRect().bottom,
-      budget: window.innerHeight,
-    }));
+    const { bottom, budget } = await page
+      .locator('#cg-go')
+      .evaluate((button) => ({
+        bottom: button.getBoundingClientRect().bottom,
+        budget: window.innerHeight,
+      }));
     // Compared RAW and rounded only for the reader: rounding first let a
     // button 0.4px under the fold read as above it (#371, #390 F114).
     expect
@@ -1912,7 +1914,8 @@ test.describe('the no-scroll rule, measured', () => {
       // block -- would leave the pixel measurement passing wherever the page
       // happened to fit anyway.
       const { position, padding, bar, shadow } = await page.evaluate(() => {
-        const row = document.getElementById('cg-go')!.closest('.actions')!;
+        const row = document.getElementById('cg-go')?.closest('.actions');
+        if (!row) throw new Error('#cg-go is not in an .actions row');
         return {
           position: getComputedStyle(row).position,
           padding: parseFloat(

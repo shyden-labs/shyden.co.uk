@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { ANDROID_RUN_FILES } from '../../scripts/phone-files.mjs';
 import { join } from 'node:path';
@@ -247,7 +248,12 @@ async function walkToJavaScript(allowed: boolean): Promise<void> {
   const wanted = allowed ? ALLOW_LABEL : BLOCK_LABEL;
   const before = dump();
   if (!radioBefore(before, wanted).checked) {
-    tap(shown(before, { text: wanted })!);
+    tap(
+      present(
+        shown(before, { text: wanted }),
+        'shown(before, { text: wanted })',
+      ),
+    );
     await sleep(SETTLE_MS);
   }
   const after = dump();

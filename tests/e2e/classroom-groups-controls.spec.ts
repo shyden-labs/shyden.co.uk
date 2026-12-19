@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { chooseOption } from '../real-select';
 import { scrollOver, scrollToOn, setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -267,11 +268,14 @@ test.describe('the results are styled, not just present', () => {
     await expect.soft(page.locator('#cg-results .student')).toHaveCount(8);
 
     // An avatar is a small face, not a full-width black circle.
-    const box = await page.locator('#cg-results .avatar').first().boundingBox();
+    const box = present(
+      await page.locator('#cg-results .avatar').first().boundingBox(),
+      'box',
+    );
     expect.soft(box).not.toBeNull();
-    expect.soft(box!.width).toBeGreaterThan(20);
-    expect.soft(box!.width).toBeLessThan(60);
-    expect.soft(Math.abs(box!.width - box!.height)).toBeLessThan(2);
+    expect.soft(box.width).toBeGreaterThan(20);
+    expect.soft(box.width).toBeLessThan(60);
+    expect.soft(Math.abs(box.width - box.height)).toBeLessThan(2);
 
     // Stage 3, Task 8 (design spec section 5) replaced the single grey/hued
     // silhouette this describe block's own header comment was written against
@@ -715,8 +719,8 @@ const howToJourney = async (
   const partTwo = page.getByText(copy.partTwo);
 
   // It sits above the form, and it is not one of the tool's collapsible sections.
-  const hy = (await howTo.boundingBox())!.y;
-  const fy = (await form.boundingBox())!.y;
+  const hy = present(await howTo.boundingBox(), 'howTo.boundingBox()').y;
+  const fy = present(await form.boundingBox(), 'form.boundingBox()').y;
   expect.soft(hy).toBeLessThan(fy);
   await expect.soft(form.locator('#cg-howto')).toHaveCount(0);
 
@@ -1021,13 +1025,22 @@ test.describe("the tool's collapsible sections", () => {
       media,
       'one @media rule gives .tool-sections its columns; the reader found',
     ).toHaveLength(1);
-    const a = (await page.locator('#cg-grouping').boundingBox())!;
-    const b = (await page.locator('#cg-io').boundingBox())!;
+    const a = present(
+      await page.locator('#cg-grouping').boundingBox(),
+      "page.locator('#cg-grouping').boundingBox()",
+    );
+    const b = present(
+      await page.locator('#cg-io').boundingBox(),
+      "page.locator('#cg-io').boundingBox()",
+    );
     if (wide) {
       expect(tracks, `${width}px is inside ${media[0]}`).toBe(2);
       expect(b.y).toBeCloseTo(a.y, 0); // same row
       // …and the roster section takes the whole row above them.
-      const roster = (await page.locator('#cg-students').boundingBox())!;
+      const roster = present(
+        await page.locator('#cg-students').boundingBox(),
+        "page.locator('#cg-students').boundingBox()",
+      );
       expect(roster.width).toBeGreaterThan(a.width * 1.8);
     } else {
       expect(tracks, `${width}px is outside ${media[0]}`).toBe(1);
@@ -1201,9 +1214,9 @@ test.describe('Grouping options', () => {
         .locator('#cg-sex-mix, #cg-sex-separate')
         .evaluateAll((els) =>
           els.map((el) => {
-            const { width, height } = el
-              .closest('label')!
-              .getBoundingClientRect();
+            const label = el.closest('label');
+            if (!label) throw new Error(`#${el.id} has no label round it`);
+            const { width, height } = label.getBoundingClientRect();
             return { id: el.id, width, height };
           }),
         );
@@ -1741,8 +1754,9 @@ test.describe('the five the operator asked for', () => {
       const ratio = await page.evaluate(() => {
         const cell = document.querySelector(
           '#cg-roster .cg-student > td:nth-child(1)',
-        )!;
-        const box = cell.querySelector('input[type=checkbox]')!;
+        );
+        const box = cell?.querySelector('input[type=checkbox]');
+        if (!cell || !box) throw new Error('the first row has no tick box');
         const cs = getComputedStyle(cell);
         const cellBox = cell.getBoundingClientRect();
         const left = cellBox.left + parseFloat(cs.paddingLeft);
@@ -1888,9 +1902,11 @@ test.describe('the on-screen keyboard', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const bar = document.getElementById('cg-go')!.getBoundingClientRect();
-          const view = visualViewport!;
+          const bar = document.getElementById('cg-go')?.getBoundingClientRect();
+          const view = visualViewport;
           return (
+            bar !== undefined &&
+            view !== null &&
             bar.top >= view.offsetTop &&
             bar.bottom <= view.offsetTop + view.height
           );
@@ -1939,10 +1955,9 @@ test.describe('the on-screen keyboard', () => {
     });
     await page.goto('/classroom-groups');
     const rowBottom = () =>
-      page.evaluate(
-        () =>
-          document.querySelector('.actions')!.getBoundingClientRect().bottom,
-      );
+      page
+        .locator('.actions')
+        .evaluate((row) => row.getBoundingClientRect().bottom);
     const layoutHeight = await page.evaluate(() => innerHeight);
     await expect.poll(rowBottom).toBeCloseTo(layoutHeight, 0);
     const shrink = (height: number) =>
