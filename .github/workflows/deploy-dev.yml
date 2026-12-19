@@ -269,25 +269,27 @@ jobs:
         run: |
           node --input-type=module -e "
           import { appendFileSync } from 'node:fs';
-          const res = await fetch('https://dev-signin.shyden.co.uk/machine?for=dev.shyden.co.uk', {
-            method: 'POST',
-            headers: {
-              'CF-Access-Client-Id': process.env.ACCESS_CLIENT_ID,
-              'CF-Access-Client-Secret': process.env.ACCESS_CLIENT_SECRET,
-            },
-            redirect: 'manual',
-          });
-          if (res.status !== 200) throw new Error('the dev sign-in refused this job a machine pass: HTTP ' + res.status + ', refused: ' + res.headers.get('x-dev-pass-refused'));
-          const { pass } = await res.json();
-          console.log('::add-mask::' + pass);
-          appendFileSync(process.env.GITHUB_ENV, 'DEV_PASS=' + pass + '\n');
+          for (const [host, name] of [['dev.shyden.co.uk', 'DEV_PASS'], ['dev.yaweloidle.com', 'PASS_YAWELO'], ['dev.shytalk.app', 'PASS_SHYTALK']]) {
+            const res = await fetch('https://dev-signin.shyden.co.uk/machine?for=' + host, {
+              method: 'POST',
+              headers: {
+                'CF-Access-Client-Id': process.env.ACCESS_CLIENT_ID,
+                'CF-Access-Client-Secret': process.env.ACCESS_CLIENT_SECRET,
+              },
+              redirect: 'manual',
+            });
+            if (res.status !== 200) throw new Error('the dev sign-in refused a machine pass for ' + host + ': HTTP ' + res.status + ', refused: ' + res.headers.get('x-dev-pass-refused'));
+            const { pass } = await res.json();
+            console.log('::add-mask::' + pass);
+            appendFileSync(process.env.GITHUB_ENV, name + '=' + pass + '\n');
+          }
           "
       - name: Sanity-check the live dev site
         env:
           # playwright.dev.config.ts sends DEV_PASS, from the step above, as the
           # dev host's own cookie, to that host alone.
           WEB_BASE_URL: https://dev.shyden.co.uk
-        run: node_modules/.bin/playwright test --config=playwright.dev.config.ts
+        run: node_modules/.bin/playwright test --config=playwright.dev.config.ts scratch-links
       - name: Keep the failing check's screenshots
         # A failure in the step above otherwise says only "Test timeout", and
         # the fall-back then replaces the page it failed on (#1233).
