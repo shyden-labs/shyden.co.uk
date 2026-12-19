@@ -344,7 +344,8 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
       },
     },
     async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'chromium', 'one send per language');
+      // One send per language: the other engines send nothing.
+      if (testInfo.project.name !== 'chromium') return;
       test.setTimeout(90_000);
       const started = Date.now();
       const address = supportTestAddress(`${locale}-chromium`, started);
