@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,8 +102,9 @@ function messagesTheRangeReads(
   env: Record<string, string>,
 ): string[] {
   const [only] = workflowsRunningTheRule();
-  const [range] = (only?.commands ?? []).filter((command) =>
-    command.startsWith('git log'),
+  const range = itemAt(
+    (only?.commands ?? []).filter((command) => command.startsWith('git log')),
+    0,
   );
   expect(range, 'the step reads no commit range').toBeDefined();
   const out = scratchDir('pr-range-out-');

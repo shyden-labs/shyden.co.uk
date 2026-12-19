@@ -14,6 +14,7 @@
  * (tests/unit/report-endpoint.test.ts). The planted cases run here, before
  * every release.
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   REPORT_COLUMNS,
@@ -35,7 +36,7 @@ async function storedRow(request: Request): Promise<unknown[]> {
   });
   expect(response.status, 'the report was accepted and stored').toBe(303);
   expect(table.rows).toHaveLength(1);
-  return table.rows[0];
+  return itemAt(table.rows, 0);
 }
 
 /** The whole row `fields` must store: the form's own values, nothing else. */

@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
 
@@ -538,7 +539,7 @@ describe('waitUntilMoved', () => {
     const shapes = ['a', 'a', 'a', 'b'];
     let read = 0;
     const result = await waitUntilMoved(
-      () => Promise.resolve(shapes[read++]),
+      () => Promise.resolve(itemAt(shapes, read++)),
       'a',
       {
         gapMs: 16,
@@ -571,7 +572,7 @@ describe('waitUntilMoved', () => {
     const tops = [-762, -761, -761, -400];
     let read = 0;
     const result = await waitUntilMoved(
-      () => Promise.resolve(tops[read++]),
+      () => Promise.resolve(itemAt(tops, read++)),
       -762,
       {
         gapMs: 16,
@@ -598,11 +599,14 @@ describe('waitUntilStill', () => {
   it('is still once six samples in a row match the one before', async () => {
     const shapes = ['a', 'b', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'x'];
     let read = 0;
-    const result = await waitUntilStill(() => Promise.resolve(shapes[read++]), {
-      gapMs: 16,
-      ceilingMs: 3_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilStill(
+      () => Promise.resolve(itemAt(shapes, read++)),
+      {
+        gapMs: 16,
+        ceilingMs: 3_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ still: true, waitedMs: 8 * 16 });
     expect(read).toBe(9);
   });
@@ -610,11 +614,14 @@ describe('waitUntilStill', () => {
   it('starts the count again when the shape moves', async () => {
     const shapes = ['a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'b'];
     let read = 0;
-    const result = await waitUntilStill(() => Promise.resolve(shapes[read++]), {
-      gapMs: 10,
-      ceilingMs: 3_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilStill(
+      () => Promise.resolve(itemAt(shapes, read++)),
+      {
+        gapMs: 10,
+        ceilingMs: 3_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ still: true, waitedMs: 11 * 10 });
   });
 
@@ -889,7 +896,7 @@ describe('scrollOver', () => {
     expect(
       touches.every(([method]) => method === 'Input.dispatchTouchEvent'),
     ).toBe(true);
-    expect(touches[0][1]).toEqual({
+    expect(itemAt(touches, 0)[1]).toEqual({
       type: 'touchStart',
       touchPoints: [{ x: 140, y: 320 }],
     });

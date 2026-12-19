@@ -1139,7 +1139,7 @@ describe('neither bot can push, commit or amend (#889)', () => {
     ...new Set(
       Object.values(parsed(file).jobs).flatMap(({ steps }) =>
         (steps ?? []).flatMap(({ uses }) =>
-          uses === undefined ? [] : [uses.split('@')[0].toLowerCase()],
+          uses === undefined ? [] : [itemAt(uses.split('@'), 0).toLowerCase()],
         ),
       ),
     ),
@@ -1729,11 +1729,14 @@ describe('main inside every branch, and inside develop (#1375)', () => {
     env?: Record<string, string>;
   };
   const stepsOf = (file: string, job: string): Step[] =>
-    (
-      parseCleanYaml(workflow(file), file) as {
-        jobs: Record<string, { steps: Step[] }>;
-      }
-    ).jobs[job].steps;
+    itemAt(
+      (
+        parseCleanYaml(workflow(file), file) as {
+          jobs: Record<string, { steps: Step[] }>;
+        }
+      ).jobs,
+      job,
+    ).steps;
 
   it('a pull request whose branch lacks main fails `scope`, which build-and-test stands for', () => {
     const step = stepsOf('ci.yml', 'scope').find(
@@ -1761,7 +1764,7 @@ describe('main inside every branch, and inside develop (#1375)', () => {
       at,
       "deploy-dev.yml's gate has no step 'Refuse a merge commit that does not bring in main'",
     ).toBeGreaterThanOrEqual(0);
-    const step = steps[at];
+    const step = itemAt(steps, at);
     expect(step.env).toEqual({
       BEFORE: '${{ github.event.before }}',
       AFTER: '${{ github.sha }}',
@@ -1818,7 +1821,7 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
   });
 
   it('a tag on neither develop nor main is refused before anything is built', () => {
-    const steps = parsed().jobs['deploy-test'].steps;
+    const steps = itemAt(parsed().jobs, 'deploy-test').steps;
     const refuse = steps.findIndex(
       (s) => s.name === 'Refuse a tag on neither develop nor main',
     );
@@ -1827,14 +1830,14 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
     );
     expect(refuse, 'no refusal step').toBeGreaterThanOrEqual(0);
     expect(build, 'no build step').toBeGreaterThan(refuse);
-    const run = steps[refuse].run ?? '';
+    const run = itemAt(steps, refuse).run ?? '';
     expect(run).toContain(
       'git merge-base --is-ancestor "$TAG^{commit}" origin/develop',
     );
     expect(run).toContain(
       'git merge-base --is-ancestor "$TAG^{commit}" origin/main',
     );
-    expect(steps[refuse].if).toBe("${{ github.ref_type == 'tag' }}");
+    expect(itemAt(steps, refuse).if).toBe("${{ github.ref_type == 'tag' }}");
   });
 
   it('TEST is built as production is, and deployed to its own Worker and database', () => {
@@ -1851,7 +1854,7 @@ describe('a release tag deploys TEST, smoke-checks it and makes a pre-release (#
   it('TEST is smoke-checked in a real browser after the deploy, at test.shyden.co.uk', () => {
     const job = jobNamed(FILE, 'smoke-test');
     expect(job.needs).toContain('deploy-test');
-    const step = parsed().jobs['smoke-test'].steps.find((s) =>
+    const step = itemAt(parsed().jobs, 'smoke-test').steps.find((s) =>
       s.run?.includes('--config=playwright.prod.config.ts'),
     );
     expect(step, 'no smoke step').toBeDefined();

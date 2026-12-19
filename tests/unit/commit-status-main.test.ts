@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../../scripts/commit-status.mjs';
 
@@ -54,7 +55,7 @@ describe('commit-status.mjs main() (#444, #1258)', () => {
     fetch.mockResolvedValueOnce(new Response('{}', { status: 201 }));
     expect(await main(['dev-verified', 'dev serves this commit'])).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = fetch.mock.calls[0];
+    const [url, init] = itemAt(fetch.mock.calls, 0);
     expect(url).toBe(
       `https://api.github.test/repos/shyden-labs/shyden.co.uk/statuses/${SHA}`,
     );

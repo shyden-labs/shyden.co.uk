@@ -407,7 +407,8 @@ test('a report written deletes the year-old ones; the count and review read what
     );
     return id;
   };
-  const count = async () => (await query(COUNT_SQL))[0]['count(*)'] as number;
+  const count = async () =>
+    itemAt(await query(COUNT_SQL), 0)['count(*)'] as number;
   const old = await plantAged(366);
   const recent = await plantAged(364);
   const before = await count();

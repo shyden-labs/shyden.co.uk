@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { retiredBefore, storeReport } from '../../src/lib/report-store';
 import {
@@ -26,14 +27,16 @@ describe('storeReport with the limits off', () => {
     expect(await storeReport(db, ROW, DAY, null)).toBe('sent');
     expect(batches).toHaveLength(1);
     expect(
-      batches[0].map(({ query }) => query.split(' ').slice(0, 3).join(' ')),
+      itemAt(batches, 0).map(({ query }) =>
+        query.split(' ').slice(0, 3).join(' '),
+      ),
     ).toEqual([
       'DELETE FROM report_counts',
       'INSERT INTO reports',
       'DELETE FROM reports',
     ]);
-    expect(batches[0][0].values).toEqual([DAY]);
-    expect(batches[0][1].values).toEqual(ROW);
+    expect(itemAt(itemAt(batches, 0), 0).values).toEqual([DAY]);
+    expect(itemAt(itemAt(batches, 0), 1).values).toEqual(ROW);
   });
 });
 
@@ -51,7 +54,7 @@ describe('a report older than a year is deleted when the next one is written', (
   it('ends the batch with the delete, bound to the cutoff, with the limits off', async () => {
     const { db, batches } = scriptedDatabase([STORED_OFF]);
     await storeReport(db, ROW, DAY, null);
-    const last = batches[0].at(-1)!;
+    const last = itemAt(batches, 0).at(-1)!;
     expect(last.query).toBe('DELETE FROM reports WHERE received_at < ?1');
     expect(last.values).toEqual(['2025-10-19']);
   });
@@ -59,7 +62,7 @@ describe('a report older than a year is deleted when the next one is written', (
   it('ends the batch with the same delete with the limits on, and still answers sent', async () => {
     const { db, batches } = scriptedDatabase([storedOn(1, 1)]);
     expect(await storeReport(db, ROW, DAY, COUNT)).toBe('sent');
-    const last = batches[0].at(-1)!;
+    const last = itemAt(batches, 0).at(-1)!;
     expect(last.query).toBe('DELETE FROM reports WHERE received_at < ?1');
     expect(last.values).toEqual(['2025-10-19']);
   });
@@ -69,12 +72,14 @@ describe('storeReport with the limits on', () => {
   it('binds the day, the limits and the counter, never anything else', async () => {
     const { db, batches } = scriptedDatabase([storedOn(1, 1)]);
     expect(await storeReport(db, ROW, DAY, COUNT)).toBe('sent');
-    const [prune, insert, all, connection, read] = batches[0];
-    expect(prune.values).toEqual([DAY]);
-    expect(insert.values).toEqual([...ROW, DAY, 50, COUNT.counter, 5]);
-    expect(all.values).toEqual([DAY, 'all', 'id-1']);
-    expect(connection.values).toEqual([DAY, COUNT.counter, 'id-1']);
-    expect(read.values).toEqual([DAY, COUNT.counter]);
+    expect(itemAt(batches, 0).map(({ values }) => values)).toEqual([
+      [DAY],
+      [...ROW, DAY, 50, COUNT.counter, 5],
+      [DAY, 'all', 'id-1'],
+      [DAY, COUNT.counter, 'id-1'],
+      [DAY, COUNT.counter],
+      ['2025-10-19'],
+    ]);
   });
   it('answers form-full when the day has taken its total', async () => {
     const { db } = scriptedDatabase([refusedOn(50, 2)]);

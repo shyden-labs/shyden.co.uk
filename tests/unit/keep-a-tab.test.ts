@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { closeAllBut, keepATab } from '../device/keep-a-tab';
 
@@ -83,7 +84,7 @@ describe('closeAllBut', () => {
 
   it('a tab that refuses to close does not stop the others closing', async () => {
     const { context, open } = phone(['stuck', 'test']);
-    const stuck = open[0];
+    const stuck = itemAt(open, 0);
     stuck.close = () => {
       return Promise.reject(new Error('Target closed'));
     };

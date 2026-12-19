@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import { cell, type BackTranslationUnit } from './back-translate.ts';
 import {
   GOOGLE_ENGINE,
@@ -338,7 +339,8 @@ export function secondReadingsReview(
 ): string {
   const rows = units.flatMap((unit) => {
     const reading = store.readings[locale][unit.translation];
-    const shown = reading ? independentReadings(reading) : [];
+    if (!reading) return [];
+    const shown = independentReadings(reading);
     return shown.length === 0
       ? []
       : [
@@ -378,7 +380,7 @@ export const deeplReadBody = (
     escapeXml(text).replace(SLOT, (slot) => `<x>${slot}</x>`),
   ),
   // A source language takes no variant: DeepL reads ZH, not ZH-HANS.
-  source_lang: deeplLanguage(locale).split('-')[0],
+  source_lang: itemAt(deeplLanguage(locale).split('-'), 0),
   target_lang: 'EN-GB',
   tag_handling: 'xml',
   ignore_tags: ['x'],

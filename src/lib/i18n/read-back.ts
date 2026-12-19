@@ -108,7 +108,9 @@ export type Writer = (typeof WRITERS)[number];
 export function usableWriters(value: unknown): value is Writer[] {
   if (!Array.isArray(value) || value.length === 0) return false;
   const order = value.map((writer) => WRITERS.indexOf(writer as Writer));
-  return order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]));
+  return order.every(
+    (at, i) => at >= 0 && (i === 0 || at > itemAt(order, i - 1)),
+  );
 }
 
 /**

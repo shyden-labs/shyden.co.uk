@@ -7,6 +7,7 @@
  * every non-production host unless switched on, always on in production;
  * IPv6 counted by its /64, because one line is usually given a whole /64.
  */
+import { itemAt } from './item-at.ts';
 import { isProdHostname } from './edge/lockdown.js';
 
 export const DEFAULT_LIMITS = { total: 50, connection: 5 } as const;
@@ -69,12 +70,12 @@ export function connectionOf(address: string | null): string | null {
     return octets.every((octet) => octet <= 255) ? octets.join('.') : null;
   }
   const mapped = MAPPED.exec(address);
-  if (mapped) return connectionOf(mapped[1]);
+  if (mapped) return connectionOf(itemAt(mapped, 1));
   const halves = address.toLowerCase().split('::');
   if (halves.length > 2) return null;
   const groups = (text: string) => (text === '' ? [] : text.split(':'));
-  const head = groups(halves[0]);
-  const tail = halves.length === 2 ? groups(halves[1]) : [];
+  const head = groups(itemAt(halves, 0));
+  const tail = halves.length === 2 ? groups(itemAt(halves, 1)) : [];
   const missing = 8 - head.length - tail.length;
   if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
   const full = [
