@@ -167,32 +167,41 @@ class Parser {
       if (this.template[this.index] === '}') break;
       if (this.index >= this.template.length)
         this.fail('unterminated slot', open);
-      const keyAt = this.index;
-      const key =
-        (kind === 'plural'
-          ? (this.match(EXACT_KEY) ?? this.match(NAME))
-          : this.match(SELECT_KEY)) ?? this.fail('expected a branch key');
-      if (
-        kind === 'plural' &&
-        !key.startsWith('=') &&
-        !PLURAL_CATEGORIES.has(key)
-      )
-        this.fail(`"${key}" is not a CLDR plural category`, keyAt);
-      if (branches.has(key)) this.fail(`branch "${key}" is given twice`, keyAt);
-      this.skipSpace();
-      if (this.template[this.index] !== '{')
-        this.fail(`branch "${key}" has no body`, keyAt);
-      this.index += 1;
-      const body = this.parts(kind === 'plural');
-      if (this.template[this.index] !== '}')
-        this.fail(`branch "${key}" is unterminated`, keyAt);
-      this.index += 1;
+      const [key, body] = this.branch(kind, branches);
       branches.set(key, body);
     }
     this.index += 1;
     if (!branches.has('other'))
       this.fail(`${kind} needs an "other" branch`, open);
     return { kind, name, branches };
+  }
+
+  /** One `key {body}` of a plural or a select, refused when `taken` holds it. */
+  private branch(
+    kind: 'plural' | 'select',
+    taken: ReadonlyMap<string, unknown>,
+  ): [string, readonly MessagePart[]] {
+    const keyAt = this.index;
+    const key =
+      (kind === 'plural'
+        ? (this.match(EXACT_KEY) ?? this.match(NAME))
+        : this.match(SELECT_KEY)) ?? this.fail('expected a branch key');
+    if (
+      kind === 'plural' &&
+      !key.startsWith('=') &&
+      !PLURAL_CATEGORIES.has(key)
+    )
+      this.fail(`"${key}" is not a CLDR plural category`, keyAt);
+    if (taken.has(key)) this.fail(`branch "${key}" is given twice`, keyAt);
+    this.skipSpace();
+    if (this.template[this.index] !== '{')
+      this.fail(`branch "${key}" has no body`, keyAt);
+    this.index += 1;
+    const body = this.parts(kind === 'plural');
+    if (this.template[this.index] !== '}')
+      this.fail(`branch "${key}" is unterminated`, keyAt);
+    this.index += 1;
+    return [key, body];
   }
 
   private match(pattern: RegExp): string | undefined {

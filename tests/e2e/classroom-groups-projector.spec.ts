@@ -1852,6 +1852,140 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
     });
   }
 
+  // #1377 (Shyden, 2026-11-30): the rows the cards need are even, a shorter
+  // last row is centred, and the set of cards sits in the middle of the screen.
+  for (const groups of [2, 6, 7, 11]) {
+    test(`${groups} groups stand in even rows, in the middle of the screen, in light and dark, at every projector size`, async ({
+      page,
+    }) => {
+      const pageColumns = () =>
+        page
+          .locator('#cg-tables')
+          .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+      const cardBoxes = () =>
+        page.locator('#cg-board .group').evaluateAll((cards) =>
+          cards.map((card) => {
+            const { left, right, top, bottom, width } =
+              card.getBoundingClientRect();
+            return { left, right, top, bottom, width };
+          }),
+        );
+
+      // The overlay, never a granted full screen: Firefox's own fills the
+      // runner's whole display, so all three sizes measured one (CI run
+      // 50491802096).
+      await refuseFullscreen(page);
+      for (const size of PROJECTORS) {
+        let before = '';
+        await test.step(`${size.width}x${size.height}: the class is built`, async () => {
+          await atViewport(page, size);
+          await page.goto(PATHS.en);
+          await makeGroups(page, String(groups * 4), '4');
+          before = await pageColumns();
+          await openBoard(page, page.locator('#cg-board-open'));
+        });
+        for (const theme of ['light', 'dark'] as const) {
+          await test.step(`${size.width}x${size.height}, ${theme}`, async () => {
+            const html = page.locator('html');
+            if ((await html.getAttribute('data-theme')) !== theme)
+              await tapOn(boardSwitch(page));
+            await expect.soft(html).toHaveAttribute('data-theme', theme);
+
+            const cards = await cardBoxes();
+            expect.soft(cards).toHaveLength(groups);
+            const board = await page.locator('#cg-tables').evaluate((el) => {
+              const stage = el.closest('#cg-board-stage');
+              const sheet = document.getElementById('cg-results');
+              if (!stage || !sheet) throw new Error('the board is not open');
+              const box = el.getBoundingClientRect();
+              const frame = stage.getBoundingClientRect();
+              const style = getComputedStyle(stage);
+              const gap = parseFloat(getComputedStyle(el).columnGap);
+              const card = 10.5 * parseFloat(getComputedStyle(el).fontSize);
+              return {
+                left: box.left,
+                right: box.right,
+                // As many as fit at this font: the row count Shyden kept.
+                fit: Math.max(
+                  1,
+                  Math.floor((box.width + gap + 0.01) / (card + gap)),
+                ),
+                screen: innerHeight,
+                // What bounds the cards' move: the sheet's end against the
+                // stage's, and what stands above the cards against them.
+                room:
+                  frame.bottom -
+                  parseFloat(style.paddingBottom) -
+                  sheet.getBoundingClientRect().bottom,
+                // What was added above the cards, however it was added.
+                drop:
+                  parseFloat(getComputedStyle(el).marginTop) +
+                  parseFloat(getComputedStyle(el).paddingTop),
+              };
+            });
+
+            // The rows as painted: how many cards stand on each.
+            const tops = [...new Set(cards.map((c) => Math.round(c.top)))];
+            const rows = tops.map((top) =>
+              cards.filter((c) => Math.round(c.top) === top),
+            );
+            const rowCount = Math.ceil(groups / board.fit);
+            const columns = Math.ceil(groups / rowCount);
+            const wanted = Array.from({ length: rowCount }, (_, i) =>
+              Math.min(columns, groups - i * columns),
+            );
+            expect
+              .soft(
+                rows.map((row) => row.length),
+                `${board.fit} fit`,
+              )
+              .toEqual(wanted);
+
+            const middle = (board.left + board.right) / 2;
+            for (const [i, row] of rows.entries()) {
+              const first = itemAt(row, 0);
+              const last = itemAt(row, row.length - 1);
+              expect
+                .soft(
+                  Math.abs((first.left + last.right) / 2 - middle),
+                  `row ${i + 1} is centred`,
+                )
+                .toBeLessThanOrEqual(1);
+              for (const card of row)
+                expect
+                  .soft(Math.abs(card.width - itemAt(cards, 0).width))
+                  .toBeLessThanOrEqual(1);
+            }
+            // The cards widen to fill: a whole row runs edge to edge.
+            expect
+              .soft(Math.abs(itemAt(cards, 0).left - board.left))
+              .toBeLessThanOrEqual(1);
+
+            const top = Math.min(...cards.map((c) => c.top));
+            const bottom = Math.max(...cards.map((c) => c.bottom));
+            const off = (top + bottom) / 2 - board.screen / 2;
+            // In the middle, or as near as the sheet lets them: above it with
+            // no room left below, below it with nothing added above.
+            if (off < -1)
+              expect
+                .soft(board.room, `${off}px above the middle`)
+                .toBeLessThanOrEqual(1);
+            else if (off > 1)
+              expect
+                .soft(board.drop, `${off}px below the middle`)
+                .toBeLessThanOrEqual(1);
+            expect.soft(await escapes(page)).toEqual([]);
+          });
+        }
+        await test.step(`${size.width}x${size.height}: the page keeps its own columns`, async () => {
+          await leaveBoard(page);
+          await expect.soft(page.locator('#cg-board')).toBeHidden();
+          expect.soft(await pageColumns()).toBe(before);
+        });
+      }
+    });
+  }
+
   test('a named class shows names under the bar, the long one inside its card, the number twice their size', async ({
     page,
   }) => {

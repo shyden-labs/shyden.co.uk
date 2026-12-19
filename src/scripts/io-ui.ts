@@ -267,7 +267,10 @@ export function renderIo(
   bothLanguages.className = 'cg-io-both';
   const bothSummary = document.createElement('summary');
   bothSummary.id = 'cg-io-both-toggle';
-  bothSummary.textContent = t.ioBothLanguages;
+  // In an element, as every summary's words are (tokens.css, #1125).
+  const bothWords = document.createElement('span');
+  bothWords.textContent = t.ioBothLanguages;
+  bothSummary.append(bothWords);
   const bothList = document.createElement('ul');
   bothList.className = 'cg-io-both-list';
   bothLanguages.append(bothSummary, bothList);

@@ -77,7 +77,7 @@ export interface ReportableString {
   readonly forms: readonly ReportForm[];
 }
 
-const ELLIPSIS = String.fromCharCode(0x2026);
+const ELLIPSIS = String.fromCodePoint(0x2026);
 /** A private-use character: marks a slot inside a form, and never occurs in copy. */
 const SLOT = String.fromCodePoint(0xe000);
 
@@ -576,6 +576,36 @@ async function readCapped(
   return body;
 }
 
+/** What a report counts against, `null` where the limits are off. */
+interface ReportCount {
+  readonly counter: string;
+  readonly limits: ReportLimits;
+}
+
+/**
+ * The counter this connection's report of `day` goes to, or why none can be
+ * named: Cloudflare sends every visitor's address, so a request without one
+ * did not come through it.
+ */
+async function countFor(
+  request: Request,
+  env: ReportEnv,
+  setting: ReturnType<typeof limitsSetting>,
+  day: string,
+): Promise<ReportCount | null | 'address-missing'> {
+  if (setting.kind !== 'on') return null;
+  const connection = connectionOf(request.headers.get('CF-Connecting-IP'));
+  if (!connection) return 'address-missing' satisfies FailureKind;
+  return {
+    counter: await counterKey(
+      present(env.REPORT_COUNTER_SECRET, 'REPORT_COUNTER_SECRET'),
+      day,
+      connection,
+    ),
+    limits: setting.limits,
+  };
+}
+
 export async function handleReport(
   request: Request,
   env: ReportEnv,
@@ -630,21 +660,10 @@ export async function handleReport(
   }
   const at = now();
   const day = utcDay(at);
-  let count: { counter: string; limits: ReportLimits } | null = null;
-  if (setting.kind === 'on') {
-    const connection = connectionOf(request.headers.get('CF-Connecting-IP'));
-    if (!connection) {
-      log(`report failed: ${'address-missing' satisfies FailureKind}`);
-      return outcome('failed', request, locale, page);
-    }
-    count = {
-      counter: await counterKey(
-        present(env.REPORT_COUNTER_SECRET, 'REPORT_COUNTER_SECRET'),
-        day,
-        connection,
-      ),
-      limits: setting.limits,
-    };
+  const count = await countFor(request, env, setting, day);
+  if (count === 'address-missing') {
+    log(`report failed: ${count}`);
+    return outcome('failed', request, locale, page);
   }
   let stored: Stored;
   try {

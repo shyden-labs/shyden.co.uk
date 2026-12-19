@@ -30,6 +30,7 @@ import {
 import { ACCENT_CHECK, PALETTE_CHECKS } from './checks/palette';
 import { RECORDER_CHECKS } from './checks/recorders';
 import { PRIVACY_LINK_CHECKS } from './checks/privacy-link';
+import { SUMMARY_CHECKS } from './checks/summaries';
 import { PRIVACY_PAGE_CHECKS } from './checks/privacy-page';
 
 /**
@@ -74,6 +75,7 @@ const WALK: readonly PageCheck[] = [
   ...SERVED_PAGE_CHECKS,
   ...REPORT_PRESENCE_CHECKS,
   ...PRIVACY_LINK_CHECKS,
+  ...SUMMARY_CHECKS,
   ...PRIVACY_PAGE_CHECKS,
   ...CHROME_CHECKS,
   ...HOMEPAGE_WIDTH_CHECKS,
