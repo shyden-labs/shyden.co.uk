@@ -213,7 +213,7 @@ describe('a failed deploy with no open notice', () => {
   });
 });
 
-describe('only a failure on develop is reported', () => {
+describe('only a failure on a branch dev deploys itself is reported', () => {
   it('a run in which nothing failed says so, and nothing else', async () => {
     const { code, out } = await run({
       NEEDS: JSON.stringify({
@@ -444,7 +444,7 @@ describe('a production release that fails its live check (#748)', () => {
     expect(outcome.out).toContain('Commented on the open notice, #900.');
   });
 
-  it('a prod failure on any branch but main sends nothing', async () => {
+  it('a prod failure on anything but a release tag sends nothing', async () => {
     const { code, out } = await run(prod(prodNeeds(), 'develop'));
     expect(code, out).toBe(0);
     expect(asked()).toEqual([]);
