@@ -71,9 +71,6 @@ test('a visitor without a DEV pass meets the gate', async () => {
     expect.soft(target.pathname + target.hash, from).toBe(to);
   }
 });
-  expect.soft(pass.status).toBe(401);
-  expect.soft(pass.headers.get('location')).toBeNull();
-});
 
 test('a visitor with a DEV pass is let through, marked noindex', async ({
   request,
@@ -90,7 +87,4 @@ test('a visitor with a DEV pass is let through, marked noindex', async ({
     expect.soft(old.status(), path).toBe(404);
     expect.soft(old.headers()['location'], path).toBeUndefined();
   }
-});
-  expect.soft(missing.status()).toBe(503);
-  expect.soft(missing.headers()['location']).toBeUndefined();
 });
