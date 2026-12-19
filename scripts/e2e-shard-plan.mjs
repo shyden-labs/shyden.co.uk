@@ -36,6 +36,7 @@
  */
 
 /** The list-mode reporter's test line: `  [project] › file:line:col › titles`. */
+import { itemAt } from '../src/lib/item-at.ts';
 const LIST_LINE = /^ {2}\[([^\]]+)\] › (.+?):\d+:\d+ › /;
 const LIST_FOOTER = /^Total: (\d+) tests? in \d+ files?$/m;
 
@@ -93,7 +94,9 @@ export function unitsOfListing(stdout) {
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return sorted.length % 2
+    ? itemAt(sorted, mid)
+    : (itemAt(sorted, mid - 1) + itemAt(sorted, mid)) / 2;
 }
 
 /**
@@ -123,10 +126,10 @@ export function planShards(units, timings, total) {
       `the timings know none of the ${units.length} spec files listed`,
     );
 
-  const estimate = median(known.map(({ key }) => timings[key]));
+  const estimate = median(known.map(({ key }) => itemAt(timings, key)));
   const weighed = units.map(({ key }) => ({
     key,
-    seconds: Object.hasOwn(timings, key) ? timings[key] : estimate,
+    seconds: timings[key] ?? estimate,
   }));
   weighed.sort((a, b) => b.seconds - a.seconds || byKey(a.key, b.key));
 
@@ -138,9 +141,9 @@ export function planShards(units, timings, total) {
   for (const { key, seconds } of weighed) {
     let least = 0;
     for (let i = 1; i < total; i += 1)
-      if (shards[i].seconds < shards[least].seconds) least = i;
-    shards[least].units.push(key);
-    shards[least].seconds += seconds;
+      if (itemAt(shards, i).seconds < itemAt(shards, least).seconds) least = i;
+    itemAt(shards, least).units.push(key);
+    itemAt(shards, least).seconds += seconds;
   }
 
   return {
@@ -170,14 +173,16 @@ export function testListText(keys) {
  * @returns {string[]}
  */
 export function withoutShardArgs(args) {
+  /** @type {string[]} */
   const kept = [];
   for (let i = 0; i < args.length; i += 1) {
-    if (args[i].startsWith('--shard=')) continue;
-    if (args[i] === '--shard') {
+    const arg = itemAt(args, i);
+    if (arg.startsWith('--shard=')) continue;
+    if (arg === '--shard') {
       i += 1;
       continue;
     }
-    kept.push(args[i]);
+    kept.push(arg);
   }
   return kept;
 }
@@ -244,7 +249,7 @@ export function plannedRun({
   const units = unitsOfListing(listing);
   const { source, seconds } = readTimings(timingsText);
   const plan = planShards(units, seconds, shard.total);
-  const mine = plan.shards[shard.index - 1];
+  const mine = itemAt(plan.shards, shard.index - 1);
 
   const lines = [
     `shard ${shard.index} of ${shard.total} runs ${mine.units.length} of ${units.length} spec files, ` +
@@ -290,11 +295,15 @@ export function timingsFromLogs(logs, testDir) {
     for (const line of log.split('\n')) {
       const match = LOG_LINE.exec(line);
       if (!match) continue;
-      const [, project, path, value, unit] = match;
+      const project = itemAt(match, 1);
+      const path = itemAt(match, 2);
+      const value = itemAt(match, 3);
+      const unit = itemAt(match, 4);
       if (!path.startsWith(testDir))
         throw new Error(`${path} is not under ${testDir}`);
       const key = `[${project}] › ${path.slice(testDir.length)}`;
-      seconds[key] = (seconds[key] ?? 0) + Number(value) * UNIT_SECONDS[unit];
+      seconds[key] =
+        (seconds[key] ?? 0) + Number(value) * itemAt(UNIT_SECONDS, unit);
       read += 1;
     }
   }

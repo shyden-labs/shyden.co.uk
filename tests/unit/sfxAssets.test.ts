@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 
@@ -198,7 +199,7 @@ describe('the stated length ceiling holds against the REAL committed files', () 
         readFileSync(join(SFX_DIR, file)),
       );
       expect(durationS).toBeGreaterThan(0);
-      expect(durationS).toBeLessThanOrEqual(SFX_MAX_DURATION_S[name]);
+      expect(durationS).toBeLessThanOrEqual(itemAt(SFX_MAX_DURATION_S, name));
     });
   }
 });

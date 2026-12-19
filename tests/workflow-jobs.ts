@@ -1,4 +1,5 @@
 import { parseDocument } from 'yaml';
+import { itemAt } from '../src/lib/item-at.ts';
 import { stringLeaves } from '../src/lib/catalogue-leaves';
 import { withoutCommentLines } from './unit/source-text';
 import { isRecord } from '../src/lib/is-record';
@@ -202,14 +203,17 @@ const SECRETS_CONTEXT = /(?<![\w.])secrets(?!\w)/i;
  */
 function secretsReadIn(value: unknown, where: string): string[] {
   return stringLeaves(value).flatMap(([, text]) =>
-    [...text.matchAll(EXPRESSION)].flatMap(([, expression]) => {
-      const bracketed = [...expression.matchAll(BRACKETED_SECRET)].map(
-        ([, name]) => name,
+    [...text.matchAll(EXPRESSION)].flatMap((found) => {
+      const expression = itemAt(found, 1);
+      const bracketed = [...expression.matchAll(BRACKETED_SECRET)].map((read) =>
+        itemAt(read, 1),
       );
       const rest = withoutStringLiterals(
         expression.replace(BRACKETED_SECRET, "''"),
       );
-      const dotted = [...rest.matchAll(DOTTED_SECRET)].map(([, name]) => name);
+      const dotted = [...rest.matchAll(DOTTED_SECRET)].map((read) =>
+        itemAt(read, 1),
+      );
       if (SECRETS_CONTEXT.test(rest.replace(DOTTED_SECRET, '')))
         throw new Error(`${where} reads every secret: name each one it needs`);
       return [...bracketed, ...dotted].map((name) => name.toUpperCase());
@@ -493,10 +497,8 @@ export function producibleContexts(text: string, file: string): string[] {
   // soften every guard that reads it.
   for (const job of workflowJobs(text, file))
     for (const run of job.runs)
-      for (const [, context] of withoutCommentLines(run).matchAll(
-        POSTED_STATUS,
-      ))
-        contexts.push(context);
+      for (const posted of withoutCommentLines(run).matchAll(POSTED_STATUS))
+        contexts.push(itemAt(posted, 1));
 
   return contexts;
 }

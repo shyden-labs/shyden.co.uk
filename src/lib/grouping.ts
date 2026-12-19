@@ -19,6 +19,7 @@
  * so it does not belong in GroupingError.
  */
 
+import { itemAt } from './item-at.ts';
 export interface Student {
   /** The identity. Unique, whole, and the teacher's to choose — gaps allowed. */
   number: number;
@@ -488,7 +489,7 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
     // that returns exactly 1 — and then j is i + 1, the swap reads past the
     // end, and `undefined` is seated in a group with a real child.
     const j = Math.min(i, Math.floor(random() * (i + 1)));
-    [out[i], out[j]] = [out[j], out[i]];
+    [out[i], out[j]] = [itemAt(out, j), itemAt(out, i)];
   }
   return out;
 }
@@ -568,7 +569,7 @@ function targetSizes(
   let remainder = total - base * groupCount;
 
   if (leftovers === 'bunch') {
-    sizes[0] += remainder;
+    sizes[0] = itemAt(sizes, 0) + remainder;
     return sizes;
   }
   // Spread: one at a time, round-robin. Round-robin (rather than "give the
@@ -577,7 +578,7 @@ function targetSizes(
   // of groups — e.g. 11 students in groups of 4 is 6 and 5, never 7 and 4.
   let i = 0;
   while (remainder > 0) {
-    sizes[i % groupCount] += 1;
+    sizes[i % groupCount] = itemAt(sizes, i % groupCount) + 1;
     i += 1;
     remainder -= 1;
   }
@@ -633,7 +634,7 @@ function buildConflicts(present: Student[], blocks: Block[]): Set<number>[] {
 
   blocks.forEach((block, b) => {
     for (const i of block) {
-      const letter = present[i].apart;
+      const letter = itemAt(present, i).apart;
       if (letter === null) continue;
       const list = byLetter.get(letter) ?? [];
       if (!list.includes(b)) list.push(b);
@@ -644,8 +645,8 @@ function buildConflicts(present: Student[], blocks: Block[]): Set<number>[] {
   for (const members of byLetter.values()) {
     for (let x = 0; x < members.length; x++) {
       for (let y = x + 1; y < members.length; y++) {
-        adj[members[x]].add(members[y]);
-        adj[members[y]].add(members[x]);
+        itemAt(adj, itemAt(members, x)).add(itemAt(members, y));
+        itemAt(adj, itemAt(members, y)).add(itemAt(members, x));
       }
     }
   }
@@ -686,17 +687,19 @@ function largestMutualConflict(adj: Set<number>[], nodeCap: number): number[] {
     // Bound: even taking every remaining candidate cannot beat the best found.
     if (clique.length + candidates.length <= best.length) return;
     for (let k = 0; k < candidates.length; k++) {
-      const v = candidates[k];
+      const v = itemAt(candidates, k);
       extend(
         [...clique, v],
-        candidates.slice(k + 1).filter((u) => adj[v].has(u)),
+        candidates.slice(k + 1).filter((u) => itemAt(adj, v).has(u)),
       );
     }
   };
 
   extend(
     [],
-    Array.from({ length: n }, (_, i) => i).filter((i) => adj[i].size > 0),
+    Array.from({ length: n }, (_, i) => i).filter(
+      (i) => itemAt(adj, i).size > 0,
+    ),
   );
   return best;
 }
@@ -740,17 +743,18 @@ function assign(
       gaveUp = true;
       return false;
     }
-    const b = order[idx];
-    const size = blocks[b].length;
+    const b = itemAt(order, idx);
+    const size = itemAt(blocks, b).length;
 
     for (let g = 0; g < groups.length; g++) {
-      if (filled[g] + size > sizes[g]) continue;
-      if (groups[g].some((other) => adj[b].has(other))) continue;
-      groups[g].push(b);
-      filled[g] += size;
+      if (itemAt(filled, g) + size > itemAt(sizes, g)) continue;
+      if (itemAt(groups, g).some((other) => itemAt(adj, b).has(other)))
+        continue;
+      itemAt(groups, g).push(b);
+      filled[g] = itemAt(filled, g) + size;
       if (place(idx + 1)) return true;
-      groups[g].pop();
-      filled[g] -= size;
+      itemAt(groups, g).pop();
+      filled[g] = itemAt(filled, g) - size;
     }
     return false;
   };
@@ -875,7 +879,7 @@ export function weaveBySex(
   indices: number[],
 ): number[] {
   const sexOf = (b: number): 'M' | 'F' | null => {
-    const sex = present[blocks[b][0]].sex;
+    const sex = itemAt(present, itemAt(itemAt(blocks, b), 0)).sex;
     return sex === 'M' || sex === 'F' ? sex : null;
   };
   const boys = indices.filter((b) => sexOf(b) === 'M');
@@ -890,10 +894,10 @@ export function weaveBySex(
   while (bi < nb || gi < ng) {
     const takeBoy = gi >= ng || (bi < nb && bi * ng <= gi * nb);
     if (takeBoy) {
-      woven.push(boys[bi]);
+      woven.push(itemAt(boys, bi));
       bi += 1;
     } else {
-      woven.push(girls[gi]);
+      woven.push(itemAt(girls, gi));
       gi += 1;
     }
   }
@@ -1024,7 +1028,7 @@ function placeBlocks(
 
   const ffdOrder = order
     .slice()
-    .sort((a, b) => blocks[b].length - blocks[a].length);
+    .sort((a, b) => itemAt(blocks, b).length - itemAt(blocks, a).length);
   return assign(ffdOrder, blocks, sizes, adj, nodeCap);
 }
 
@@ -1256,7 +1260,7 @@ function localAdjacency(
   const localOf = new Map(subset.map((g, i) => [g, i]));
   return subset.map((g) => {
     const local = new Set<number>();
-    for (const other of globalAdj[g]) {
+    for (const other of itemAt(globalAdj, g)) {
       const i = localOf.get(other);
       if (i !== undefined) local.add(i);
     }
@@ -1302,7 +1306,7 @@ function placeSexSide(
         ok: false,
         error: {
           code: ERROR_CODES.togetherUnitTooLarge,
-          letter: present[block[0]].together as string,
+          letter: itemAt(present, itemAt(block, 0)).together as string,
           unit: block.length,
           groupSize: largestGroup,
         },
@@ -1319,10 +1323,11 @@ function placeSexSide(
         error: {
           code: ERROR_CODES.keepApartImpossible,
           students: clique.map((b) => {
-            const holder = localBlocks[b].find(
-              (i) => present[i].apart !== null,
+            const holder = itemAt(localBlocks, b).find(
+              (i) => itemAt(present, i).apart !== null,
             );
-            return present[holder ?? localBlocks[b][0]].number;
+            return itemAt(present, holder ?? itemAt(itemAt(localBlocks, b), 0))
+              .number;
           }),
           groupsNeeded: clique.length,
         },
@@ -1431,17 +1436,19 @@ function buildSeparateGroups(
   planOnly: boolean,
 ): GroupingOutcome {
   const sexOfBlock = (b: number): 'M' | 'F' =>
-    present[blocks[b][0]].sex as 'M' | 'F';
+    itemAt(present, itemAt(itemAt(blocks, b), 0)).sex as 'M' | 'F';
   const boysIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'M');
   const girlsIdx = blocks.map((_, i) => i).filter((i) => sexOfBlock(i) === 'F');
   const headcount = (idx: number[]) =>
-    idx.reduce((n, b) => n + blocks[b].length, 0);
+    idx.reduce((n, b) => n + itemAt(blocks, b).length, 0);
   const boysCount = headcount(boysIdx);
   const girlsCount = headcount(girlsIdx);
 
   const spillWarning = (idx: number[], sex: 'M' | 'F'): GroupingWarning => ({
     code: WARNING_CODES.sexSpillover,
-    students: idx.flatMap((b) => blocks[b].map((i) => present[i].number)),
+    students: idx.flatMap((b) =>
+      itemAt(blocks, b).map((i) => itemAt(present, i).number),
+    ),
     sex,
   });
 
@@ -1486,7 +1493,7 @@ function buildSeparateGroups(
         warnings.push({
           code: WARNING_CODES.sexBothTooSmall,
           students: [...boysIdx, ...girlsIdx].flatMap((b) =>
-            blocks[b].map((i) => present[i].number),
+            itemAt(blocks, b).map((i) => itemAt(present, i).number),
           ),
         });
       }
@@ -1537,7 +1544,7 @@ function buildSeparateGroups(
     }
     const resultGroups: Student[][] = [];
     for (const attempt of attempts) {
-      const localBlocks = attempt.idx.map((b) => blocks[b]);
+      const localBlocks = attempt.idx.map((b) => itemAt(blocks, b));
       const localAdj = localAdjacency(adj, attempt.idx);
       const outcome = placeSexSide(
         localBlocks,
@@ -1550,7 +1557,9 @@ function buildSeparateGroups(
       if (!outcome.ok) return { ok: false, error: outcome.error };
       for (const g of outcome.groups) {
         resultGroups.push(
-          g.flatMap((b) => localBlocks[b].map((i) => present[i])),
+          g.flatMap((b) =>
+            itemAt(localBlocks, b).map((i) => itemAt(present, i)),
+          ),
         );
       }
     }
@@ -1571,7 +1580,7 @@ function buildSeparateGroups(
       random,
     );
     return succeed(
-      slots.map((i) => attempt.groups[i]),
+      slots.map((i) => itemAt(attempt.groups, i)),
       attempt.warnings,
     );
   };
@@ -1840,11 +1849,11 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
   // `sexes` can only ever be size 1 or 2, never contain `null`.
   if (input.sexMode === 'separate') {
     for (const block of blocks) {
-      const sexes = new Set(block.map((i) => present[i].sex));
+      const sexes = new Set(block.map((i) => itemAt(present, i).sex));
       if (sexes.size > 1) {
         return fail({
           code: ERROR_CODES.sexSeparateSplitsUnit,
-          students: block.map((i) => present[i].number),
+          students: block.map((i) => itemAt(present, i).number),
         });
       }
     }
@@ -1858,10 +1867,10 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
   for (const block of blocks) {
     const seenLetters = new Map<string, number[]>();
     for (const i of block) {
-      const letter = present[i].apart;
+      const letter = itemAt(present, i).apart;
       if (letter === null) continue;
       const list = seenLetters.get(letter) ?? [];
-      list.push(present[i].number);
+      list.push(itemAt(present, i).number);
       seenLetters.set(letter, list);
     }
     for (const numbers of seenLetters.values()) {
@@ -1892,7 +1901,7 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
       if (block.length > largestGroup) {
         return fail({
           code: ERROR_CODES.togetherUnitTooLarge,
-          letter: present[block[0]].together as string,
+          letter: itemAt(present, itemAt(block, 0)).together as string,
           unit: block.length,
           groupSize: largestGroup,
         });
@@ -1959,8 +1968,10 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
         // turns these into names for a page that has a roster to resolve
         // them against.
         students: clique.map((b) => {
-          const holder = blocks[b].find((i) => present[i].apart !== null);
-          return present[holder ?? blocks[b][0]].number;
+          const holder = itemAt(blocks, b).find(
+            (i) => itemAt(present, i).apart !== null,
+          );
+          return itemAt(present, holder ?? itemAt(itemAt(blocks, b), 0)).number;
         }),
         groupsNeeded: clique.length,
       });
@@ -2097,7 +2108,9 @@ function deal(input: GroupingInput, planOnly: boolean): GroupingOutcome {
   // so this path carries none.
   return succeed(
     slots.map((i) =>
-      placed[i].flatMap((b) => blocks[b].map((j) => present[j])),
+      itemAt(placed, i).flatMap((b) =>
+        itemAt(blocks, b).map((j) => itemAt(present, j)),
+      ),
     ),
     [],
   );

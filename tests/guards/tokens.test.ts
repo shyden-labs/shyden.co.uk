@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { filesUnder, searched } from '../source-files';
 import { codeWithoutComments } from '../unit/source-text';
@@ -87,7 +88,9 @@ describe('the two themes (#142)', () => {
   });
 
   it('declares the same tokens, with the same values, in every dark block', () => {
-    const [first, ...rest] = darkBlocks(tokensCss()).map(declared);
+    const blocks = darkBlocks(tokensCss()).map(declared);
+    const first = itemAt(blocks, 0);
+    const rest = blocks.slice(1);
     const drifted = rest.flatMap((block, i) => [
       ...block
         .filter((line) => !first.includes(line))

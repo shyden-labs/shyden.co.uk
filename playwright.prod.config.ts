@@ -62,8 +62,7 @@ export default defineConfig({
   // hung check from holding the release.
   retries: 0,
   timeout: 30_000,
-  webServer: build?.webServer,
-  grepInvert: build?.grepInvert,
+  ...(build && { webServer: build.webServer, grepInvert: build.grepInvert }),
   use: {
     baseURL:
       build?.baseURL ?? process.env.WEB_BASE_URL ?? 'https://shyden.co.uk',

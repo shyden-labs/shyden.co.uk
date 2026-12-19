@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { itemAt } from '../src/lib/item-at.ts';
 import { cssRules, type CssRule } from './unit/css-rules';
 import { stylesheetCss } from './unit/source-text';
 import { contrast, over, parseColour, type RGB, type RGBA } from './wcag';
@@ -43,7 +44,7 @@ export const rootBlock = (css: string): CssRule => {
     throw new Error(
       `expected one bare :root block in ${TOKENS_FILE}, found ${roots.length}`,
     );
-  return roots[0];
+  return itemAt(roots, 0);
 };
 
 /** The tokens bare `:root` declares: Studio's, the light theme. */
@@ -172,8 +173,8 @@ export const ribbonGeometry = (
             'radial-gradient(<rx>rem <ry>rem at <x>% <y>rem, var(--token), transparent <stop>%), ' +
             `not ${layer}`,
         );
-      const [, , ry, y, stop] = field.map(Number);
-      return y + (ry * stop) / 100;
+      const number = (group: number) => Number(itemAt(field, group));
+      return number(3) + (number(2) * number(4)) / 100;
     },
   );
   return { height: Number(height[1]), reaches };
@@ -197,26 +198,28 @@ const declarationOf = (
     throw new Error(
       `expected one top-level ${selector} rule in ${TOKENS_FILE}, found ${rules.length}`,
     );
-  const values = rules[0].declarations.filter(
+  const values = itemAt(rules, 0).declarations.filter(
     (declaration) => declaration.property === property,
   );
   if (values.length !== 1)
     throw new Error(
       `${selector} declares ${property} ${values.length} times, expected once`,
     );
-  return values[0].value.trim();
+  return itemAt(values, 0).value.trim();
 };
 
 /** One atmosphere rule's `background` layers, top-first, as token names. */
 const layerTokens = (css: string, selector: string): string[] =>
   layersOf(declarationOf(css, selector, 'background')).map((layer, i) => {
-    const tokens = [...layer.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
+    const tokens = [...layer.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) =>
+      itemAt(m, 1),
+    );
     if (tokens.length !== 1)
       throw new Error(
         `${selector} layer ${i + 1} names ${tokens.length} tokens; ` +
           `each layer must take its colour from exactly one: ${layer}`,
       );
-    return tokens[0];
+    return itemAt(tokens, 0);
   });
 
 /** Every subset of `items`, each keeping their order; the empty one first. */
@@ -248,7 +251,7 @@ export const flatten = (
     parsed.push(colour);
   }
 
-  const base = parsed[parsed.length - 1];
+  const base = itemAt(parsed, parsed.length - 1);
   if (base.alpha !== 1)
     return `the base of [${layers.join(', ')}] is translucent — nothing is behind it`;
 

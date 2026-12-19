@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   codeColourLiterals,
@@ -32,8 +33,9 @@ describe('cssRules', () => {
   });
 
   it('reads each declaration whole, the last one without its semicolon', () => {
-    const [rule] = cssRules(
-      '.a {\n  color: red;\n  background:\n    #fff\n}\n',
+    const rule = itemAt(
+      cssRules('.a {\n  color: red;\n  background:\n    #fff\n}\n'),
+      0,
     );
     expect(rule.declarations).toEqual([
       { property: 'color', value: 'red' },
@@ -42,7 +44,7 @@ describe('cssRules', () => {
   });
 
   it('collapses whitespace in a header, so a list reads the same however it wraps', () => {
-    const [rule] = cssRules('.a,\n  .b   .c {\n  color: red;\n}');
+    const rule = itemAt(cssRules('.a,\n  .b   .c {\n  color: red;\n}'), 0);
     expect(rule.chain).toEqual(['.a, .b .c']);
   });
 
@@ -62,7 +64,7 @@ describe('cssRules', () => {
   });
 
   it('keeps an escaped quote inside its string', () => {
-    const [rule] = cssRules(".a { content: 'it\\'s {'; color: red; }");
+    const rule = itemAt(cssRules(".a { content: 'it\\'s {'; color: red; }"), 0);
     expect(
       rule.declarations.map((declaration) => declaration.property),
     ).toEqual(['content', 'color']);

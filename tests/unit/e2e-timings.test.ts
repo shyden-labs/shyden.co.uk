@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -84,14 +85,17 @@ describe('per-project e2e timings', () => {
 
   it('reports the tail, not the mean — a mean hides the one test that timed out', () => {
     const durations = [100, 200, 300, 400, 500, 600, 700, 800, 900, 29000];
-    const [row] = projectTimings(
-      report(
-        durations.map((d, i) => ({
-          project: 'mobile-safari',
-          title: `t${i}`,
-          durations: [d],
-        })),
+    const row = itemAt(
+      projectTimings(
+        report(
+          durations.map((d, i) => ({
+            project: 'mobile-safari',
+            title: `t${i}`,
+            durations: [d],
+          })),
+        ),
       ),
+      0,
     );
     // Nearest-rank: p50 is the 5th of ten, p90 the 9th.
     expect(row.p50).toBe(500);
@@ -102,8 +106,13 @@ describe('per-project e2e timings', () => {
   it('takes the SLOWEST attempt of a retried test, not the last', () => {
     // A test that times out at 30s and passes at 800ms on retry is the exact
     // case #44 is about. Reporting 800ms would erase the finding.
-    const [row] = projectTimings(
-      report([{ project: 'webkit', title: 'flaky', durations: [30000, 800] }]),
+    const row = itemAt(
+      projectTimings(
+        report([
+          { project: 'webkit', title: 'flaky', durations: [30000, 800] },
+        ]),
+      ),
+      0,
     );
     expect(row.max).toBe(30000);
   });
@@ -115,7 +124,10 @@ describe('per-project e2e timings', () => {
         { project: 'webkit', title: 'the slow one', durations: [9000] },
       ]),
     );
-    expect(rows[0].slowest[0]).toEqual({ title: 'the slow one', ms: 9000 });
+    expect(itemAt(rows, 0).slowest[0]).toEqual({
+      title: 'the slow one',
+      ms: 9000,
+    });
   });
 
   it('survives a report with no tests rather than dividing by zero', () => {

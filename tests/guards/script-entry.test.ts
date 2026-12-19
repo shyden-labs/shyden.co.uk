@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
@@ -207,8 +208,8 @@ const entryDecisions = (sf: ts.SourceFile): Decision[] =>
       ),
       byImportMetaMain:
         gates.length === 1 &&
-        gates[0].holds &&
-        isImportMetaMain(gates[0].condition),
+        itemAt(gates, 0).holds &&
+        isImportMetaMain(itemAt(gates, 0).condition),
     }));
 
 /** A fixture parsed as a module, as every script is. */
@@ -304,7 +305,7 @@ const isWorkNode = (node: ts.Node): boolean =>
 /** What a work node does, named by its callee, or `await` for an await. */
 const workText = (sf: ts.SourceFile, node: ts.Node): string =>
   ts.isCallExpression(node) || ts.isNewExpression(node)
-    ? node.expression.getText(sf).split('\n')[0].slice(0, 48)
+    ? itemAt(node.expression.getText(sf).split('\n'), 0).slice(0, 48)
     : 'await';
 
 /**

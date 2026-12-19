@@ -16,6 +16,7 @@
  * missing token, an API error, a failed task, no analysis, a task for another
  * pull request, or any status but OK fails closed, naming what was missing.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { testedHeadOf, toPull } from './deploy-gate.mjs';
@@ -319,7 +320,7 @@ export async function main(args) {
       'usage: node scripts/sonar-verdict.mjs <.scannerwork/report-task.txt>',
     );
   }
-  const [path] = args;
+  const path = itemAt(args, 0);
   try {
     const { ok, lines, dashboardUrl } = await judge(path);
     summary(`The scan ran. ${lines.join('; ')}\n\n${dashboardUrl}`);

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { main } from '../../scripts/deploy-failure.mjs';
 
 /**
@@ -82,7 +83,7 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
           at,
           body:
             init.body === undefined ? undefined : JSON.parse(String(init.body)),
-          auth: headers.authorization,
+          auth: itemAt(headers, 'authorization'),
         });
         const reply = routes[at];
         if (reply === undefined) return new Response('', { status: 404 });

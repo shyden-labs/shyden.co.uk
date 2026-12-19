@@ -107,26 +107,28 @@ function checkedRow(result: unknown, at: number): ReportRow {
   const fields: Record<string, unknown> =
     result && typeof result === 'object' ? { ...result } : {};
   const id = typeof fields.id === 'string' ? fields.id : `at position ${at}`;
-  const text: Record<string, string> = {};
-  for (const column of COLUMNS) {
+  const text = (column: (typeof COLUMNS)[number]): string => {
     const value = fields[column];
     if (typeof value !== 'string')
       throw new Error(`report ${id}: column ${column} is not text`);
-    text[column] = value;
-  }
-  if (!isLocale(text.locale))
+    return value;
+  };
+  // Every column first, so a missing one is named before a wrong locale is.
+  for (const column of COLUMNS) text(column);
+  const locale = text('locale');
+  if (!isLocale(locale))
     throw new Error(
-      `report ${id}: locale ${JSON.stringify(text.locale)} is not one the site has`,
+      `report ${id}: locale ${JSON.stringify(locale)} is not one the site has`,
     );
   return {
-    id: text.id,
-    received_at: text.received_at,
-    locale: text.locale,
-    page: text.page,
-    quote: text.quote,
-    keys: decodedKeys(id, text.keys),
-    suggestion: text.suggestion,
-    note: text.note,
+    id: text('id'),
+    received_at: text('received_at'),
+    locale,
+    page: text('page'),
+    quote: text('quote'),
+    keys: decodedKeys(id, text('keys')),
+    suggestion: text('suggestion'),
+    note: text('note'),
   };
 }
 

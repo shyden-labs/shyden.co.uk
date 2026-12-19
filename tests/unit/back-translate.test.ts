@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { en } from '../../src/lib/i18n/en';
@@ -343,7 +344,9 @@ describe('worstFirst', () => {
       'th:a',
       'vi:b',
     ]);
-    expect(rows[0].key, 'worstFirst sorted its input in place').toBe('b');
+    expect(itemAt(rows, 0).key, 'worstFirst sorted its input in place').toBe(
+      'b',
+    );
   });
 
   it('breaks a tie on score and locale by key', () => {

@@ -76,7 +76,7 @@ type Ground = {
   chain: readonly string[];
   ground: CssDeclaration;
   /** The last `color` the chain declares; absent when it inherits. */
-  ink?: CssDeclaration;
+  ink: CssDeclaration | undefined;
 };
 
 /** Every selector chain in a file that paints a literal ground, with its ink. */

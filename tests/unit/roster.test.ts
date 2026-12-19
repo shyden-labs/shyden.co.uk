@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, vi } from 'vitest';
 import {
   MAX_ROSTER,
@@ -463,8 +464,8 @@ describe('rosterProblems', () => {
       en,
     );
     expect(problems).toHaveLength(1);
-    expect(problems[0].kind).toBe('duplicate');
-    expect(problems[0].message).toBe(
+    expect(itemAt(problems, 0).kind).toBe('duplicate');
+    expect(itemAt(problems, 0).message).toBe(
       'Number 5 is already used by Eko. Every student needs their own.',
     );
   });
@@ -489,8 +490,8 @@ describe('rosterProblems', () => {
       ],
       en,
     );
-    expect(problems[0].kind).toBe('clash');
-    expect(problems[0].message).toBe(
+    expect(itemAt(problems, 0).kind).toBe('clash');
+    expect(itemAt(problems, 0).message).toBe(
       'Ana and Budi are kept together, so they cannot also be kept apart.',
     );
   });
@@ -530,7 +531,7 @@ describe('rosterProblems', () => {
       [student({ sex: 'M', number: 5 }), student({ sex: 'M', number: 5 })],
       en,
     );
-    expect(problems[0].message).toContain('Student 5');
+    expect(itemAt(problems, 0).message).toContain('Student 5');
   });
 
   // Not in the brief -- pins that `students` (what a future caller would
@@ -541,7 +542,7 @@ describe('rosterProblems', () => {
       [student({ sex: 'M', number: 7 }), student({ sex: 'M', number: 7 })],
       en,
     );
-    expect(problems[0].students).toEqual([7]);
+    expect(itemAt(problems, 0).students).toEqual([7]);
   });
 
   it('the clash problem names every clashing number in students', () => {
@@ -552,7 +553,7 @@ describe('rosterProblems', () => {
       ],
       en,
     );
-    expect(problems[0].students).toEqual([1, 2]);
+    expect(itemAt(problems, 0).students).toEqual([1, 2]);
   });
 
   // A third row claiming the same number is still ONE fact to fix, not a
@@ -626,7 +627,7 @@ describe('rosterProblems', () => {
       en,
     );
     expect(problems).toHaveLength(1);
-    expect(problems[0].kind).toBe('duplicate');
+    expect(itemAt(problems, 0).kind).toBe('duplicate');
   });
 
   it('is quiet on an empty roster', () => {
@@ -659,11 +660,11 @@ describe('rosterProblems', () => {
       ],
       id,
     );
-    expect(problems[0].message).not.toBe(
+    expect(itemAt(problems, 0).message).not.toBe(
       'Ana and Budi are kept together, so they cannot also be kept apart.',
     );
-    expect(problems[0].message).toContain('Ana');
-    expect(problems[0].message).toContain('Budi');
+    expect(itemAt(problems, 0).message).toContain('Ana');
+    expect(itemAt(problems, 0).message).toContain('Budi');
   });
 });
 

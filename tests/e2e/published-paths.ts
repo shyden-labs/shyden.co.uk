@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { expect, type Page } from '@playwright/test';
 import { LOCALES, localisePath } from '../../src/lib/i18n';
 import { docsPaths, privacyPaths, sitePaths, ticketPaths } from '../site-pages';
@@ -36,7 +37,7 @@ export const PUBLISHED_ROUTES: readonly string[] = [
 export async function publishedPaths(page: Page): Promise<string[]> {
   const xml = await (await page.request.get('/sitemap-0.xml')).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-    (m) => new URL(m[1]).pathname,
+    (m) => new URL(itemAt(m, 1)).pathname,
   );
   expect(paths.length).toBeGreaterThan(0); // an empty sitemap must not pass
   // The API docs (#781) and the support ticket page (#1032) are left out of

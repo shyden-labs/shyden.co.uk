@@ -14,6 +14,7 @@
  * live measurement unnecessary on that ground, 2026-10-13).
  */
 
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { argv, env } from 'node:process';
 import { die, messageOf } from './errors.mjs';
@@ -23,7 +24,7 @@ import { die, messageOf } from './errors.mjs';
  */
 
 /**
- * @param {{ deployments: Deployment[], canonicalId: string, requested?: string }} input
+ * @param {{ deployments: Deployment[], canonicalId: string, requested?: string | undefined }} input
  *   `deployments` as Cloudflare lists them; `requested` the operator's
  *   `deployment_id`, if given
  * @returns {string} the id to roll back to
@@ -57,7 +58,7 @@ export function rollbackTarget({ deployments, canonicalId, requested }) {
       `No successful production deployment before the live one (${canonicalId}): nothing to roll back to.`,
     );
   }
-  return earlier[0].id;
+  return itemAt(earlier, 0).id;
 }
 
 /**

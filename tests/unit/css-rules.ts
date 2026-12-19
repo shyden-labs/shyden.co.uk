@@ -13,6 +13,7 @@
  * file's line, and a guard that points at the wrong line misleads. A rule's
  * file and chain identify it exactly.
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 export type CssDeclaration = { property: string; value: string };
 
 export type CssRule = {
@@ -310,9 +311,9 @@ const CODE_FUNCTION =
 export const codeColourLiterals = (code: string): string[] => [
   ...[...code.matchAll(HEX)].map((match) => match[0]),
   ...[...code.matchAll(CODE_FUNCTION)].map((match) => match[0]),
-  ...[...code.matchAll(NAMED_STRING)].map((match) => match[2]),
+  ...[...code.matchAll(NAMED_STRING)].map((match) => itemAt(match, 2)),
   ...[...code.matchAll(STYLE_ATTRIBUTE)].flatMap((match) =>
-    colourLiterals(match[2]).filter((literal) =>
+    colourLiterals(itemAt(match, 2)).filter((literal) =>
       NAMED_COLOURS.includes(literal.toLowerCase()),
     ),
   ),

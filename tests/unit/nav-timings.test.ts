@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { searched } from '../source-files';
 import {
@@ -175,7 +176,7 @@ describe('summarising navigations per project', () => {
   });
 
   it('reports the tail, because a mean hides the one navigation that stalled', () => {
-    const [heaviest] = navTimings(records);
+    const heaviest = itemAt(navTimings(records), 0);
     expect(heaviest.maxMs).toBe(900);
     expect(heaviest.p95Ms).toBe(900);
   });
@@ -184,10 +185,13 @@ describe('summarising navigations per project', () => {
     // Nearest-rank, not interpolation. With two samples an interpolated
     // median would report 300ms — a number no navigation spent — and #44 is
     // an argument about specific observed navigations.
-    const [only] = navTimings([
-      { project: 'p', file: 'f', test: 't', durationMs: 100, errored: false },
-      { project: 'p', file: 'f', test: 't', durationMs: 500, errored: false },
-    ]);
+    const only = itemAt(
+      navTimings([
+        { project: 'p', file: 'f', test: 't', durationMs: 100, errored: false },
+        { project: 'p', file: 'f', test: 't', durationMs: 500, errored: false },
+      ]),
+      0,
+    );
     expect(only.medianMs).toBe(100);
   });
 
@@ -209,7 +213,7 @@ describe('summarising navigations per project', () => {
         errored: true,
       },
     ]);
-    const [heaviest] = rows;
+    const heaviest = itemAt(rows, 0);
     expect(heaviest.erroredCount).toBe(1);
     expect(heaviest.slowest[0]).toMatchObject({
       test: 'reload',
