@@ -36,6 +36,7 @@
  */
 
 /** The list-mode reporter's test line: `  [project] › file:line:col › titles`. */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 const LIST_LINE = /^ {2}\[([^\]]+)\] › (.+?):\d+:\d+ › /;
 const LIST_FOOTER = /^Total: (\d+) tests? in \d+ files?$/m;
@@ -77,7 +78,7 @@ export function unitsOfListing(stdout) {
     const match = LIST_LINE.exec(line);
     if (!match)
       throw new Error(`cannot read listing line ${JSON.stringify(line)}`);
-    const key = `[${match[1]}] › ${match[2]}`;
+    const key = `[${match[1] ?? ''}] › ${match[2] ?? ''}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
     read += 1;
   }
@@ -196,10 +197,12 @@ export function withoutShardArgs(args) {
  * @returns {{ source: string, seconds: Record<string, number> }}
  */
 export function readTimings(text) {
-  const parsed = JSON.parse(text);
+  const parsed = /** @type {{ source?: unknown, seconds?: unknown } | null} */ (
+    parseJson(text)
+  );
   if (typeof parsed?.source !== 'string' || parsed.source === '')
     throw new Error('the timings file names no source run');
-  const seconds = parsed.seconds;
+  const { seconds } = parsed;
   if (typeof seconds !== 'object' || seconds === null || Array.isArray(seconds))
     throw new Error('the timings file holds no `seconds` record');
   for (const [key, value] of Object.entries(seconds))
@@ -207,7 +210,10 @@ export function readTimings(text) {
       throw new Error(
         `${JSON.stringify(key)} is not a number of seconds: ${JSON.stringify(value)}`,
       );
-  return { source: parsed.source, seconds };
+  return {
+    source: parsed.source,
+    seconds: /** @type {Record<string, number>} */ (seconds),
+  };
 }
 
 /**

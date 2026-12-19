@@ -45,15 +45,17 @@ const png = (width: number) => {
  * on the page, and proved ABSENT by its key missing from the upload plan.
  */
 const shotSrc = (dir: string, file: string) => {
-  const assets: Record<string, string> = JSON.parse(
+  const assets = JSON.parse(
     readFileSync(join(dir, 'assets.json'), 'utf8'),
-  );
+  ) as Record<string, string>;
   const src = assets[`shot:${file}`];
   if (src === undefined) throw new Error(`no shot:${file} in the uploaded map`);
   return `src="${src}"`;
 };
 const plannedKeys = (page: string) =>
-  Object.keys(JSON.parse(readFileSync(`${page}.uploads.json`, 'utf8')));
+  Object.keys(
+    JSON.parse(readFileSync(`${page}.uploads.json`, 'utf8')) as object,
+  );
 
 /**
  * The builder as an operator runs it: its own process, reading only the disk.
@@ -79,9 +81,9 @@ const runBuilder = (
     { encoding: 'utf8' },
   );
   if (planned.status !== 0) return planned;
-  const uploads: Record<string, string> = JSON.parse(
+  const uploads = JSON.parse(
     readFileSync(`${page}.uploads.json`, 'utf8'),
-  );
+  ) as Record<string, string>;
   const assets = join(dir, 'assets.json');
   writeFileSync(
     assets,
@@ -305,7 +307,7 @@ describe('an earlier run in the same evidence directory stays off the page', () 
     expect(
       plannedKeys(page),
       "the unreached assertion's earlier picture was planned for upload",
-    ).not.toContain(`shot:${first[1]?.file}`);
+    ).not.toContain(`shot:${itemAt(first, 1).file}`);
     expect(
       html,
       "the unreached assertion carries the earlier run's picture",
@@ -765,9 +767,15 @@ describe('screenshots travel in the asset store (#368)', () => {
     return dir;
   };
   const plannedOf = (page: string): Record<string, string> =>
-    JSON.parse(readFileSync(`${page}.uploads.json`, 'utf8'));
+    JSON.parse(readFileSync(`${page}.uploads.json`, 'utf8')) as Record<
+      string,
+      string
+    >;
   const assetsOf = (dir: string): Record<string, string> =>
-    JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8'));
+    JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8')) as Record<
+      string,
+      string
+    >;
 
   /** The second pass alone, against a map the test writes. */
   const buildWith = (dir: string, page: string, assets: object) => {
@@ -829,7 +837,7 @@ describe('screenshots travel in the asset store (#368)', () => {
     const shown = withoutMarkupComments(html);
     const assets = assetsOf(dir);
     for (const { file } of rows) {
-      const src = assets[`shot:${file}`];
+      const src = assets[`shot:${file}`] ?? '';
       expect(src, file).toMatch(/^\/_blob\/[0-9a-f]{32}$/);
       expect(shown, file).toContain(`src="${src}"`);
     }
@@ -845,13 +853,13 @@ describe('screenshots travel in the asset store (#368)', () => {
     const dir = run(rows);
     const page = join(dir, 'page.html');
     const refused = buildWith(dir, page, {
-      [`shot:${rows[0]?.file}`]: `/_blob/${'1'.repeat(32)}`,
+      [`shot:${itemAt(rows, 0).file}`]: `/_blob/${'1'.repeat(32)}`,
     });
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toContain(
       '1 screenshot(s) were planned but never uploaded',
     );
-    expect(refused.stderr).toContain(`shot:${rows[1]?.file}`);
+    expect(refused.stderr).toContain(`shot:${itemAt(rows, 1).file}`);
     expect(existsSync(page), 'a page was written without a screenshot').toBe(
       false,
     );
@@ -862,7 +870,7 @@ describe('screenshots travel in the asset store (#368)', () => {
     const dir = run(rows);
     const page = join(dir, 'page.html');
     const refused = buildWith(dir, page, {
-      [`shot:${rows[0]?.file}`]: `/_blob/${'1'.repeat(32)}`,
+      [`shot:${itemAt(rows, 0).file}`]: `/_blob/${'1'.repeat(32)}`,
       'shot:webkit/gone__01.png': `/_blob/${'2'.repeat(32)}`,
     });
     expect(refused.status).not.toBe(0);

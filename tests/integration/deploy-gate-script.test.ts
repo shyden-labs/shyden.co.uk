@@ -190,7 +190,7 @@ const run = (
   overrides: Record<string, string | undefined> = {},
 ): Promise<{ code: number | null; out: string; err: string }> =>
   new Promise((resolve) => {
-    const env = {
+    const env: Record<string, string | undefined> = {
       ...withoutLocalGit(process.env),
       GITHUB_SHA: merge,
       GITHUB_REF_NAME: 'develop',

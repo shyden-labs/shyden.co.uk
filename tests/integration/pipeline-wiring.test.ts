@@ -24,7 +24,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     id?: string;
     name?: string;
     if?: unknown;
-    run?: unknown;
+    run?: string;
     env?: Record<string, unknown>;
   };
   type RollbackWorkflow = {
@@ -62,7 +62,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     env: Record<string, string>,
     cloudflareApi?: string,
   ) => {
-    const script = String(step.run ?? '');
+    const script = step.run ?? '';
     expect(script, `${String(step.name)} runs no script`).not.toBe('');
     expect(script, 'an expression reaches a script through env').not.toMatch(
       /\$\{\{/,

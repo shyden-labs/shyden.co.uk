@@ -34,25 +34,18 @@ import { GIT } from './programs.mjs';
 import { githubGet, repositoryOf } from './github-api.mjs';
 
 /**
- * @typedef {{
- *   title?: string, suites?: readonly ListedSuite[],
- *   specs?: readonly { title: string }[],
- * }} ListedSuite a suite in Playwright's own listing
- */
-
-/**
  * Every test title a listing holds, as the builder writes a journey's title
  * (describes and test, the file dropped). A listing carries no results, so
  * `flattenReport`, which yields one row per result, cannot read it.
  *
- * @param {{ suites?: readonly ListedSuite[] }} listing
+ * @param {import('./run-report.ts').Report} listing
  * @returns {Set<string>}
  */
 export const listedTitles = (listing) => {
   /** @type {Set<string>} */
   const titles = new Set();
   /**
-   * @param {ListedSuite} suite
+   * @param {import('./run-report.ts').ReportSuite} suite
    * @param {string[]} path
    */
   const walk = (suite, path) => {
@@ -75,8 +68,8 @@ export const LISTING_CAVEAT =
  * @param {object} input
  * @param {import('./release-map.mjs').Release} input.release
  * @param {{ base: string, head: string, entries: import('./release-inventory.mjs').Entry[] }} input.inventory
- * @param {unknown} input.report the capture's report, or a listing when there is no manifest
- * @param {any[] | null} input.manifest the capture's manifest rows, or null for a listing-only check
+ * @param {import('./run-report.ts').Report} input.report the capture's report, or a listing when there is no manifest
+ * @param {import('./run-report.ts').Capture[] | null} input.manifest the capture's manifest rows, or null for a listing-only check
  * @param {string | null} input.devVerified the head's dev-verified state
  * @param {boolean} [input.check] validate the release file and write nothing
  */
@@ -100,7 +93,10 @@ export const releaseContentOf = ({
   const statuses = new Map();
   if (!check)
     for (const row of flattenReport(report))
-      statuses.set(row.title, [...(statuses.get(row.title) ?? []), row.status]);
+      statuses.set(row.title, [
+        ...(statuses.get(row.title) ?? []),
+        row.status ?? 'no status',
+      ]);
   const map = changeMapOf({
     inventory,
     release,
@@ -108,13 +104,9 @@ export const releaseContentOf = ({
     // CAPTURE; a listing answers only which run (#765).
     journeys:
       manifest === null
-        ? listedTitles(
-            /** @type {{ suites?: readonly ListedSuite[] }} */ (report),
-          )
+        ? listedTitles(report)
         : new Set(
-            capturesOfThisRun(manifest, report).current.map(
-              (/** @type {{ title: string }} */ r) => r.title,
-            ),
+            capturesOfThisRun(manifest, report).current.map((r) => r.title),
           ),
     statuses: check ? null : statuses,
   });
@@ -286,7 +278,9 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: parseJson(readFileSync(listingPath, 'utf8')),
+        report: /** @type {import('./run-report.ts').Report} */ (
+          parseJson(readFileSync(listingPath, 'utf8'))
+        ),
         manifest: null,
         devVerified: null,
         check: true,
@@ -303,7 +297,9 @@ export const main = async () => {
       releaseContentOf({
         release,
         inventory,
-        report: parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+        report: /** @type {import('./run-report.ts').Report} */ (
+          parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8'))
+        ),
         manifest: manifestRows(manifestPath),
         devVerified: null,
         check: true,
@@ -317,7 +313,9 @@ export const main = async () => {
     const content = releaseContentOf({
       release,
       inventory,
-      report: parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8')),
+      report: /** @type {import('./run-report.ts').Report} */ (
+        parseJson(readFileSync(join(dir, EVIDENCE_REPORT), 'utf8'))
+      ),
       manifest: manifestRows(join(dir, EVIDENCE_MANIFEST)),
       devVerified: await devVerifiedOf(inventory.head),
     });

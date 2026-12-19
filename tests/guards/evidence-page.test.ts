@@ -145,7 +145,7 @@ const blockedReport = (
  * is what the page has to handle, and the shape is fixed.
  */
 const blobPath = (key: string) =>
-  `/_blob/${[...key]
+  `/_blob/${Array.from(key)
     .reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
     .toString(16)
     .padStart(32, '0')}`;
@@ -1546,12 +1546,12 @@ describe('recordings travel in the asset store (#268)', () => {
     // The boundary itself, because `>` and `>=` are one character apart and
     // only a test at the exact value can tell them apart. 20 MiB is allowed;
     // one byte more is not, which the row below asserts.
-    expect(
+    expect(() => {
       assertAssetLimits({
         uploads: { 'a|chromium': '/tmp/exact.webm' },
         sizeOf: () => ASSET_MAX_FILE_BYTES,
-      }),
-    ).toBeUndefined();
+      });
+    }).not.toThrow();
   });
 
   it('allows a run exactly at the store ceiling', () => {
@@ -1564,9 +1564,9 @@ describe('recordings travel in the asset store (#268)', () => {
         `/tmp/${i}.webm`,
       ]),
     );
-    expect(
-      assertAssetLimits({ uploads, sizeOf: () => 1048576 }),
-    ).toBeUndefined();
+    expect(() => {
+      assertAssetLimits({ uploads, sizeOf: () => 1048576 });
+    }).not.toThrow();
     // And one byte more, spread the same way, is refused.
     expect(() => {
       assertAssetLimits({
@@ -1583,7 +1583,9 @@ describe('recordings travel in the asset store (#268)', () => {
         `/tmp/${i}.webm`,
       ]),
     );
-    expect(assertAssetLimits({ uploads, sizeOf: () => 10 })).toBeUndefined();
+    expect(() => {
+      assertAssetLimits({ uploads, sizeOf: () => 10 });
+    }).not.toThrow();
   });
 
   it('refuses a run whose recordings exceed the store', () => {
@@ -1596,12 +1598,12 @@ describe('recordings travel in the asset store (#268)', () => {
   });
 
   it('accepts a run that fits, and says nothing', () => {
-    expect(
+    expect(() => {
       assertAssetLimits({
         uploads: { 'a|chromium': '/tmp/a.webm' },
         sizeOf: () => 1024,
-      }),
-    ).toBeUndefined();
+      });
+    }).not.toThrow();
   });
 });
 

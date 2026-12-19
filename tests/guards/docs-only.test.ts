@@ -105,7 +105,7 @@ describe('the parts of docs/ that code reads are never documentation alone', () 
     for (const file of reading) {
       const text = codeText(file);
       if (text === undefined) continue;
-      for (const [, segment] of text.matchAll(/docs\/([\w.-]+)/g)) {
+      for (const [, segment = ''] of text.matchAll(/docs\/([\w.-]+)/g)) {
         const tree = `${DOCS_TREE}${segment}/`;
         if (docs.some((path) => path.startsWith(tree))) named.add(tree);
         else if (docs.includes(`${DOCS_TREE}${segment}`))

@@ -419,13 +419,13 @@ describe('the deploy pipeline runs what it claims to', () => {
   });
   type ParsedWorkflow = {
     concurrency?: string | { group?: unknown; 'cancel-in-progress'?: unknown };
-    jobs?: Record<string, { steps?: { run?: unknown }[] }>;
+    jobs?: Record<string, { steps?: { run?: string }[] }>;
   };
   const parsedWorkflow = (name: string) =>
     parseCleanYaml(workflow(name), name) as ParsedWorkflow;
   const changesProd = ({ jobs }: ParsedWorkflow) => {
     const scripts = Object.values(jobs ?? {})
-      .flatMap((job) => (job.steps ?? []).map((step) => String(step.run ?? '')))
+      .flatMap((job) => (job.steps ?? []).map((step) => step.run ?? ''))
       .join('\n');
     return deploysProd(scripts) || rollsProdBack(scripts);
   };

@@ -393,7 +393,7 @@ describe('a squash deploys only as the pull request head it landed (#892)', () =
       decideDeploy({ ...squashed(), treeOf: { [SQUASH]: TREE } }),
     ).toMatchObject({
       deploy: false,
-      reason: expect.stringContaining('49fd9c5'),
+      reason: expect.stringContaining('49fd9c5') as unknown,
     });
   });
 
@@ -402,7 +402,7 @@ describe('a squash deploys only as the pull request head it landed (#892)', () =
       deploy: false,
       reason: expect.stringContaining(
         'no build-and-test check-run on the tested head 49fd9c5',
-      ),
+      ) as unknown,
     });
   });
 
@@ -419,7 +419,9 @@ describe('a squash deploys only as the pull request head it landed (#892)', () =
       ),
     ).toMatchObject({
       deploy: false,
-      reason: expect.stringContaining('visual on 49fd9c5 is failure'),
+      reason: expect.stringContaining(
+        'visual on 49fd9c5 is failure',
+      ) as unknown,
     });
   });
 });

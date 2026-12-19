@@ -43,8 +43,9 @@ describe('the verdict, run as build-and-test runs it', () => {
    * leaves it. A test that is about the capture passes its own.
    */
   const captureFilesFor = (needs: unknown) => {
-    const said = (needs as { scope?: { outputs?: { capture?: string } } })
-      ?.scope?.outputs?.capture;
+    const said = (
+      needs as { scope?: { outputs?: { capture?: string } } } | null | undefined
+    )?.scope?.outputs?.capture;
     return said === 'true'
       ? accountFiles(whole())
       : [join(scratch(), '*.json')];

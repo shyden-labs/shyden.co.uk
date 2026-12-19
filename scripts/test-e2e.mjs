@@ -33,6 +33,7 @@
  * one. A deliberate subset is stated loudly instead; only an unqualified run is
  * held to the full total.
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { messageOf } from './errors.mjs';
@@ -65,7 +66,7 @@ const LIST_FOOTER = /^Total:\s+(\d+)\s+tests?\b/m;
  * Null rather than 0: every comparison below is satisfied by "executed >= 0",
  * so a zero here would wave through the exact runs this file exists to stop.
  *
- *  @param {string} text
+ *  @param {string | null | undefined} text
  */
 export function parseListTotal(text) {
   const match = LIST_FOOTER.exec(text ?? '');
@@ -204,6 +205,8 @@ export function runSuite(args, env, spawn = spawnSync) {
  * @param {{ selection?: boolean }} [options]
  */
 export function listSuite(argv = [], spawn = spawnSync, options = {}) {
+  // Node's types promise text, but a program that never started gives null.
+  /** @type {Omit<ReturnType<typeof spawn>, 'stdout' | 'stderr'> & { stdout: string | null, stderr: string | null }} */
   const listing = spawn(
     NODE,
     [PLAYWRIGHT_CLI, 'test', '--list', ...enumerationArgs(argv, options)],
@@ -369,7 +372,7 @@ export function mergeReporters(argv = []) {
  * guard fire on a suite that legitimately skips, and the natural fix for that
  * false alarm would be to weaken the guard.
  *
- * @param {{ expected?: number, unexpected?: number, flaky?: number, skipped?: number }} stats
+ * @param {import('./run-report.ts').Report['stats']} stats
  *   Spelled out, because a default of `{}` is read as the TYPE `{}` -- the
  *   narrowest type that value inhabits -- so every property read off it was
  *   an error (#157).
@@ -401,7 +404,7 @@ export function reconcile({
       exitCode: playwrightExitCode,
       partial: true,
       message:
-        `\nPARTIAL RUN — ${executed} of ${enumerated ?? 'an unknown number of'} tests.\n` +
+        `\nPARTIAL RUN — ${String(executed)} of ${enumerated === null ? 'an unknown number of' : String(enumerated)} tests.\n` +
         'Arguments narrowed this run, so it was NOT judged against the full ' +
         'suite.\nRun `npm run test:e2e` with no arguments to cover everything.\n',
     };
@@ -607,11 +610,14 @@ export function main({
     let executed = null;
     /** @type {Record<string, number> | null} */
     let ranUnits = null;
+    /** @type {Report | null} */
     let parsed = null;
     /** @type {unknown} */
     let unreadable = null;
     try {
-      parsed = JSON.parse(readFileSync(reportPath, 'utf8'));
+      parsed = /** @type {Report} */ (
+        parseJson(readFileSync(reportPath, 'utf8'))
+      );
       executed = countExecuted(parsed.stats);
       ranUnits = ranByUnit(parsed);
     } catch (cause) {
@@ -641,7 +647,7 @@ export function main({
       );
     }
 
-    if (unreadable !== null) {
+    if (unreadable !== null || parsed === null) {
       console.error(
         `\n${RULE}\n  E2E RECONCILIATION FAILED — the run produced no readable report\n\n` +
           `  ${messageOf(unreadable)}\n\n` +
@@ -679,9 +685,13 @@ export function main({
     // The question the table above cannot answer: whether the clock ran out
     // INSIDE a navigation or around one. Same emission rules — every run, and
     // into the job summary when there is one.
+    /** @type {readonly Navigation[]} */
     let navigations = [];
     try {
-      navigations = JSON.parse(readFileSync(navPath, 'utf8')).navigations ?? [];
+      const recorded = /** @type {{ navigations?: readonly Navigation[] }} */ (
+        parseJson(readFileSync(navPath, 'utf8'))
+      );
+      navigations = recorded.navigations ?? [];
     } catch {
       // Deliberately not fatal HERE. `navTimingVerdict` below decides, and it
       // is handed the json report's own count of tests that ran — an
@@ -751,7 +761,15 @@ export const TEST_BUDGET_MS = 30000;
  * @param {number} quantile
  */
 const rank = (ascending, quantile) =>
-  ascending[Math.ceil(quantile * ascending.length) - 1];
+  itemAt(ascending, Math.ceil(quantile * ascending.length) - 1);
+
+/**
+ * @typedef {import('./run-report.ts').Report} Report
+ * @typedef {import('./run-report.ts').ReportSpec} ReportSpec
+ * @typedef {import('./run-report.ts').ReportTest} ReportTest
+ * @typedef {import('./run-report.ts').ReportSuite} ReportSuite
+ * @typedef {import('./run-report.ts').Navigation} Navigation
+ */
 
 /**
  * Every test in a Playwright json report, with the spec it belongs to.
@@ -759,11 +777,14 @@ const rank = (ascending, quantile) =>
  * A `describe` block nests as `suites` inside its file's suite, so a walk that
  * reads only a file's own `specs` misses every test written inside one.
  *
- * @param {Record<string, any>} report
- * @returns {Generator<{ spec: Record<string, any>, test: Record<string, any> }>}
+ * @param {Report | null} report
+ * @returns {Generator<{ spec: ReportSpec, test: ReportTest }>}
  */
 function* reportTests(report) {
-  /** @param {any[]} suites @returns {Generator<{ spec: any, test: any }>} */
+  /**
+   * @param {readonly ReportSuite[] | undefined} suites
+   * @returns {Generator<{ spec: ReportSpec, test: ReportTest }>}
+   */
   function* visit(suites) {
     for (const suite of suites ?? []) {
       for (const spec of suite.specs ?? [])
@@ -780,14 +801,14 @@ function* reportTests(report) {
  * writes it into its account, and build-and-test holds each file's runs
  * across the shards to the listing's count of it (#607).
  *
- * @param {Record<string, any>} report
+ * @param {Report | null} report
  * @returns {Record<string, number>}
  */
 export function ranByUnit(report) {
   /** @type {Record<string, number>} */
   const ran = {};
   for (const { spec, test } of reportTests(report)) {
-    const key = `[${test.projectName}] › ${spec.file}`;
+    const key = `[${test.projectName}] › ${spec.file ?? ''}`;
     ran[key] = (ran[key] ?? 0) + 1;
   }
   return ran;
@@ -822,36 +843,30 @@ export function listedByUnit(stdout) {
  * THE TAIL, NOT THE MEAN. A mean over ~2200 tests cannot move enough for one
  * 30-second test to show up in it. p90 and max are where a flake lives.
  *
- *  @param {Record<string, any>} report
+ *  @param {Report | null} report
  */
 export function projectTimings(report) {
+  /** @type {Map<string, { title: string, ms: number }[]>} */
   const byProject = new Map();
 
   for (const { spec, test } of reportTests(report)) {
     // The SLOWEST attempt, not the last. A test that times out at 30s and
     // passes at 800ms on retry is exactly the case this exists to surface,
     // and reporting the retry erases the finding.
-    const ms = Math.max(
-      0,
-      ...(test.results ?? []).map(
-        (/** @type {{ duration?: number }} */ r) => r.duration ?? 0,
-      ),
-    );
+    const ms = Math.max(0, ...(test.results ?? []).map((r) => r.duration ?? 0));
     const rows = byProject.get(test.projectName) ?? [];
-    rows.push({ title: spec.title, ms });
+    rows.push({ title: spec.title ?? '', ms });
     byProject.set(test.projectName, rows);
   }
 
   return [...byProject].map(([project, tests]) => {
-    const ascending = tests
-      .map((/** @type {{ ms: number }} */ t) => t.ms)
-      .sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
+    const ascending = tests.map((t) => t.ms).sort((a, b) => a - b);
     return {
       project,
       count: tests.length,
       p50: rank(ascending, 0.5),
       p90: rank(ascending, 0.9),
-      max: ascending[ascending.length - 1],
+      max: rank(ascending, 1),
       slowest: [...tests].sort((a, b) => b.ms - a.ms).slice(0, 3),
     };
   });
@@ -860,7 +875,7 @@ export function projectTimings(report) {
 /**
  *  The distribution as a markdown table, for a terminal or a job summary.
  *
- *  @param {any[]} rows
+ *  @param {readonly ReturnType<typeof projectTimings>[number][]} rows
  */
 export function formatTimings(rows) {
   if (!rows.length) return '';
@@ -870,7 +885,7 @@ export function formatTimings(rows) {
     ...rows.map(
       (r) =>
         `| ${r.project} | ${r.count} | ${r.p50} | ${r.p90} | ${r.max} | ` +
-        `${r.slowest.map((/** @type {{ title: string, ms: number }} */ t) => `${t.title} (${t.ms}ms)`).join('; ')} |`,
+        `${r.slowest.map((t) => `${t.title} (${t.ms}ms)`).join('; ')} |`,
     ),
     '',
     `Durations in ms. Playwright's default per-test budget is ${TEST_BUDGET_MS}ms ` +
@@ -894,9 +909,10 @@ export function formatTimings(rows) {
  * Ordered by the slowest navigation, worst project first: the tail is the
  * finding, and #44 is about one navigation, not an average of thousands.
  *
- *  @param {any[]} records
+ *  @param {readonly Navigation[] | null | undefined} records
  */
 export function navTimings(records) {
+  /** @type {Map<string, Navigation[]>} */
   const byProject = new Map();
   for (const record of records ?? []) {
     const rows = byProject.get(record.project) ?? [];
@@ -907,8 +923,8 @@ export function navTimings(records) {
   return [...byProject]
     .map(([project, navigations]) => {
       const ascending = navigations
-        .map((/** @type {{ durationMs: number }} */ n) => n.durationMs)
-        .sort((/** @type {number} */ a, /** @type {number} */ b) => a - b);
+        .map((n) => n.durationMs)
+        .sort((a, b) => a - b);
       return {
         project,
         count: navigations.length,
@@ -918,10 +934,8 @@ export function navTimings(records) {
         // navigations.
         medianMs: rank(ascending, 0.5),
         p95Ms: rank(ascending, 0.95),
-        maxMs: ascending[ascending.length - 1],
-        erroredCount: navigations.filter(
-          (/** @type {{ errored?: boolean }} */ n) => n.errored,
-        ).length,
+        maxMs: rank(ascending, 1),
+        erroredCount: navigations.filter((n) => n.errored).length,
         slowest: [...navigations]
           .sort((a, b) => b.durationMs - a.durationMs)
           .slice(0, 3),
@@ -937,7 +951,7 @@ export function navTimings(records) {
  * empty string. A blank space where a table should be reads as "nothing to
  * report"; on a collector, nothing to report is the failure mode.
  *
- *  @param {any[]} rows
+ *  @param {readonly ReturnType<typeof navTimings>[number][]} rows
  */
 export function formatNavTimings(rows) {
   if (!rows.length)
@@ -949,7 +963,7 @@ export function formatNavTimings(rows) {
       (r) =>
         `| ${r.project} | ${r.count} | ${r.medianMs} | ${r.p95Ms} | ${r.maxMs} | ` +
         `${r.erroredCount} | ` +
-        `${r.slowest.map((/** @type {{ test: string, durationMs: number }} */ n) => `${n.test} (${n.durationMs}ms)`).join('; ')} |`,
+        `${r.slowest.map((n) => `${n.test} (${n.durationMs}ms)`).join('; ')} |`,
     ),
     '',
     `Durations in ms, per \`page.goto\`. The per-test budget is ${TEST_BUDGET_MS}ms ` +
@@ -979,7 +993,7 @@ export function formatNavTimings(rows) {
  * and exited 1 over a green suite. The config marks such a project with
  * `metadata: { requiresNavigation: false }`, and the report carries the mark.
  *
- * @param {{ navigations: number, report: Record<string, any> }} input
+ * @param {{ navigations: number, report: Report | null }} input
  *   `navigations` is a COUNT: the caller passes `navigations.length`, and the
  *   unit tests pass 0 and 4. Annotating it as the array made `navigations > 0`
  *   look like a defect; it is not, and the call site is what settled it.
@@ -1041,17 +1055,14 @@ export function navTimingVerdict({ navigations, report }) {
  * into `config.projects`. The config is the one place the mark is written; a
  * report without it excuses nothing, which fails closed.
  *
- * @param {Record<string, any>} report
+ * @param {Report | null} report
  * @returns {Set<string>}
  */
 export function excusedFromNavigating(report) {
   return new Set(
     (report?.config?.projects ?? [])
-      .filter(
-        (/** @type {{ metadata?: Record<string, unknown> }} */ p) =>
-          p.metadata?.requiresNavigation === false,
-      )
-      .map((/** @type {{ name: string }} */ p) => p.name),
+      .filter((p) => p.metadata?.requiresNavigation === false)
+      .map((p) => p.name),
   );
 }
 
@@ -1059,7 +1070,7 @@ export function excusedFromNavigating(report) {
  * How many tests produced a result in each project: the outcomes the report's
  * `stats` counts as expected, unexpected or flaky. A skipped test ran nothing.
  *
- * @param {Record<string, any>} report
+ * @param {Report | null} report
  * @returns {Map<string, number>}
  */
 export function resultsByProject(report) {
@@ -1067,7 +1078,7 @@ export function resultsByProject(report) {
   /** @type {Map<string, number>} */
   const byProject = new Map();
   for (const { test } of reportTests(report))
-    if (counted.has(test.status))
+    if (test.status !== undefined && counted.has(test.status))
       byProject.set(
         test.projectName,
         (byProject.get(test.projectName) ?? 0) + 1,

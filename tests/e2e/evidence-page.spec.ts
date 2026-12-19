@@ -1153,7 +1153,9 @@ const storedVerdict = (page: Page) =>
     const covers = body?.verdictCovers;
     return {
       verdict: body?.verdict ?? null,
-      covers: Array.isArray(covers) ? [...covers].sort() : (covers ?? null),
+      covers: Array.isArray(covers)
+        ? [...(covers as string[])].sort()
+        : (covers ?? null),
     };
   }, DOC);
 

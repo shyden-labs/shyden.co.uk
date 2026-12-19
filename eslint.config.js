@@ -36,6 +36,14 @@ export default defineConfig(
       },
     },
   },
+  // astro-eslint-parser has no project service: it reads this as `project: true`
+  // and warns, so a page says so itself.
+  {
+    files: ['**/*.astro'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: true },
+    },
+  },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   // A number formats one way in a template (`line ${n}`). Every other option is named, because
   // options given here replace the strict preset's, and the rule's own defaults allow null too.

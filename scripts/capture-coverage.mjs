@@ -27,7 +27,7 @@ import { EVIDENCE_MANIFEST, EVIDENCE_REPORT } from './evidence-files.mjs';
 import { messageOf } from './errors.mjs';
 
 /**
- * @param {{ report: any, manifest: any[] }} run
+ * @param {{ report: import('./run-report.ts').Report, manifest: readonly import('./run-report.ts').Capture[] }} run
  * @returns {{ judged: ReturnType<typeof flattenReport>, missing: string[] }}
  */
 export const uncaptured = ({ report, manifest }) => {
@@ -66,11 +66,16 @@ export const main = () => {
     process.exitCode = 2;
     return;
   }
-  const report = parseJson(readFileSync(join(inside, EVIDENCE_REPORT), 'utf8'));
+  const report = /** @type {import('./run-report.ts').Report} */ (
+    parseJson(readFileSync(join(inside, EVIDENCE_REPORT), 'utf8'))
+  );
   const manifest = readFileSync(join(inside, EVIDENCE_MANIFEST), 'utf8')
     .split('\n')
     .filter((line) => line.trim())
-    .map((line) => parseJson(line));
+    .map(
+      (line) =>
+        /** @type {import('./run-report.ts').Capture} */ (parseJson(line)),
+    );
   const { judged, missing } = uncaptured({ report, manifest });
   const engines = new Set(judged.map((s) => s.project)).size;
   console.log(

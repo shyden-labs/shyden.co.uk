@@ -27,6 +27,7 @@
  *   NEEDS_JSON='${{ toJSON(needs) }}' node scripts/e2e-shards.mjs \
  *     <e2e account files> --capture <capture account files>
  */
+import { stripVTControlCharacters } from 'node:util';
 import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { messageOf } from './errors.mjs';
@@ -485,7 +486,7 @@ export function accountFindings(accounts) {
   for (const { shard, executed, playwrightExitCode, listingStatus } of valid) {
     if (listingStatus !== 0)
       findings.push(
-        `${named(shard)} could not enumerate the suite: \`playwright test --list\` exited ${listingStatus}`,
+        `${named(shard)} could not enumerate the suite: \`playwright test --list\` exited ${String(listingStatus)}`,
       );
     if (playwrightExitCode !== 0)
       findings.push(
@@ -520,7 +521,7 @@ export function accountFindings(accounts) {
       );
       if (ran !== suite)
         findings.push(
-          `the shards ran ${ran} of the ${suite} tests the suite holds`,
+          `the shards ran ${String(ran)} of the ${String(suite)} tests the suite holds`,
         );
     }
   }
@@ -577,7 +578,9 @@ function unitFindings(valid) {
   for (const [key, count] of [...ran].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const holds = Object.hasOwn(listed, key) ? listed[key] : 0;
     if (count !== holds)
-      findings.push(`${key}: the shards ran ${count} of its ${holds} tests`);
+      findings.push(
+        `${key}: the shards ran ${String(count)} of its ${String(holds)} tests`,
+      );
   }
   return findings;
 }
@@ -764,8 +767,8 @@ function main() {
       /** @type {string[]} */ (captureFiles).map((file) => loadAccount(file))
     );
     console.log(
-      `${accounts.length} capture shards ran ${itemAt(accounts, 0).enumerated} of the ` +
-        `${itemAt(accounts, 0).enumerated} cases the release selection holds.`,
+      `${accounts.length} capture shards ran ${String(itemAt(accounts, 0).enumerated)} of the ` +
+        `${String(itemAt(accounts, 0).enumerated)} cases the release selection holds.`,
     );
   }
   if (docsOnly) {
@@ -778,7 +781,7 @@ function main() {
   const accounts = present.map((file) => loadAccount(file));
   const { enumerated } = itemAt(/** @type {ShardAccount[]} */ (accounts), 0);
   console.log(
-    `${accounts.length} shards ran ${enumerated} of the ${enumerated} tests the suite holds, ` +
+    `${accounts.length} shards ran ${String(enumerated)} of the ${String(enumerated)} tests the suite holds, ` +
       'and every job build-and-test stands for succeeded.',
   );
 }
@@ -787,10 +790,7 @@ function main() {
 if (import.meta.main) main();
 
 /**
- * @typedef {{ status?: string, workerIndex?: number, startTime?: string, duration?: number }} ReportResult
- * @typedef {{ projectName?: string, expectedStatus?: string, results?: ReportResult[] }} ReportTest
- * @typedef {{ title?: string, file?: string, line?: number, tests?: ReportTest[] }} ReportSpec
- * @typedef {{ title?: string, specs?: ReportSpec[], suites?: ReportSuite[] }} ReportSuite
+ * @typedef {import('./run-report.ts').ReportSuite} ReportSuite
  */
 
 /** The run error Playwright records when its global timeout ends a run. */
@@ -809,21 +809,21 @@ const GLOBAL_TIMEOUT = /^Timed out waiting ([\d.]+)s for the (.+) to run$/;
  * failure, and its last test passed long before. A run that did not time out
  * gets null: the question is not asked.
  *
- * @param {{ errors?: { message?: string }[], stats?: { startTime?: string }, suites?: ReportSuite[] }} report
+ * @param {import('./run-report.ts').Report} report
  * @returns {string[] | null}
  */
 export function runningAtTimeout(report) {
-  if (!Array.isArray(report.suites))
+  const { suites } = report;
+  const startTime = report.stats?.startTime;
+  if (suites === undefined)
     throw new Error('the Playwright report holds no suites to read (#938)');
   const timeout = (report.errors ?? [])
     .map((error) =>
-      GLOBAL_TIMEOUT.exec(
-        (error.message ?? '').replace(/\u001b\[[0-9;]*m/g, ''),
-      ),
+      GLOBAL_TIMEOUT.exec(stripVTControlCharacters(error.message ?? '')),
     )
     .find((match) => match !== null);
   if (timeout === undefined) return null;
-  const runStart = Date.parse(report.stats?.startTime ?? '');
+  const runStart = Date.parse(typeof startTime === 'string' ? startTime : '');
   if (Number.isNaN(runStart))
     throw new Error(
       'the Playwright report holds no run start time to place its timeout at (#938)',
@@ -831,7 +831,7 @@ export function runningAtTimeout(report) {
   const seconds = Number(timeout[1]);
   if (!Number.isFinite(seconds))
     throw new Error(
-      `the Playwright timeout "${timeout[1]}" is not a number of seconds (#938)`,
+      `the Playwright timeout "${timeout[1] ?? ''}" is not a number of seconds (#938)`,
     );
   const fired = runStart + seconds * 1000;
   /** @type {{ worker: number, start: number, line: string }[]} */
@@ -841,7 +841,7 @@ export function runningAtTimeout(report) {
     for (const spec of suite.specs ?? [])
       for (const test of spec.tests ?? [])
         for (const result of test.results ?? []) {
-          const place = `${spec.file}:${spec.line} › ${[...path, spec.title].join(' › ')}`;
+          const place = `${String(spec.file)}:${String(spec.line)} › ${[...path, spec.title].join(' › ')}`;
           const start = Date.parse(result.startTime ?? '');
           if (Number.isNaN(start))
             throw new Error(
@@ -854,21 +854,23 @@ export function runningAtTimeout(report) {
           if (!neverEnded && !endedAfter && result.status !== 'interrupted')
             continue;
           const worker = result.workerIndex ?? -1;
-          const state = neverEnded ? 'cut off before it ended' : result.status;
+          const state = neverEnded
+            ? 'cut off before it ended'
+            : String(result.status);
           running.push({
             worker,
             start,
-            line: `[${test.projectName}] ${place} (worker ${worker}, ${state})`,
+            line: `[${test.projectName}] ${place} (worker ${String(worker)}, ${state})`,
           });
         }
     for (const child of suite.suites ?? [])
       walk(child, [...path, child.title ?? '']);
   };
   // A top-level suite is a file, which the line already names.
-  for (const file of report.suites) walk(file, []);
+  for (const file of suites) walk(file, []);
   if (running.length === 0)
     return [
-      `no test was in progress when the ${seconds} s timeout fired during the ${timeout[2]}`,
+      `no test was in progress when the ${seconds} s timeout fired during the ${timeout[2] ?? ''}`,
     ];
   return running
     .toSorted((a, b) => a.worker - b.worker || a.start - b.start)

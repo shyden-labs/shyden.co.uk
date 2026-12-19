@@ -60,8 +60,8 @@ const pullRef = (number) => `#${number}`;
  */
 export const REQUIRED_CHECKS = ['build-and-test', 'visual'];
 
-/** @param {unknown} sha */
-const short = (sha) => String(sha ?? '').slice(0, 7);
+/** @param {string | null | undefined} sha */
+const short = (sha) => (sha ?? '').slice(0, 7);
 
 /**
  * The branches whose pushes deploy to dev, and so the only bases a squash may
@@ -216,7 +216,7 @@ export const decideDeploy = ({
   }
 
   for (const name of REQUIRED_CHECKS) {
-    const runs = checks.filter((run) => run?.name === name);
+    const runs = checks.filter((run) => run.name === name);
     if (runs.length === 0) {
       return {
         deploy: false,
@@ -278,7 +278,9 @@ const getJson = async (path, token, what) => {
     });
   } catch (error) {
     const cause = error instanceof Error ? (error.cause ?? error) : error;
-    throw new Error(`GET ${url} could not be reached: ${messageOf(cause)}`);
+    throw new Error(`GET ${url} could not be reached: ${messageOf(cause)}`, {
+      cause: error,
+    });
   }
   if (!res.ok) throw new Error(`${what}: HTTP ${res.status}`);
   return res.json();

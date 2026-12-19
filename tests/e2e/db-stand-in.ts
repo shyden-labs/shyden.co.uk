@@ -234,10 +234,11 @@ export function installDbStandIn(options: DbStandInOptions): void {
             }, 0);
             return;
           }
-          const failure = Object.freeze({
-            code: 'unavailable',
-            message: 'the stand-in failed this read',
-          });
+          const failure = Object.freeze(
+            Object.assign(new Error('the stand-in failed this read'), {
+              code: 'unavailable',
+            }),
+          );
           setTimeout(() => {
             reject(failure);
           }, CONFIRM_AFTER_MS);
