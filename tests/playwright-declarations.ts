@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import ts from 'typescript';
 import { codeWithoutLiterals } from './unit/ast';
 import { withoutTsComments } from './unit/source-text';
@@ -217,7 +218,7 @@ function declarationOf(
     ? ''
     : isLiteral(args[0])
       ? args[0].text
-      : args[0].getText(sf);
+      : itemAt(args, 0).getText(sf);
   const { tags, unreadable } = tagsOf(args.length === 3 ? args[1] : undefined);
   return {
     kind,

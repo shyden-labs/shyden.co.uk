@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { nonEmpty, searched } from '../source-files';
 import { catalogueLeaves } from '../../src/lib/catalogue-leaves';
@@ -122,7 +123,7 @@ describe('what is still English in each catalogue', () => {
         stillEnglish,
         'an English string appeared in, or disappeared from, this catalogue -- ' +
           'update ENGLISH_STRINGS above so the gap stays tracked',
-      ).toEqual([...ENGLISH_STRINGS[locale]].sort());
+      ).toEqual([...itemAt(ENGLISH_STRINGS, locale)].sort());
     });
 
     it(`${locale}: has no empty or whitespace-only copy`, () => {

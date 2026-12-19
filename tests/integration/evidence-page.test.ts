@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import {
@@ -308,7 +309,7 @@ describe('an earlier run in the same evidence directory stays off the page', () 
     expect(
       html,
       "the unreached assertion carries the earlier run's picture",
-    ).not.toContain(base64Of(dir, first[1].file));
+    ).not.toContain(base64Of(dir, itemAt(first, 1).file));
   });
 
   it("never reads an earlier run's capture, so one deleted since is no reason to refuse", () => {

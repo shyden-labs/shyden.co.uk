@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, searched } from '../source-files';
@@ -26,7 +27,7 @@ const VARS_KEY = /([A-Za-z_][A-Za-z0-9_]*)\s*:/g;
 const READ = /var\(\s*(--[A-Za-z0-9_-]+)/g;
 
 const all = (pattern: RegExp, text: string): string[] =>
-  [...text.matchAll(pattern)].map((match) => match[1]);
+  [...text.matchAll(pattern)].map((match) => itemAt(match, 1));
 
 interface Properties {
   defined: Set<string>;

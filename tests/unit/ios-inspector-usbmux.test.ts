@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import type { PlistDictionary } from '../device/ios/inspector/bplist';
 import { encodeUsbmuxFrame } from '../device/ios/inspector/framing';
@@ -20,9 +21,9 @@ import {
 
 /** usbmuxd: find the phone, read its pair record, open one of its ports (#811 Task 6). */
 const ANSWERS = recordedFrames('usbmux', 'in');
-const LIST_ANSWER = ANSWERS[0];
-const PAIR_ANSWER = ANSWERS[1];
-const CONNECT_OK = ANSWERS[2];
+const LIST_ANSWER = itemAt(ANSWERS, 0);
+const PAIR_ANSWER = itemAt(ANSWERS, 1);
+const CONNECT_OK = itemAt(ANSWERS, 2);
 
 const setUp = (): ReturnType<typeof linkOver> => linkOver('usbmux');
 

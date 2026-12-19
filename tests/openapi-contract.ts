@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 
@@ -210,9 +211,10 @@ export async function checkResponse(
       if (response.headers.get(name) === null)
         findings.push(`header ${name}: documented as required, missing`);
     }
-  const type = (response.headers.get('Content-Type') ?? '')
-    .split(';')[0]
-    .trim();
+  const type = itemAt(
+    (response.headers.get('Content-Type') ?? '').split(';'),
+    0,
+  ).trim();
   const text = await response.text();
   checked.push('body');
   const content = documented.content;

@@ -35,7 +35,7 @@ const post = (
   new Request(`${ORIGIN}${PATH}`, {
     method,
     headers: { Origin: ORIGIN, 'Content-Type': FORM, ...headers },
-    body: method === 'POST' ? body : undefined,
+    body: method === 'POST' ? body : null,
   });
 const form = (extra: Record<string, string> = {}) =>
   new URLSearchParams({ ...valid, ...extra }).toString();

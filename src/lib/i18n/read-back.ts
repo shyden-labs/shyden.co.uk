@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import {
   backTranslationUnits,
   cell,
@@ -517,7 +518,7 @@ export function batches(
     sent += item.chars;
     const full =
       current.length > 0 &&
-      (current[0].locale !== item.locale ||
+      (itemAt(current, 0).locale !== item.locale ||
         current.length >= maxTexts ||
         chars + item.chars > maxChars);
     if (full) {

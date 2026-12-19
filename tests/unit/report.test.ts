@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   FOOTER_PAGE_IDS,
@@ -257,13 +258,18 @@ describe('display forms', () => {
     // A select, not a plural: every beta locale has only the `other` plural
     // category, so a plural there renders one form (unless it has `=n` keys).
     const english = catalogueLeaves(rawCatalogue('en'));
-    const [key] = nonEmpty(
-      english.filter(
-        ([k, v]) =>
-          !k.includes('[') && typeof v === 'string' && /,\s*select\s*,/.test(v),
+    const [key] = itemAt(
+      nonEmpty(
+        english.filter(
+          ([k, v]) =>
+            !k.includes('[') &&
+            typeof v === 'string' &&
+            /,\s*select\s*,/.test(v),
+        ),
+        'select messages',
       ),
-      'select messages',
-    )[0];
+      0,
+    );
     const entry = reportableStrings('classroom-groups', 'vi').find(
       (s) => s.key === key,
     );
@@ -303,7 +309,7 @@ describe('display forms', () => {
       'plain tool strings',
     )) {
       expect(forms, key).toHaveLength(1);
-      expect(forms[0].runs, key).toHaveLength(1);
+      expect(itemAt(forms, 0).runs, key).toHaveLength(1);
     }
     for (const { key, forms } of nonEmpty(
       tool.filter((s) => isMessage(s.key)),
@@ -405,21 +411,28 @@ describe('matching a quote (spec 5)', () => {
       ...new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(th),
     ].map((s) => s.segment);
     // A cluster of several code points that has a cluster after it.
-    const at = nonEmpty(
-      [...clusters.keys()].filter(
-        (i) => i < clusters.length - 1 && [...clusters[i]].length > 1,
+    const at = itemAt(
+      nonEmpty(
+        [...clusters.keys()].filter(
+          (i) => i < clusters.length - 1 && [...itemAt(clusters, i)].length > 1,
+        ),
+        'multi-code-point Thai clusters with a successor',
       ),
-      'multi-code-point Thai clusters with a successor',
-    )[0];
+      0,
+    );
     const strings = reportableStrings('home', 'th');
     expect(
-      searched(matchingKeys(clusters[at], 'home', 'th'), {
+      searched(matchingKeys(itemAt(clusters, at), 'home', 'th'), {
         of: strings,
         what: 'strings reportable on home in Thai',
       }),
     ).toEqual([]);
     expect(
-      matchingKeys(clusters[at] + clusters[at + 1], 'home', 'th'),
+      matchingKeys(
+        itemAt(clusters, at) + itemAt(clusters, at + 1),
+        'home',
+        'th',
+      ),
     ).toContain('site.report.open');
   });
 
@@ -433,7 +446,7 @@ describe('matching a quote (spec 5)', () => {
       ),
       'messages with one slot between two literal runs',
     );
-    const { key, forms } = messages[0];
+    const { key, forms } = itemAt(messages, 0);
     const form = forms.find(
       (f) => f.runs.length === 2 && f.runs.every((r) => r.trim().length > 0),
     )!;
@@ -447,24 +460,27 @@ describe('matching a quote (spec 5)', () => {
   });
 
   it('refuses a fragment that spans a slot without being the whole message', () => {
-    const { forms } = nonEmpty(
-      reportableStrings('classroom-groups', 'vi').filter((s) =>
-        s.forms.some(
-          (f) =>
-            f.runs.length === 2 &&
-            f.runs[0].trim().length > 3 &&
-            f.runs[1].trim().length > 3,
+    const { forms } = itemAt(
+      nonEmpty(
+        reportableStrings('classroom-groups', 'vi').filter((s) =>
+          s.forms.some(
+            (f) =>
+              f.runs.length === 2 &&
+              itemAt(f.runs, 0).trim().length > 3 &&
+              itemAt(f.runs, 1).trim().length > 3,
+          ),
         ),
+        'messages with long runs either side of one slot',
       ),
-      'messages with long runs either side of one slot',
-    )[0];
+      0,
+    );
     const form = forms.find(
       (f) =>
         f.runs.length === 2 &&
-        f.runs[0].trim().length > 3 &&
-        f.runs[1].trim().length > 3,
+        itemAt(f.runs, 0).trim().length > 3 &&
+        itemAt(f.runs, 1).trim().length > 3,
     )!;
-    const spanning = `${form.runs[0].slice(-3)}30${form.runs[1].slice(0, 3)}`;
+    const spanning = `${itemAt(form.runs, 0).slice(-3)}30${itemAt(form.runs, 1).slice(0, 3)}`;
     const strings = reportableStrings('classroom-groups', 'vi');
     expect(
       searched(matchingKeys(spanning, 'classroom-groups', 'vi'), {
@@ -479,10 +495,13 @@ describe('matching a quote (spec 5)', () => {
     for (const { key, forms } of reportableStrings('classroom-groups', 'vi'))
       for (const { display } of forms)
         counts.set(display, [...(counts.get(display) ?? []), key]);
-    const [display, keys] = nonEmpty(
-      [...counts].filter(([, k]) => new Set(k).size > 1),
-      'displays shared by two keys',
-    )[0];
+    const [display, keys] = itemAt(
+      nonEmpty(
+        [...counts].filter(([, k]) => new Set(k).size > 1),
+        'displays shared by two keys',
+      ),
+      0,
+    );
     // Every key that owns the display; rule 2 may add a key whose longer text contains it.
     expect(matchingKeys(display, 'classroom-groups', 'vi')).toEqual(
       expect.arrayContaining([...new Set(keys)]),
@@ -556,14 +575,17 @@ describe('matching a quote (spec 5)', () => {
   );
 
   it('offers only its own page: a home string is not found on yeetalk-calculators', () => {
-    const homeOnly = nonEmpty(
-      reportOptions('home', 'vi').filter(
-        (o) =>
-          !reportOptions('yeetalk-calculators', 'vi').includes(o) &&
-          o.length > 12,
+    const homeOnly = itemAt(
+      nonEmpty(
+        reportOptions('home', 'vi').filter(
+          (o) =>
+            !reportOptions('yeetalk-calculators', 'vi').includes(o) &&
+            o.length > 12,
+        ),
+        'long home-only displays',
       ),
-      'long home-only displays',
-    )[0];
+      0,
+    );
     const strings = reportableStrings('yeetalk-calculators', 'vi');
     expect(
       searched(matchingKeys(homeOnly, 'yeetalk-calculators', 'vi'), {

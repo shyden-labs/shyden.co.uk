@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapAt, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -976,6 +977,7 @@ test.describe('the projector board holds a real name', () => {
       const who = [...document.querySelectorAll('#cg-results .who')].sort(
         (a, b) => (b.textContent || '').length - (a.textContent || '').length,
       )[0];
+      if (!who) throw new Error('no name is drawn in #cg-results');
       return {
         cardWidth: card.getBoundingClientRect().width,
         wrap: getComputedStyle(who).overflowWrap,
@@ -1772,7 +1774,7 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
                 .toHaveAttribute('data-tone', String((i % 6) + 1));
               await expect
                 .soft(card.locator('.group-shape'))
-                .toHaveText(SHAPES[i % 6]);
+                .toHaveText(itemAt(SHAPES, i % 6));
               await expect
                 .soft(card.locator('.group-no'))
                 .toHaveText(String(i + 1));

@@ -17,6 +17,7 @@
  * Exits 2 on a wrong argument, 1 when the rows cannot be read or any
  * back-translation failed (the failure is printed in its report's block).
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { messageOf } from './errors.mjs';
@@ -52,7 +53,7 @@ export async function backTranslations(rows, env) {
         ? { kind: 'no-engine' }
         : { kind: 'not-needed' },
     );
-  /** @type {{ url: string, apiKey?: string, offered: import('../src/lib/i18n/back-translate.ts').EngineLanguage[] } | { reason: string }} */
+  /** @type {{ url: string, apiKey?: string | undefined, offered: import('../src/lib/i18n/back-translate.ts').EngineLanguage[] } | { reason: string }} */
   let engine;
   try {
     const { url, apiKey } = engineConfig(env);
@@ -73,10 +74,10 @@ export async function backTranslations(rows, env) {
     else
       try {
         const source = engineSource(row.locale, engine.offered);
-        const [text] = await readBack(engine.url, engine.apiKey, source, [
+        const read = await readBack(engine.url, engine.apiKey, source, [
           row.suggestion,
         ]);
-        results.push({ kind: 'made', text });
+        results.push({ kind: 'made', text: itemAt(read, 0) });
       } catch (error) {
         results.push({ kind: 'failed', reason: messageOf(error) });
       }
@@ -110,7 +111,9 @@ async function main() {
   const translations = await backTranslations(rows, process.env);
   console.log(
     rows
-      .map((row, index) => reviewBlock(row, CATALOGUES, translations[index]))
+      .map((row, index) =>
+        reviewBlock(row, CATALOGUES, itemAt(translations, index)),
+      )
       .join('\n\n'),
   );
   const failed = translations.filter(({ kind }) => kind === 'failed').length;

@@ -4,6 +4,7 @@
  * release, with nothing in it but a token's name and expiry. The unit suite
  * keeps the reading of tokens and issues (tests/unit/access-expiry.test.ts).
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   FAILURE_TITLE,
@@ -17,7 +18,7 @@ import {
 import { PROD_SANITY, tokenList } from '../access-expiry-shared';
 
 const DAY_MS = 86_400_000;
-const [prodSanity] = tokensFrom(tokenList([PROD_SANITY]));
+const prodSanity = itemAt(tokensFrom(tokenList([PROD_SANITY])), 0);
 const before = (ms: number) => new Date(prodSanity.expiresAt.getTime() - ms);
 const ROTATE =
   'Rotate it as docs/runbooks/cloudflare-access.md says under ' +

@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -113,7 +114,7 @@ describe('live: the version a Worker serves', () => {
     expect(code, out).toBe(0);
     expect(out).toBe(`${LIVE}\n`);
     expect(asked()).toEqual([`GET ${DEPLOYMENTS}`]);
-    expect(received[0].auth).toBe('Bearer cf-token');
+    expect(itemAt(received, 0).auth).toBe('Bearer cf-token');
   });
 
   it('prints none for a Worker Cloudflare does not have yet', async () => {
@@ -188,7 +189,7 @@ describe('restore: fall back to an earlier version', () => {
     const { code, out } = await run(['restore', 'shyden-site', EARLIER]);
     expect(code, out).toBe(0);
     expect(asked()).toEqual([`POST ${DEPLOYMENTS}`, `GET ${DEPLOYMENTS}`]);
-    expect(JSON.parse(received[0].body)).toEqual({
+    expect(JSON.parse(itemAt(received, 0).body)).toEqual({
       strategy: 'percentage',
       versions: [{ version_id: EARLIER, percentage: 100 }],
     });

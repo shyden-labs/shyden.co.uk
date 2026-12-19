@@ -361,7 +361,7 @@ test.describe('homepage content', () => {
         .toBeGreaterThan(0);
 
       for (const href of fragmented) {
-        const [path, fragment] = href.split('#');
+        const [path = '', fragment] = href.split('#');
         // `/id/#tools` and `/id#tools` both stay put; `/#tools` does not.
         expect
           .soft(
@@ -464,7 +464,7 @@ test.describe('homepage content', () => {
       for (const [title, body] of [
         [cardCopy.workCalculatorsTitle, cardCopy.workCalculatorsBody],
         [cardCopy.workClassroomTitle, cardCopy.workClassroomBody],
-      ]) {
+      ] as const) {
         const card = tools.getByRole('link', { name: title });
         await expect.soft(card).toHaveCount(1);
         await expect

@@ -10,6 +10,7 @@
  * config authorises (`image.domains`, `image.remotePatterns`), so the config
  * is the control these readers make mechanical.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import ts from 'typescript';
@@ -69,7 +70,7 @@ export function remoteImageAllowances(config: string): Allowances {
         findings.push('image (cannot be read: not an object literal)');
     }
   };
-  read(options[0], '');
+  read(itemAt(options, 0), '');
   return { findings, properties };
 }
 
@@ -102,7 +103,7 @@ export function maxStaleBranch(source: string): 'gated' | 'ungated' {
       gated = true;
     ts.forEachChild(node, look);
   };
-  look(found[0]);
+  look(itemAt(found, 0));
   return gated ? 'gated' : 'ungated';
 }
 

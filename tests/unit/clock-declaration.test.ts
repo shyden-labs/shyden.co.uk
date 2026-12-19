@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { CLOCK_TAG, refuseUndeclaredClock } from '../device/clock-declaration';
 
@@ -110,7 +111,7 @@ describe('a clock on the phone is used only by a test that declares it (#854)', 
     const clock = new StandInClock();
     refuseUndeclaredClock(clock, () => first);
     refuseUndeclaredClock(clock, () => true);
-    await rejection((clock as unknown as Guarded).install());
+    await rejection(itemAt(clock as unknown as Guarded, 'install')());
     // Only the first declaration lets the next call through: the second never took over.
     first = true;
     await clock.install({ time: 1 });

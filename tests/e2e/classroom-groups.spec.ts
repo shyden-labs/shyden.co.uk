@@ -1,4 +1,5 @@
 import { BUILT_SITE } from '../built-site';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -568,7 +569,7 @@ test.describe('classroom group creator', () => {
           `expected exactly one built asset for "${name}" in the built site, found: [${matches.join(', ')}]`,
         ).toHaveLength(1);
 
-        const urlPath = distPathToUrlPath(matches[0]);
+        const urlPath = distPathToUrlPath(itemAt(matches, 0));
         const response = await request.get(urlPath);
         expect(
           response.ok(),

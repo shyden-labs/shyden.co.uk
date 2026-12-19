@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { doubleTapOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
 import { randomUUID } from 'node:crypto';
@@ -74,7 +75,7 @@ test.describe('with JavaScript disabled', () => {
         suggestion: '',
         note,
       });
-      expect(JSON.parse(rows[0].keys)).toContain('site.report.open');
+      expect(JSON.parse(itemAt(rows, 0).keys)).toContain('site.report.open');
     },
   );
 
@@ -131,7 +132,9 @@ test.describe('with JavaScript disabled', () => {
           quote: t.notFound.heading,
           note,
         });
-        expect(JSON.parse(rows[0].keys)).toEqual(['site.notFound.heading']);
+        expect(JSON.parse(itemAt(rows, 0).keys)).toEqual([
+          'site.notFound.heading',
+        ]);
       },
     );
 

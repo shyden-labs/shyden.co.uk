@@ -24,7 +24,7 @@ export const visibleLinesReader = (): ((node: Text) => DOMRect[]) => {
 
   // A computed length in px: `4px`, or `50%` of `size`. NaN for anything
   // else (a calc(), say), so a clip this cannot read is never applied.
-  const px = (value: string, size: number) =>
+  const px = (value = '', size: number) =>
     /^-?[\d.]+px$/.test(value)
       ? parseFloat(value)
       : /^-?[\d.]+%$/.test(value)
@@ -46,8 +46,8 @@ export const visibleLinesReader = (): ((node: Text) => DOMRect[]) => {
 
     const inset = /^inset\(([^)]*)\)/.exec(style.clipPath);
     if (inset) {
-      const [t, r = t, b = t, l = r] = inset[1]
-        .split(' round ')[0]
+      const [t, r = t, b = t, l = r] = (inset[1] ?? '')
+        .replace(/ round .*$/, '')
         .trim()
         .split(/\s+/);
       clips.push({
@@ -60,8 +60,8 @@ export const visibleLinesReader = (): ((node: Text) => DOMRect[]) => {
 
     const rect = /^rect\(([^)]*)\)/.exec(style.getPropertyValue('clip'));
     if (rect && ['absolute', 'fixed'].includes(style.position)) {
-      const [t, r, b, l] = rect[1].split(/,\s*|\s+/);
-      const offset = (value: string, auto: number) =>
+      const [t, r, b, l] = (rect[1] ?? '').split(/,\s*|\s+/);
+      const offset = (value: string | undefined, auto: number) =>
         value === 'auto' ? auto : px(value, 0);
       clips.push({
         left: box.left + offset(l, 0),

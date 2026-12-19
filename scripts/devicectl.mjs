@@ -14,6 +14,7 @@
  * Held by `tests/unit/devicectl.test.ts`.
  */
 
+import { itemAt } from '../src/lib/item-at.ts';
 import { XCRUN } from './programs.mjs';
 import { runWithDeadline } from './run-with-deadline.mjs';
 
@@ -182,5 +183,5 @@ export function parseTunnelAddress(details) {
     throw new Error(
       `devicectl's device details held no "Tunnel IP Address" line; is the iPhone connected over USB? Got: ${details.slice(0, 200)}`,
     );
-  return match[1];
+  return itemAt(match, 1);
 }

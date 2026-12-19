@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 /**
  * The widths at which a page's layout can change, read from the media queries
  * its stylesheets declare (#329).
@@ -79,17 +80,17 @@ const conditions = (mediaText: string) => {
   const px = (value: string, unit: string) =>
     Number(value) * (unit.toLowerCase() === 'px' ? 1 : PX_PER_EM);
   return [
-    ...[...mediaText.matchAll(FEATURE)].map(([, side, value, unit]) => ({
-      op: comparison(side.toLowerCase() === 'min' ? '>=' : '<='),
-      px: px(value, unit),
+    ...[...mediaText.matchAll(FEATURE)].map((found) => ({
+      op: comparison(itemAt(found, 1).toLowerCase() === 'min' ? '>=' : '<='),
+      px: px(itemAt(found, 2), itemAt(found, 3)),
     })),
-    ...[...mediaText.matchAll(WIDTH_FIRST)].map(([, op, value, unit]) => ({
-      op: comparison(op),
-      px: px(value, unit),
+    ...[...mediaText.matchAll(WIDTH_FIRST)].map((found) => ({
+      op: comparison(itemAt(found, 1)),
+      px: px(itemAt(found, 2), itemAt(found, 3)),
     })),
-    ...[...mediaText.matchAll(VALUE_FIRST)].map(([, value, unit, op]) => ({
-      op: MIRRORED[comparison(op)],
-      px: px(value, unit),
+    ...[...mediaText.matchAll(VALUE_FIRST)].map((found) => ({
+      op: MIRRORED[comparison(itemAt(found, 3))],
+      px: px(itemAt(found, 1), itemAt(found, 2)),
     })),
   ];
 };

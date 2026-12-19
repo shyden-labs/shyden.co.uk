@@ -6,6 +6,7 @@
  * before every release. The unit suite keeps a stand-in: one count read
  * (tests/unit/waiting-reports.test.ts).
  */
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
   COUNT_SQL,
@@ -60,7 +61,7 @@ describe('countFrom refuses what it cannot read as a count', () => {
 
   it('throws when the statement itself failed', () => {
     const answer = counted(3);
-    answer.result[0].success = false;
+    itemAt(answer.result, 0).success = false;
     expect(() => countFrom(answer)).toThrow(/statement failed/);
   });
 

@@ -10,6 +10,7 @@
  * reports beside each stored asset.
  */
 
+import { itemAt } from '../src/lib/item-at.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { checkoutPath } from './checkout-path.mjs';
@@ -81,7 +82,11 @@ export const parseAssetListing = (text) => {
     if (!asset.startsWith('- ')) continue;
     const found = ASSET_LINE.exec(asset);
     if (found)
-      assets.push({ id: found[1], bytes: Number(found[2]), sha256: found[3] });
+      assets.push({
+        id: itemAt(found, 1),
+        bytes: Number(found[2]),
+        sha256: itemAt(found, 3),
+      });
     else unreadable.push(asset);
   }
   if (unreadable.length)

@@ -53,7 +53,9 @@ const sectionsLayout = (page: Page) =>
         if (setsColumns) media.push(rule.media.mediaText);
       }
     }
-    const wide = media.length === 1 && matchMedia(media[0]).matches;
+    const [query, ...others] = media;
+    const wide =
+      query !== undefined && others.length === 0 && matchMedia(query).matches;
     return { tracks, media, wide };
   });
 

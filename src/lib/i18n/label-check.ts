@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import { isLabel, type BackTranslationUnit } from './back-translate.ts';
 import { LOCALES, type Locale } from './locales.ts';
 import type { SiteStrings } from './site.ts';
@@ -343,7 +344,7 @@ const SITE_PAGES: Record<keyof SiteStrings, string> = {
 export function renderedOn(key: string): string {
   if (key.startsWith('csv.')) return 'the CSV file a teacher downloads';
   if (!key.startsWith('site.')) return '/classroom-groups';
-  const section = key.slice('site.'.length).split(/[.[ ]/)[0];
+  const section = itemAt(key.slice('site.'.length).split(/[.[ ]/), 0);
   if (!Object.hasOwn(SITE_PAGES, section))
     throw new Error(
       `renderedOn: site.ts has no section "${section}" with a page (${key})`,

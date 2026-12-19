@@ -1,4 +1,5 @@
 import { BUILT_SITE } from '../built-site';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { test, expect } from './fixtures';
 import { LOCALE_METADATA } from '../../src/lib/i18n/metadata';
 import { LOCALES, localisePath } from '../../src/lib/i18n/index';
@@ -24,7 +25,7 @@ test.describe('the sitemap', () => {
     // robots.txt mentions it. A dropped page or a lost locale went unnoticed.
     const xml = await (await request.get('/sitemap-0.xml')).text();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
-      new URL(m[1]).pathname.replace(/\/$/, ''),
+      new URL(itemAt(m, 1)).pathname.replace(/\/$/, ''),
     );
 
     // Every page the build wrote, not a list. The guards that visit "every

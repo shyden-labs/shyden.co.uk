@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import {
@@ -63,8 +64,8 @@ describe('the harness prunes the cache it writes', () => {
         ...live.slice(half).map((s) => [s, s]),
       ]),
       vi: {
-        [retired[0]]: 'Một câu không danh mục nào gửi.',
-        [live[0]]: live[0],
+        [itemAt(retired, 0)]: 'Một câu không danh mục nào gửi.',
+        [itemAt(live, 0)]: live[0],
       },
     };
     const bytes = `${JSON.stringify(cache, null, 2)}\n`;

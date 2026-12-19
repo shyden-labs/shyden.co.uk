@@ -19,6 +19,7 @@
  * The sockets come from a Dialer, so the whole route is unit-tested on the
  * recorded frames; `nodeDialer` is the only code here that opens one.
  */
+import { itemAt } from '../../../../src/lib/item-at.ts';
 import { randomUUID } from 'node:crypto';
 import { createConnection, type Socket } from 'node:net';
 import { connect as tlsConnect, type ConnectionOptions } from 'node:tls';
@@ -161,7 +162,10 @@ export async function openInspector(options: {
     });
     wir.identify();
     const safari = await wir.safari(LISTING_CEILING_MS);
-    const [page] = await wir.pages(safari, options.url, LISTING_CEILING_MS);
+    const page = itemAt(
+      await wir.pages(safari, options.url, LISTING_CEILING_MS),
+      0,
+    );
     wir.attach(safari, page.pageId);
     attached = wir;
     const protocol = new PageProtocol(wir);

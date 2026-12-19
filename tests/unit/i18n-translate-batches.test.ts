@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draftAll } from '../../scripts/i18n-translate.mjs';
 
@@ -45,7 +46,7 @@ describe('draftAll', () => {
       ),
     ).rejects.toThrow(/^DeepL responded 456$/);
     expect(landed).toHaveLength(1);
-    expect(landed[0][0]).toEqual(sources.slice(0, 50));
-    expect(landed[0][1][49]).toBe('草 line 49');
+    expect(itemAt(landed, 0)[0]).toEqual(sources.slice(0, 50));
+    expect(itemAt(landed, 0)[1][49]).toBe('草 line 49');
   });
 });

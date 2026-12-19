@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeBinaryPlist } from '../device/ios/inspector/bplist';
 import { type Dialer, openInspector } from '../device/ios/inspector/connect';
@@ -18,8 +19,8 @@ const WIR = recordedFrames('wir', 'in');
 const at = (needle: string): number =>
   WIR.findIndex((frame) => frame.includes(needle));
 const SAFARI_AT = at('com.apple.mobilesafari');
-const LISTING = WIR[at('_rpc_applicationSentListing:')];
-const TARGET = WIR[at('Target.targetCreated')];
+const LISTING = itemAt(WIR, at('_rpc_applicationSentListing:'));
+const TARGET = itemAt(WIR, at('Target.targetCreated'));
 
 /** A transport that answers its i-th write with `replies[i]`, and remembers every write. */
 class ScriptedTransport implements ByteTransport {
@@ -110,11 +111,16 @@ function dialer(
   const layers: TlsLayer[] = [];
   const closings: ByteTransport[] = [];
   const scripts: Buffer[][][] = [
-    [[mux(MUX[0])]],
-    [[mux(MUX[1])]],
-    [[mux(MUX[2])], [len(LOCKDOWN[0])], [len(LOCKDOWN[1])], [len(LOCKDOWN[2])]],
+    [[mux(itemAt(MUX, 0))]],
+    [[mux(itemAt(MUX, 1))]],
     [
-      [mux(MUX[3])],
+      [mux(itemAt(MUX, 2))],
+      [len(itemAt(LOCKDOWN, 0))],
+      [len(itemAt(LOCKDOWN, 1))],
+      [len(itemAt(LOCKDOWN, 2))],
+    ],
+    [
+      [mux(itemAt(MUX, 3))],
       WIR.slice(0, SAFARI_AT + 1).map(len),
       (options.listings ?? [LISTING]).map(len),
       options.held === 'no target' ? [] : [len(TARGET)],
@@ -203,7 +209,7 @@ describe('opening the inspector on the phone', () => {
 
   it('a phone whose certificate is not its pair record’s stops before any service starts', async () => {
     const forged = Buffer.from(THROWAWAY_PAIR.deviceCertificateDer);
-    forged[forged.length - 1] ^= 0x01;
+    forged[forged.length - 1] = itemAt(forged, forged.length - 1) ^ 0x01;
     const { dial, transports } = dialer({ peerDer: forged });
     await expect(openInspector({ url: onPage, dial })).rejects.toThrow(
       "the phone's certificate is not the one in its pair record",

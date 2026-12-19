@@ -60,8 +60,7 @@ export default defineConfig({
   testDir: './tests/dev',
   // A stray `test.only` fails the run in CI rather than narrowing it (#390).
   forbidOnly: !!process.env.CI,
-  webServer: build?.webServer,
-  grepInvert: build?.grepInvert,
+  ...(build && { webServer: build.webServer, grepInvert: build.grepInvert }),
   use: {
     baseURL,
     colorScheme: 'dark',
@@ -72,7 +71,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     ...(build
       ? { extraHTTPHeaders: { 'X-Dev-Pass': pass ?? '' } }
-      : { storageState: passCookie }),
+      : passCookie && { storageState: passCookie }),
   },
   // Every engine on every dev deploy (#1032 AC5, Shyden 2026-11-22).
   // The e2e suite's own three, WebKit into the silent audio sink (#919).

@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { CSV_LOCALES, type CsvColumn } from '../../src/lib/csv-locale';
 import { nonEmpty, searched } from '../source-files';
@@ -307,7 +308,7 @@ describe('serialiseRoster', () => {
     // Asserted on the CELL, by position, not as `not.toContain('no')` over
     // the whole file -- a substring check is not an existence check, and
     // that one would have been satisfied or broken by unrelated words.
-    expect(lines[1].split(',')[3]).toBe('');
+    expect(itemAt(lines, 1).split(',')[3]).toBe('');
   });
 
   it('omits the class comment when there is no class name', () => {
@@ -478,7 +479,12 @@ describe('todayISO and the filename helpers', () => {
 describe('serialiseGroups', () => {
   it('writes one row per student with a group column', () => {
     expect(
-      serialiseGroups([[sample[0]], [sample[2]]], '7B', '2026-08-06', 'en'),
+      serialiseGroups(
+        [[itemAt(sample, 0)], [itemAt(sample, 2)]],
+        '7B',
+        '2026-08-06',
+        'en',
+      ),
     ).toBe(
       '# Class: 7B\n' +
         '# Groups made 2026-08-06\n' +
@@ -492,7 +498,12 @@ describe('serialiseGroups', () => {
   // made" line ships on the Indonesian export.
   it('writes the Indonesian shape, comment line included', () => {
     expect(
-      serialiseGroups([[sample[0]], [sample[2]]], '7B', '2026-08-06', 'id'),
+      serialiseGroups(
+        [[itemAt(sample, 0)], [itemAt(sample, 2)]],
+        '7B',
+        '2026-08-06',
+        'id',
+      ),
     ).toBe(
       '# Kelas: 7B\n' +
         '# Kelompok dibuat 2026-08-06\n' +
@@ -579,25 +590,25 @@ describe('parseRoster', () => {
   it('accepts blank, no and NO as present', () => {
     for (const v of ['', 'no', 'NO', 'No']) {
       const out = parseRoster(`number,absent\n1,${v}\n`, 'en', en);
-      expect(out.ok && out.roster[0].absent, v).toBe(false);
+      expect(out.ok && itemAt(out.roster, 0).absent, v).toBe(false);
     }
   });
 
   it('accepts yes in any case as absent', () => {
     for (const v of ['yes', 'YES', 'Yes']) {
       const out = parseRoster(`number,absent\n1,${v}\n`, 'en', en);
-      expect(out.ok && out.roster[0].absent, v).toBe(true);
+      expect(out.ok && itemAt(out.roster, 0).absent, v).toBe(true);
     }
   });
 
   it('accepts tidak as present on the Indonesian page', () => {
     const out = parseRoster('nomor,tidak hadir\n1,tidak\n', 'id', id);
-    expect(out.ok && out.roster[0].absent).toBe(false);
+    expect(out.ok && itemAt(out.roster, 0).absent).toBe(false);
   });
 
   it('accepts ya as absent on the Indonesian page', () => {
     const out = parseRoster('nomor,tidak hadir\n1,ya\n', 'id', id);
-    expect(out.ok && out.roster[0].absent).toBe(true);
+    expect(out.ok && itemAt(out.roster, 0).absent).toBe(true);
   });
 
   it('reads L and P as the sexes on the Indonesian page', () => {
@@ -611,7 +622,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number,absent\n1,maybe\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       "Row 1 — absent 'maybe' is not understood. Use yes, no, or leave blank.",
     );
   });
@@ -620,7 +631,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number,sex\n1,Male\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       "Row 1 — sex 'Male' is not understood. Use M, F, or leave blank.",
     );
   });
@@ -632,9 +643,9 @@ describe('parseRoster', () => {
     const out = parseRoster('nomor,jenis kelamin\n1,Male\n', 'id', id);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toContain('L');
-    expect(out.problems[0].message).not.toContain('Use M, F');
-    expect(out.problems[0].message).not.toBe(
+    expect(itemAt(out.problems, 0).message).toContain('L');
+    expect(itemAt(out.problems, 0).message).not.toContain('Use M, F');
+    expect(itemAt(out.problems, 0).message).not.toBe(
       "Row 1 — sex 'Male' is not understood. Use M, F, or leave blank.",
     );
   });
@@ -653,10 +664,10 @@ describe('parseRoster', () => {
     if (out.ok) return;
     expect(out.problems).toHaveLength(3);
     expect(out.problems.map((p) => p.row)).toEqual([2, 3, 4]);
-    expect(out.problems[1].message).toBe(
+    expect(itemAt(out.problems, 1).message).toBe(
       'Row 3 — number 1 is already used by row 1.',
     );
-    expect(out.problems[2].message).toBe(
+    expect(itemAt(out.problems, 2).message).toBe(
       'Row 4 — number is blank. Every student needs one.',
     );
   });
@@ -665,7 +676,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number\n1\nabc\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       "Row 2 — number 'abc' is not a whole number.",
     );
   });
@@ -694,8 +705,8 @@ describe('parseRoster', () => {
     const out = parseRoster('name,sex\nAna,F\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].row).toBeNull();
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).row).toBeNull();
+    expect(itemAt(out.problems, 0).message).toBe(
       'This file has no number column. Every student needs one.',
     );
   });
@@ -704,8 +715,8 @@ describe('parseRoster', () => {
     const out = parseRoster('', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].row).toBeNull();
-    expect(out.problems[0].message).toBe('This file is empty.');
+    expect(itemAt(out.problems, 0).row).toBeNull();
+    expect(itemAt(out.problems, 0).message).toBe('This file is empty.');
   });
 
   // A file whose headers are all present but which carries no data rows is
@@ -734,7 +745,7 @@ describe('parseRoster', () => {
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.roster).toHaveLength(1);
-    expect(out.roster[0].name).toBe('Budi');
+    expect(itemAt(out.roster, 0).name).toBe('Budi');
   });
 
   // Row numbers count DATA rows, not file lines, so a comment sitting
@@ -744,7 +755,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number\n1\n# a note\n# another\n1\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       'Row 2 — number 1 is already used by row 1.',
     );
   });
@@ -785,7 +796,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number,name\n1,Example One\n', 'en', en);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.roster[0].name).toBe('Example One');
+    expect(itemAt(out.roster, 0).name).toBe('Example One');
   });
 
   it('rejects a file of more than MAX_ROSTER rows, naming both numbers', () => {
@@ -793,7 +804,7 @@ describe('parseRoster', () => {
     const out = parseRoster(`number\n${rows}\n`, 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       'This file has 101 students. Student details holds up to 100.',
     );
   });
@@ -808,7 +819,7 @@ describe('parseRoster', () => {
 
   it('handles CRLF line endings, which is what Excel writes', () => {
     const out = parseRoster('number,name\r\n1,Ana\r\n', 'en', en);
-    expect(out.ok && out.roster[0].name).toBe('Ana');
+    expect(out.ok && itemAt(out.roster, 0).name).toBe('Ana');
   });
 
   it('handles a UTF-8 BOM, which is also what Excel writes', () => {
@@ -818,12 +829,12 @@ describe('parseRoster', () => {
 
   it('reads quoted cells containing commas', () => {
     const out = parseRoster('number,name\n1,"Wong, Mei"\n', 'en', en);
-    expect(out.ok && out.roster[0].name).toBe('Wong, Mei');
+    expect(out.ok && itemAt(out.roster, 0).name).toBe('Wong, Mei');
   });
 
   it('reads a doubled quote inside a quoted cell', () => {
     const out = parseRoster('number,name\n1,"Jo ""Jojo"" Tan"\n', 'en', en);
-    expect(out.ok && out.roster[0].name).toBe('Jo "Jojo" Tan');
+    expect(out.ok && itemAt(out.roster, 0).name).toBe('Jo "Jojo" Tan');
   });
 
   it('reads a newline inside a quoted cell without splitting the row', () => {
@@ -831,7 +842,7 @@ describe('parseRoster', () => {
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.roster).toHaveLength(2);
-    expect(out.roster[0].name).toBe('Ana\nMaria');
+    expect(itemAt(out.roster, 0).name).toBe('Ana\nMaria');
   });
 
   it('tolerates headers in any order', () => {
@@ -843,7 +854,7 @@ describe('parseRoster', () => {
 
   it('tolerates headers in a different case and with padding', () => {
     const out = parseRoster(' Number , Name \n1,Ana\n', 'en', en);
-    expect(out.ok && out.roster[0].name).toBe('Ana');
+    expect(out.ok && itemAt(out.roster, 0).name).toBe('Ana');
   });
 
   it('reads the together and apart letters, upper-cased', () => {
@@ -857,7 +868,7 @@ describe('parseRoster', () => {
     const out = parseRoster('number,together\n1,AB\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       "Row 1 — together 'AB' is not a single letter.",
     );
   });
@@ -966,7 +977,7 @@ describe('importFile — the wrong language, refused with a way forward', () => 
     const out = importFile('nomor,nama\n1,Ana\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       'This looks like a Bahasa Indonesia class list. Open the Indonesian ' +
         'version of this page to import it.',
     );
@@ -976,8 +987,10 @@ describe('importFile — the wrong language, refused with a way forward', () => 
     const out = importFile('number,name\n1,Ana\n', 'id', id);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toContain('bahasa Inggris');
-    expect(out.problems[0].message).not.toContain('Bahasa Indonesia class');
+    expect(itemAt(out.problems, 0).message).toContain('bahasa Inggris');
+    expect(itemAt(out.problems, 0).message).not.toContain(
+      'Bahasa Indonesia class',
+    );
   });
 
   // The refusal REPLACES the parse, it does not accompany it. Parsing an
@@ -988,7 +1001,7 @@ describe('importFile — the wrong language, refused with a way forward', () => 
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.problems).toHaveLength(1);
-    expect(out.problems[0].row).toBeNull();
+    expect(itemAt(out.problems, 0).row).toBeNull();
   });
 
   it('refuses a Vietnamese file on the English page, naming Vietnamese', () => {
@@ -997,7 +1010,7 @@ describe('importFile — the wrong language, refused with a way forward', () => 
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.problems).toHaveLength(1);
-    expect(out.problems[0].message).toContain(en.csvLanguageName.vi);
+    expect(itemAt(out.problems, 0).message).toContain(en.csvLanguageName.vi);
   });
 
   it('passes a right-language file straight through to parseRoster', () => {
@@ -1012,7 +1025,7 @@ describe('importFile — the wrong language, refused with a way forward', () => 
     const out = importFile('foo,bar\n1,2\n', 'en', en);
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.problems[0].message).toBe(
+    expect(itemAt(out.problems, 0).message).toBe(
       'This file has no number column. Every student needs one.',
     );
   });

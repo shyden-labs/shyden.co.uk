@@ -43,6 +43,6 @@ export function post(
       ...(init.json ? { Accept: 'application/json' } : {}),
       ...init.headers,
     },
-    body: init.method && init.method !== 'POST' ? undefined : body,
+    body: init.method && init.method !== 'POST' ? null : body,
   });
 }

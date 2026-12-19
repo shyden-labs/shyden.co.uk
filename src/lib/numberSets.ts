@@ -1,3 +1,4 @@
+import { itemAt } from './item-at.ts';
 import { MAX_STUDENTS, anonymousStudent } from './grouping';
 import type { Student } from './grouping';
 import { LETTERS } from './roster';
@@ -194,7 +195,7 @@ export const studentsForInput = (
   const lettered = (sets: number[][]): Map<number, string> => {
     const letters = new Map<number, string>();
     sets.forEach((set, index) => {
-      for (const number of set) letters.set(number, LETTERS[index]);
+      for (const number of set) letters.set(number, itemAt(LETTERS, index));
     });
     return letters;
   };

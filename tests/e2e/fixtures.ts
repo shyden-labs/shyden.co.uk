@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { refuseMouseOnPhone } from '../device/no-mouse-on-phone';
 import {
   test as base,
@@ -483,7 +484,7 @@ const realDeviceTest = base.extend<
         (...args: unknown[]) => Promise<unknown>
       >;
       for (const method of REQUEST_METHODS) {
-        const original = loose[method].bind(request);
+        const original = itemAt(loose, method).bind(request);
         loose[method] = (urlOrRequest: unknown, options?: unknown) =>
           original(
             typeof urlOrRequest === 'string'

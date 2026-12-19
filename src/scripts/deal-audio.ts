@@ -239,7 +239,7 @@ export function createDealAudio(deps: DealAudioDeps): DealAudio {
       at,
       gain: event.gain,
       durationS: event.durationS,
-      pan: event.pan,
+      pan: event.pan ?? 0,
     };
     switch (event.kind) {
       case 'roll':

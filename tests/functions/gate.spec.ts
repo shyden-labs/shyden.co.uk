@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -97,12 +98,17 @@ test('a visitor with a DEV pass is let through, marked noindex', async ({
 
   // `_headers` survives the move to Workers (#1419): every header it sets on
   // every path reaches a page and a static file, read from the file itself.
-  const everyPath = readFileSync('public/_headers', 'utf8')
-    .split('/*')[1]
+  const everyPath = itemAt(
+    readFileSync('public/_headers', 'utf8').split('/*'),
+    1,
+  )
     .split('\n')
     .map((line) => /^\s+([\w-]+):\s*(.+)$/.exec(line))
     .filter((match) => match !== null)
-    .map(([, name, value]) => [name.toLowerCase(), value.trim()] as const);
+    .map(
+      (match) =>
+        [itemAt(match, 1).toLowerCase(), itemAt(match, 2).trim()] as const,
+    );
   expect(everyPath.length).toBeGreaterThan(0);
   const asset = await request.get('/favicon.svg', { maxRedirects: 0 });
   for (const [name, value] of everyPath) {
@@ -118,7 +124,7 @@ test('a visitor with a DEV pass is let through, marked noindex', async ({
   expect.soft(pass.headers()['referrer-policy']).toBe('no-referrer');
   const location = new URL(pass.headers()['location'] ?? '');
   expect.soft(location.origin).toBe('https://dev.yaweloidle.com');
-  const [payload, signature] = (
+  const [payload = '', signature] = (
     location.searchParams.get('dev_pass') ?? ''
   ).split('.');
   expect
