@@ -79,7 +79,7 @@ const repositoryIssues = () => {
         /** @type {unknown[]} */
         const read = batch;
         every.push(...read);
-        return every;
+        if (batch.length < PAGE) return every;
       }
       throw new Error(
         `the repository holds more than ${PAGE * MOST_PAGES} issues`,

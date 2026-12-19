@@ -174,7 +174,7 @@ export function reportRows(output: unknown): ReportRow[] {
   const [statement] = output as unknown[];
   const answer: Record<string, unknown> =
     statement && typeof statement === 'object' ? { ...statement } : {};
-  if (!Array.isArray(answer.results))
+  if (answer.success !== true || !Array.isArray(answer.results))
     throw new Error(`the SELECT did not succeed: ${excerpt(statement)}`);
   return answer.results
     .map((row, at) => checkedRow(row, at))
