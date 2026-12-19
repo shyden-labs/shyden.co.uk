@@ -108,7 +108,7 @@ export const flattenReport = (report) => {
             // opt-in per spec, so "no recording" means one of two different
             // things and the page must not spell them the same way.
             file: spec.file ?? file,
-            video: (r.attachments ?? []).find((a) => a.name === 'video')?.path,
+            video: (r.attachments ?? []).find((a) => a.name !== '')?.path,
           });
   };
   // Each top-level entry is a FILE; its children are the describes.
