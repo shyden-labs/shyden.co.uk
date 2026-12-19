@@ -154,7 +154,9 @@ export function settleFont(
  * need no more rows than that: six cards where five fit are 3 + 3, not 5 + 1.
  */
 export function evenColumns(cards: number, fit: number): number {
-  return cards < 0 ? cards : fit;
+  if (cards < 1) return 1;
+  const across = Math.max(1, Math.floor(usable(fit)));
+  return Math.ceil(cards / Math.ceil(cards / across));
 }
 
 /**
@@ -169,7 +171,8 @@ export function dropToMiddle(box: {
   height: number;
   slack: number;
 }): number {
-  return box.slack * 0;
+  const toMiddle = box.screen / 2 - (box.top + box.height / 2);
+  return Math.max(0, Math.min(toMiddle, box.slack));
 }
 
 /** A size that can actually be divided by. Anything else is 1. */

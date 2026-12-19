@@ -1847,6 +1847,10 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           }),
         );
 
+      // The overlay, never a granted full screen: Firefox's own fills the
+      // runner's whole display, so all three sizes measured one (CI run
+      // 50491802096).
+      await refuseFullscreen(page);
       for (const size of PROJECTORS) {
         let before = '';
         await test.step(`${size.width}x${size.height}: the class is built`, async () => {
@@ -1888,7 +1892,10 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
                   parseFloat(style.paddingBottom) -
                   document.getElementById('cg-results')!.getBoundingClientRect()
                     .bottom,
-                drop: parseFloat(getComputedStyle(el).marginTop),
+                // What was added above the cards, however it was added.
+                drop:
+                  parseFloat(getComputedStyle(el).marginTop) +
+                  parseFloat(getComputedStyle(el).paddingTop),
               };
             });
 
