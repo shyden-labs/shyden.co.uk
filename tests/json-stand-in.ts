@@ -48,7 +48,7 @@ export const standIn = () => {
     async start() {
       server = createServer((request, response) => {
         let body = '';
-        request.on('data', (chunk) => (body += chunk));
+        request.on('data', (chunk: Buffer) => (body += chunk.toString()));
         request.on('end', () => {
           const got = {
             method: request.method ?? '',
@@ -82,7 +82,9 @@ export const standIn = () => {
     stop: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();
-        server.close(() => resolve());
+        server.close(() => {
+          resolve();
+        });
       }),
     /** What reached this stand-in, closed by a sentinel it must also hold. */
     record: async () => (await closeRecord()).slice(0, -1),
@@ -116,9 +118,11 @@ export const runScript = (
       ...(cwd === undefined ? {} : { cwd }),
     });
     let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('close', (code) => resolve({ code, out }));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.on('close', (code) => {
+      resolve({ code, out });
+    });
   });
 
 /**

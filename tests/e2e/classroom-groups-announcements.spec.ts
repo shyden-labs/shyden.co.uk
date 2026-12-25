@@ -37,11 +37,10 @@ const recordOperations = (page: Page) =>
     const hidden = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       'hidden',
-    )!;
-    const text = Object.getOwnPropertyDescriptor(
-      Node.prototype,
-      'textContent',
-    )!;
+    );
+    const text = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    if (!hidden || !text)
+      throw new Error('this browser has no hidden or textContent to record');
 
     document.addEventListener('DOMContentLoaded', () => {
       // Named three, then DERIVED. A hand-written list is the shape that let
@@ -65,11 +64,11 @@ const recordOperations = (page: Page) =>
         Object.defineProperty(el, 'hidden', {
           configurable: true,
           get() {
-            return hidden.get!.call(this);
+            return hidden.get?.call(this) as unknown;
           },
           set(value: boolean) {
             log(`${id}:${value ? 'hide' : 'show'}`);
-            hidden.set!.call(this, value);
+            hidden.set?.call(this, value);
           },
         });
       }
@@ -98,12 +97,12 @@ const recordOperations = (page: Page) =>
       Object.defineProperty(Node.prototype, 'textContent', {
         configurable: true,
         get() {
-          return text.get!.call(this);
+          return text.get?.call(this) as unknown;
         },
-        set(value: string) {
+        set(this: Node, value: string) {
           const id = liveRegionOf(this);
           if (id !== null) log(`${id}:write`);
-          text.set!.call(this, value);
+          text.set?.call(this, value);
         },
       });
     });

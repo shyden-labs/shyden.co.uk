@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   declarationsRead,
-  expectNothingFound,
+  itFindsNothing,
   type Reading,
 } from '../unit/spec-scan';
 import ts from 'typescript';
@@ -238,8 +238,8 @@ const analyze = (file: string, text: string): readonly string[] =>
   read(file, text).findings;
 
 describe('a real phone cannot resize its own screen', () => {
-  it('every test that resizes the viewport is tagged @emulated-viewport, none the phone runs reads it, and no tag is stale', () => {
-    expectNothingFound(read, declarationsRead('tests and groups read'));
+  describe('every test that resizes the viewport is tagged @emulated-viewport, none the phone runs reads it, and no tag is stale', () => {
+    itFindsNothing(read, declarationsRead('tests and groups read'));
   });
 });
 

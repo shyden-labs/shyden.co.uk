@@ -18,6 +18,7 @@
  * `GITHUB_TOKEN`, which needs `actions: read` and `issues: write`. Imports
  * nothing from `node_modules`. Exits 2 on an argument, 1 on any failure.
  */
+import { parseJson } from './parse-json.mjs';
 import { die, messageOf } from './errors.mjs';
 import { githubJson } from './json-answer.mjs';
 import { endpoint, setting } from './settings.mjs';
@@ -60,7 +61,9 @@ const errorOf = async (github, run) => {
         ? answer.jobs
         : undefined;
     const failed = Array.isArray(jobs)
-      ? jobs.find((job) => job?.conclusion === 'failure')
+      ? /** @type {({ id?: unknown, conclusion?: unknown } | null)[]} */ (
+          jobs
+        ).find((job) => job?.conclusion === 'failure')
       : undefined;
     if (typeof failed?.id !== 'number') return { unread: 'no failed job' };
     const errorLine = updateErrorLine(
@@ -130,7 +133,9 @@ export const report = async (github, now) => {
   // unassigned notice is read back here: it would reach no one.
   const assigned =
     Array.isArray(assignees) &&
-    assignees.some((each) => each?.login === NOTICE_ASSIGNEE);
+    /** @type {({ login?: unknown } | null)[]} */ (assignees).some(
+      (each) => each?.login === NOTICE_ASSIGNEE,
+    );
   if (!assigned)
     throw new Error(
       `Opened #${number}, but it is not assigned to ${NOTICE_ASSIGNEE}`,
@@ -159,7 +164,7 @@ const github = () => {
     json: async (path, body) => {
       const answer = await text(path, body);
       try {
-        return JSON.parse(answer);
+        return parseJson(answer);
       } catch {
         throw new Error('GitHub answered with what is not JSON');
       }
@@ -173,6 +178,8 @@ if (import.meta.main) {
     process.exit(2);
   }
   await report(github(), new Date())
-    .then((done) => console.log(done))
-    .catch((error) => die(messageOf(error)));
+    .then((done) => {
+      console.log(done);
+    })
+    .catch((/** @type {unknown} */ error) => die(messageOf(error)));
 }

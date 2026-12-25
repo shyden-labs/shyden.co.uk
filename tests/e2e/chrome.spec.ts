@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -189,6 +190,59 @@ test.describe('header + footer', () => {
     },
   );
 
+  // #1125: Safari held keyboard focus on a clicked <summary> for good. Every
+  // disclosure a page shows is tapped, so one added later is covered too.
+  for (const path of [
+    '/',
+    '/classroom-groups',
+    '/yeetalk-calculators',
+    '/support',
+    '/api/docs/',
+  ]) {
+    test(
+      `${path}: focus walks on from every disclosure that was clicked`,
+      {
+        tag: '@desktop',
+        annotation: {
+          type: GROUP_ONLY,
+          description: 'a hardware keyboard: the phones have no Tab key',
+        },
+      },
+      async ({ page, browserName }) => {
+        // Narrow, so the header shows its menu beside the language list.
+        await atViewport(page, { width: 390, height: 844 });
+        await page.goto(path);
+        const summaries = page.locator('summary:visible');
+        await expect(summaries.first()).toBeVisible();
+        const count = await summaries.count();
+        expect(
+          count,
+          'the menu and the language list at least',
+        ).toBeGreaterThan(1);
+        for (let i = 0; i < count; i += 1) {
+          for (const direction of ['forwards', 'backwards'] as const) {
+            // A fresh page each time: an open menu lies over what is below it.
+            await page.goto(path);
+            const summary = summaries.nth(i);
+            const label =
+              (await summary.getAttribute('aria-label')) ??
+              (await summary.innerText());
+            const name = `${i + 1} of ${count}, ${label}, ${direction}`;
+            const before = await summary.evaluate(
+              (el) => (el.parentElement as HTMLDetailsElement).open,
+            );
+            await tapOn(summary);
+            await expect
+              .soft(summary.locator('xpath=..'), name)
+              .toHaveJSProperty('open', !before);
+            await page.keyboard.press(tabKey(browserName, direction));
+            await expect.soft(summary, name).not.toBeFocused();
+          }
+        }
+      },
+    );
+  }
+
   test('no header link overrides the visitor’s own Tab preference', async ({
     page,
   }) => {
@@ -203,14 +257,14 @@ test.describe('header + footer', () => {
     const headerLinks = await page
       .locator('header a')
       .evaluateAll((els) =>
-        els.map((e) => e.className || e.textContent?.trim()),
+        els.map((e) => e.getAttribute('class') || e.textContent.trim()),
       );
     const withTabindex = await page
       .locator('header a[tabindex]')
       .evaluateAll((els) =>
         els.map(
           (e) =>
-            `${e.className || e.textContent?.trim()}=${e.getAttribute('tabindex')}`,
+            `${e.getAttribute('class') || e.textContent.trim()}=${String(e.getAttribute('tabindex'))}`,
         ),
       );
     expect(
@@ -290,7 +344,7 @@ test.describe('the header and its menu, at every width', () => {
             await expect.soft(links).toHaveCount(labels.length);
             await expect.soft(links).toHaveText(labels);
             for (const a of await links.all())
-              await atLeast44(a, `"${await a.textContent()}"`);
+              await atLeast44(a, `"${String(await a.textContent())}"`);
             if (locale === 'en') {
               // Opened by a tap: the nav is revealed, with no JS involved.
               await expect.soft(details).toHaveJSProperty('open', true);
@@ -312,12 +366,15 @@ test.describe('the header and its menu, at every width', () => {
               // wrapper made these links render off-screen / non-visible on
               // every engine.
               await expect.soft(a).toBeVisible();
-              await atLeast44(a, `"${await a.textContent()}"`);
+              await atLeast44(a, `"${String(await a.textContent())}"`);
             }
             // The last link (Contact) previously overflowed past the edge.
-            const lastBox = await links.last().boundingBox();
+            const lastBox = present(
+              await links.last().boundingBox(),
+              'lastBox',
+            );
             expect
-              .soft(lastBox!.x + lastBox!.width)
+              .soft(lastBox.x + lastBox.width)
               .toBeLessThanOrEqual(await layoutWidth(page));
           }
 
@@ -334,9 +391,12 @@ test.describe('the header and its menu, at every width', () => {
               await expect.soft(nav).toHaveCSS('flex-direction', 'row');
               await expect.soft(nav).toHaveCSS('position', 'static');
             }
-            const lastBox = await links.last().boundingBox();
+            const lastBox = present(
+              await links.last().boundingBox(),
+              'lastBox',
+            );
             expect
-              .soft(lastBox!.x + lastBox!.width)
+              .soft(lastBox.x + lastBox.width)
               .toBeLessThanOrEqual(await layoutWidth(page));
           }
         },

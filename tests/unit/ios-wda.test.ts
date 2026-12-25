@@ -53,13 +53,13 @@ describe('toScreenPoint', () => {
 
 function recorder(answers: Record<string, unknown> = {}) {
   const calls: [string, string, unknown][] = [];
-  const http: Http = async (method, path, body) => {
+  const http: Http = (method, path, body) => {
     calls.push([method, path, body]);
     const key = `${method} ${path}`;
-    if (key in answers) return answers[key];
+    if (key in answers) return Promise.resolve(answers[key]);
     if (method === 'POST' && path === '/session')
-      return { sessionId: 'S1', capabilities: {} };
-    return null;
+      return Promise.resolve({ sessionId: 'S1', capabilities: {} });
+    return Promise.resolve(null);
   };
   return { calls, http };
 }
@@ -215,8 +215,10 @@ describe('httpFor: a failed request says why', () => {
   });
 
   it('says it had no answer within the ceiling when the request timed out', async () => {
-    vi.stubGlobal('fetch', async () => {
-      throw new DOMException('The operation timed out.', 'TimeoutError');
+    vi.stubGlobal('fetch', () => {
+      return Promise.reject(
+        new DOMException('The operation timed out.', 'TimeoutError'),
+      );
     });
     await expect(
       httpFor('http://127.0.0.1:8100')('GET', '/status'),
@@ -226,12 +228,17 @@ describe('httpFor: a failed request says why', () => {
   });
 
   it('names each cause in the chain, and claims no timeout, when the connection failed', async () => {
-    vi.stubGlobal('fetch', async () => {
-      throw new TypeError('fetch failed', {
-        cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:8100'), {
-          code: 'ECONNREFUSED',
+    vi.stubGlobal('fetch', () => {
+      return Promise.reject(
+        new TypeError('fetch failed', {
+          cause: Object.assign(
+            new Error('connect ECONNREFUSED 127.0.0.1:8100'),
+            {
+              code: 'ECONNREFUSED',
+            },
+          ),
         }),
-      });
+      );
     });
     await expect(
       httpFor('http://127.0.0.1:8100')('GET', '/status'),

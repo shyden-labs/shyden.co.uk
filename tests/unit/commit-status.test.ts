@@ -22,11 +22,13 @@ describe('postStatus', () => {
   const stub = () =>
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
+      vi.fn((url: string, init: RequestInit) => {
         calls.push({ url, init });
-        return new Response(JSON.stringify(answer.body), {
-          status: answer.status,
-        });
+        return Promise.resolve(
+          new Response(JSON.stringify(answer.body), {
+            status: answer.status,
+          }),
+        );
       }),
     );
 
@@ -59,7 +61,7 @@ describe('postStatus', () => {
     expect(
       new Headers(itemAt(calls, 0).init.headers).get('authorization'),
     ).toBe('Bearer gh-token');
-    expect(JSON.parse(String(itemAt(calls, 0).init.body))).toEqual({
+    expect(JSON.parse(itemAt(calls, 0).init.body as string)).toEqual({
       state: 'success',
       context: 'dev-verified',
       description: 'Dev deployed + verified (run 42)',

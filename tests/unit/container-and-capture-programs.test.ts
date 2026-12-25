@@ -43,7 +43,8 @@ describe('the desktop container runs npm and Playwright by path (#1275)', () => 
     const closed: string[] = [];
 
     await inside(['--project=chromium'], {
-      forward: async () => ({ close: () => closed.push('forward') }) as never,
+      forward: () =>
+        Promise.resolve({ close: () => closed.push('forward') } as never),
     });
 
     expect(calls).toEqual([
@@ -59,7 +60,7 @@ describe('the desktop container runs npm and Playwright by path (#1275)', () => 
 });
 
 describe("the visual capture reads HEAD's picture through git by path (#1275)", () => {
-  it('asks git whether HEAD has the file, then reads it', async () => {
+  it('asks git whether HEAD has the file, then reads it', () => {
     const bytes = new Uint8Array([1, 2, 3]);
     answers = [{ status: 0 }, { status: 0, stdout: bytes }];
 
@@ -68,12 +69,14 @@ describe("the visual capture reads HEAD's picture through git by path (#1275)", 
       { command: GIT, args: ['cat-file', '-e', 'HEAD:a.png'] },
       { command: GIT, args: ['show', 'HEAD:a.png'] },
     ]);
+    return Promise.resolve();
   });
 
-  it('is undefined for a picture HEAD does not have', async () => {
+  it('is undefined for a picture HEAD does not have', () => {
     answers = [{ status: 128 }];
 
     expect(committedAtHead('new.png')).toBeUndefined();
     expect(calls).toHaveLength(1);
+    return Promise.resolve();
   });
 });

@@ -1,5 +1,6 @@
 import type { Strings } from '../lib/i18n';
 import { fitScale, settleFont } from '../lib/fit';
+import { dropCards, evenRows, liftCards } from './board-rows';
 import { button } from './dom';
 
 /**
@@ -98,11 +99,14 @@ export function renderProjector(
   t: Strings,
   handlers: ProjectorHandlers,
 ): Projector | null {
+  // An older browser may have no fullscreen or no font loading to ask.
+  const maybeDoc = doc as Partial<Document>;
   const board = doc.getElementById('cg-board');
   const bar = doc.getElementById('cg-board-bar');
   const openButton = doc.getElementById('cg-board-open');
   const results = doc.getElementById('cg-results');
-  if (!board || !bar || !openButton || !results) return null;
+  const tables = doc.getElementById('cg-tables');
+  if (!board || !bar || !openButton || !results || !tables) return null;
 
   // Focusable, but not in the tab order: the board is a destination for
   // focus, never a stop on the way through the page.
@@ -173,6 +177,16 @@ export function renderProjector(
   };
 
   /**
+   * Set the type, and the rows with it: the columns are `em`, so how many fit
+   * moves with the font, and a height is only worth reading once both are set
+   * (#1377).
+   */
+  const typeAt = (font: number) => {
+    stage.style.fontSize = `${font}px`;
+    evenRows(tables);
+  };
+
+  /**
    * Size the stage so the groups fill the board without dropping below the
    * readable floor.
    *
@@ -198,7 +212,8 @@ export function renderProjector(
     // `scrollHeight` on a clipping box is never less than `clientHeight`, so
     // a sheet that fitted at 16px measured EXACTLY `available`, which is
     // `wanted === 1` every time.
-    stage.style.fontSize = `${BASE_PX}px`;
+    liftCards(tables);
+    typeAt(BASE_PX);
     const available = board.clientHeight - bar.offsetHeight;
     const atBase = { font: BASE_PX, height: stage.scrollHeight };
     const { scale, scrolls: onTheFloor } = fitScale(
@@ -208,7 +223,7 @@ export function renderProjector(
       BASE_PX,
     );
     const applied = BASE_PX * scale;
-    stage.style.fontSize = `${applied}px`;
+    typeAt(applied);
 
     // MEASURE, SCALE, RE-MEASURE -- because height is not linear in the
     // scale. The board's grid tracks are `em` (deliberately: `rem` left a
@@ -230,17 +245,19 @@ export function renderProjector(
     // rather than taken and ignored.
     if (!onTheFloor && stage.scrollHeight > stage.clientHeight) {
       const measure = (font: number): number => {
-        stage.style.fontSize = `${font}px`;
+        typeAt(font);
         return stage.scrollHeight;
       };
-      stage.style.fontSize = `${settleFont(
-        stage.clientHeight,
-        atBase,
-        { font: applied, height: stage.scrollHeight },
-        FLOOR_PX,
-        measure,
-        SETTLE_READINGS,
-      )}px`;
+      typeAt(
+        settleFont(
+          stage.clientHeight,
+          atBase,
+          { font: applied, height: stage.scrollHeight },
+          FLOOR_PX,
+          measure,
+          SETTLE_READINGS,
+        ),
+      );
     }
 
     // READ, never predicted. A verdict computed before the layout it
@@ -255,12 +272,10 @@ export function renderProjector(
     // it did not need. So the class goes on first, the stage is read as
     // `overflow: auto`, and the class stays only if that reading overflows.
     board.classList.add('scrolls');
-    board.classList.toggle('scrolls', stage.scrollHeight > stage.clientHeight);
+    const overflows = stage.scrollHeight > stage.clientHeight;
+    board.classList.toggle('scrolls', overflows);
+    if (!overflows) dropCards(tables, { board, stage, sheet: results });
   };
-
-  // Declared before `enter` because the fullscreen grant handler inside it
-  // has to be able to call this -- see that handler's own comment.
-  let leave: () => Promise<void>;
 
   /**
    * Cancel a reveal in progress AND undo its half-finished state.
@@ -303,10 +318,9 @@ export function renderProjector(
     for (const group of groups) group.classList.add('revealing');
     groups.forEach((group, i) => {
       revealTimers.push(
-        window.setTimeout(
-          () => group.classList.add('revealed'),
-          i * REVEAL_STEP_MS,
-        ),
+        window.setTimeout(() => {
+          group.classList.add('revealed');
+        }, i * REVEAL_STEP_MS),
       );
     });
   };
@@ -330,7 +344,7 @@ export function renderProjector(
     // into fullscreen on a board that is already `display: none`, leaving
     // the whole page unreachable behind a blank fullscreen surface with no
     // way back but the browser's own.
-    void board
+    void (board as Partial<HTMLElement>)
       .requestFullscreen?.()
       .then(() => {
         // A grant that lands while the board is closed must be UNDONE, not
@@ -339,7 +353,7 @@ export function renderProjector(
         // blank surface.
         if (!open) {
           if (doc.fullscreenElement)
-            void doc.exitFullscreen?.().catch(() => {});
+            void maybeDoc.exitFullscreen?.().catch(() => {});
           return;
         }
         // While a board is open, the grant is that board's, whichever
@@ -364,13 +378,13 @@ export function renderProjector(
     refit();
   };
 
-  leave = async () => {
+  const leave = async () => {
     if (!open && !doc.fullscreenElement) return;
     if (!open && doc.fullscreenElement) {
       // The late-grant case: already left, but a fullscreen request landed
       // afterwards. Undo just that, and leave the rest alone -- it is
       // already in its closed state.
-      await doc.exitFullscreen?.().catch(() => {});
+      await maybeDoc.exitFullscreen?.().catch(() => {});
       return;
     }
     open = false;
@@ -394,7 +408,7 @@ export function renderProjector(
     // the exception -- the overlay fallback is what the refusal case uses.
     inFullscreen = false;
     if (doc.fullscreenElement) {
-      await doc.exitFullscreen?.().catch(() => {});
+      await maybeDoc.exitFullscreen?.().catch(() => {});
     }
 
     // Back exactly where it came from, before the board is hidden, so the
@@ -479,7 +493,7 @@ export function renderProjector(
   // without any resize, so the verdict `refit` took against the fallback face
   // went stale: `scrolls` stayed on for a sheet that then fitted exactly (#674).
   // Like `resize` above, this stays wired and `refit` ignores it while closed.
-  doc.fonts?.addEventListener('loadingdone', refit);
+  maybeDoc.fonts?.addEventListener('loadingdone', refit);
 
   return {
     setShuffleLabel: (label: string) => {

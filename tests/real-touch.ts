@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import { adb } from '../scripts/adb.mjs';
 import { onRealDevice } from './device/device-downloads';
@@ -270,10 +271,10 @@ export function travel(
 ): { moved: number; wanted: number } {
   const a = now.split(',').map(Number);
   const b = before.split(',').map(Number);
-  const startY = b[7]!;
-  const end = Math.max(0, b[8]!);
+  const startY = itemAt(b, 7);
+  const end = Math.max(0, itemAt(b, 8));
   const wanted = Math.min(end, Math.max(0, startY + dy)) - startY;
-  return { moved: a[7]! - startY, wanted };
+  return { moved: itemAt(a, 7) - startY, wanted };
 }
 
 /**
@@ -296,7 +297,9 @@ export function scrolled(now: string, before: string): boolean {
   const a = now.split(',').map(Number);
   const b = before.split(',').map(Number);
   // The element's y, then the page's scrollX and scrollY.
-  return [1, 6, 7].some((i) => Math.abs(a[i]! - b[i]!) >= STILL_PX);
+  return [1, 6, 7].some(
+    (i) => Math.abs(itemAt(a, i) - itemAt(b, i)) >= STILL_PX,
+  );
 }
 
 /**
@@ -660,7 +663,7 @@ async function armLanding(target: Locator): Promise<void> {
           labels.some((l) => l === t || l.contains(t));
         if (mine && e.isTrusted && e.pointerType === 'touch') record.at = 'ok';
         else
-          record.stray = `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''} (${e.pointerType}, trusted ${e.isTrusted})`;
+          record.stray = `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''} (${e.pointerType}, trusted ${String(e.isTrusted)})`;
       },
       { capture: true, once: true },
     );
@@ -726,7 +729,7 @@ export function landingVerdict(
   record: LandingRecord | undefined,
   elapsedMs: number,
   ceilingMs: number,
-): string | null | 'wait' {
+): string | null {
   if (record?.clicked) return null;
   if (record?.stray) return `the touch reached ${record.stray} instead`;
   if (elapsedMs <= ceilingMs) return 'wait';

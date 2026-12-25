@@ -164,7 +164,10 @@ describe("the iPhone inspector's fixtures hold none of the phone's secrets", () 
   it('every PEM block is one of the throwaway pair', () => {
     const foreign = pemBlocks
       .filter((block) => !THROWAWAY_PEMS.has(block.hash))
-      .map((block) => `${block.file}: a ${block.kind} that is not throwaway`);
+      .map(
+        (block) =>
+          `${block.file}: a ${String(block.kind)} that is not throwaway`,
+      );
     expect(searched(foreign, { of: pemBlocks, what: 'PEM blocks' })).toEqual(
       [],
     );

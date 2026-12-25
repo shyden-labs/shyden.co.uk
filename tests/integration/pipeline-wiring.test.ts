@@ -1,3 +1,5 @@
+import { BASH } from '../../scripts/programs.mjs';
+import { present } from '../../src/lib/present';
 import { describe, it, expect } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +25,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     id?: string;
     name?: string;
     if?: unknown;
-    run?: unknown;
+    run?: string;
     env?: Record<string, unknown>;
   };
   type RollbackWorkflow = {
@@ -41,9 +43,12 @@ describe('the deploy pipeline runs what it claims to', () => {
       'steps in the rollback job',
     );
   const rollbackStep = (name: string): RollbackStep => {
-    const step = rollbackSteps().find((each) => each.name === name);
+    const step = present(
+      rollbackSteps().find((each) => each.name === name),
+      'step',
+    );
     expect(step, `rollback.yml has no step named '${name}'`).toBeDefined();
-    return step!;
+    return step;
   };
 
   // A step's script as the runner runs it: bash with -eo pipefail and no
@@ -58,8 +63,8 @@ describe('the deploy pipeline runs what it claims to', () => {
     env: Record<string, string>,
     cloudflareApi?: string,
   ) => {
-    const script = String(step.run ?? '');
-    expect(script, `${step.name} runs no script`).not.toBe('');
+    const script = step.run ?? '';
+    expect(script, `${String(step.name)} runs no script`).not.toBe('');
     expect(script, 'an expression reaches a script through env').not.toMatch(
       /\$\{\{/,
     );
@@ -68,7 +73,7 @@ describe('the deploy pipeline runs what it claims to', () => {
     writeFileSync(outputs, '');
     try {
       const run = spawnSync(
-        'bash',
+        BASH,
         ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script],
         {
           encoding: 'utf8',
@@ -110,7 +115,9 @@ describe('the deploy pipeline runs what it claims to', () => {
        server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
     ]);
     const port = await new Promise<string>((resolve, reject) => {
-      child.stdout.once('data', (chunk) => resolve(String(chunk).trim()));
+      child.stdout.once('data', (chunk) => {
+        resolve(String(chunk).trim());
+      });
       child.once('error', reject);
     });
     return {

@@ -49,9 +49,12 @@ export function treeReading(
     throw new Error(
       `the tree reading at ${path} cannot be read (${String(error)}); ` +
         'tests/tree-reading-setup.ts writes it before any test runs.',
+      { cause: error },
     );
   }
-  const reading = parsed as Partial<TreeReading>;
+  const reading = parsed as {
+    [K in keyof TreeReading]?: TreeReading[K] | null;
+  };
   if (
     !Array.isArray(reading.tracked) ||
     !Array.isArray(reading.committable) ||

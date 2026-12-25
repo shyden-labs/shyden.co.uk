@@ -1,3 +1,5 @@
+import { present } from '../../src/lib/present';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
 
@@ -194,24 +196,23 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     };
     const page = {
       mouse: {
-        move: async (x: number, y: number) => {
+        move: (x: number, y: number) => {
           sent.push(['move', x, y]);
+          return Promise.resolve();
         },
-        wheel: async (dx: number, dy: number) => {
+        wheel: (dx: number, dy: number) => {
           sent.push(['wheel', dx, dy]);
           shift += restyleOnWheel;
           if (wheelMoves) pending = { dy, samples: landsAfterSamples };
           land();
+          return Promise.resolve();
         },
       },
     };
     const target = {
       page: () => page,
-      waitFor: async () => undefined,
-      evaluate: async (
-        _fn: unknown,
-        arg?: { offset?: { x: number; y: number } },
-      ) => {
+      waitFor: () => Promise.resolve(undefined),
+      evaluate: (_fn: unknown, arg?: { offset?: { x: number; y: number } }) => {
         if (arg === undefined) shapeSamples++;
         if (arg === undefined && pending !== null) {
           pending.samples--;
@@ -219,22 +220,24 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         }
         const r = rect();
         if (arg === undefined)
-          return [
-            r.x,
-            r.y,
-            r.width,
-            r.height,
-            0,
-            VIEW.height,
-            0,
-            scrollY,
-            maxScroll,
-          ].join(',');
+          return Promise.resolve(
+            [
+              r.x,
+              r.y,
+              r.width,
+              r.height,
+              0,
+              VIEW.height,
+              0,
+              scrollY,
+              maxScroll,
+            ].join(','),
+          );
         const point = {
           x: r.x + (arg.offset ? arg.offset.x : r.width / 2),
           y: r.y + (arg.offset ? arg.offset.y : r.height / 2),
         };
-        return {
+        return Promise.resolve({
           point,
           viewTop: 0,
           viewHeight: VIEW.height,
@@ -243,16 +246,19 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
           boxInView: r.y >= 0 && r.y + r.height <= VIEW.height,
           hit: null,
           keyboard: false,
-        };
+        });
       },
-      click: async (options: unknown) => {
+      click: (options: unknown) => {
         sent.push(['click', options]);
+        return Promise.resolve();
       },
-      hover: async () => {
+      hover: () => {
         sent.push(['hover']);
+        return Promise.resolve();
       },
-      scrollIntoViewIfNeeded: async () => {
+      scrollIntoViewIfNeeded: () => {
         sent.push(['scrollIntoViewIfNeeded']);
+        return Promise.resolve();
       },
       toString: () => 'locator(#far)',
     };
@@ -521,8 +527,10 @@ const testClock = () => {
   let t = 0;
   return {
     now: () => t,
-    sleep: async (ms: number) => {
+    sleep: (ms: number) => {
       t += ms;
+
+      return Promise.resolve();
     },
   };
 };
@@ -531,22 +539,30 @@ describe('waitUntilMoved', () => {
   it('returns as soon as a sample differs from the one before the input', async () => {
     const shapes = ['a', 'a', 'a', 'b'];
     let read = 0;
-    const result = await waitUntilMoved(async () => shapes[read++]!, 'a', {
-      gapMs: 16,
-      ceilingMs: 1_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilMoved(
+      () => Promise.resolve(itemAt(shapes, read++)),
+      'a',
+      {
+        gapMs: 16,
+        ceilingMs: 1_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ moved: true, waitedMs: 3 * 16 });
     expect(read).toBe(4);
   });
 
   it('reads once and returns at once when the page has already moved', async () => {
     let read = 0;
-    const result = await waitUntilMoved(async () => (read++, 'b'), 'a', {
-      gapMs: 16,
-      ceilingMs: 1_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilMoved(
+      () => Promise.resolve((read++, 'b')),
+      'a',
+      {
+        gapMs: 16,
+        ceilingMs: 1_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ moved: true, waitedMs: 0 });
     expect(read).toBe(1);
   });
@@ -556,18 +572,22 @@ describe('waitUntilMoved', () => {
     // had not begun; that change once ended the wait as if it had.
     const tops = [-762, -761, -761, -400];
     let read = 0;
-    const result = await waitUntilMoved(async () => tops[read++]!, -762, {
-      gapMs: 16,
-      ceilingMs: 1_000,
-      clock: testClock(),
-      differs: (a, b) => Math.abs(a - b) >= 4,
-    });
+    const result = await waitUntilMoved(
+      () => Promise.resolve(itemAt(tops, read++)),
+      -762,
+      {
+        gapMs: 16,
+        ceilingMs: 1_000,
+        clock: testClock(),
+        differs: (a, b) => Math.abs(a - b) >= 4,
+      },
+    );
     expect(result).toEqual({ moved: true, waitedMs: 3 * 16 });
     expect(read).toBe(4);
   });
 
   it('gives up at the ceiling, on its own clock, when nothing moves', async () => {
-    const result = await waitUntilMoved(async () => 'a', 'a', {
+    const result = await waitUntilMoved(() => Promise.resolve('a'), 'a', {
       gapMs: 16,
       ceilingMs: 100,
       clock: testClock(),
@@ -580,11 +600,14 @@ describe('waitUntilStill', () => {
   it('is still once six samples in a row match the one before', async () => {
     const shapes = ['a', 'b', 'c', 'c', 'c', 'c', 'c', 'c', 'c', 'x'];
     let read = 0;
-    const result = await waitUntilStill(async () => shapes[read++]!, {
-      gapMs: 16,
-      ceilingMs: 3_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilStill(
+      () => Promise.resolve(itemAt(shapes, read++)),
+      {
+        gapMs: 16,
+        ceilingMs: 3_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ still: true, waitedMs: 8 * 16 });
     expect(read).toBe(9);
   });
@@ -592,17 +615,20 @@ describe('waitUntilStill', () => {
   it('starts the count again when the shape moves', async () => {
     const shapes = ['a', 'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'b'];
     let read = 0;
-    const result = await waitUntilStill(async () => shapes[read++]!, {
-      gapMs: 10,
-      ceilingMs: 3_000,
-      clock: testClock(),
-    });
+    const result = await waitUntilStill(
+      () => Promise.resolve(itemAt(shapes, read++)),
+      {
+        gapMs: 10,
+        ceilingMs: 3_000,
+        clock: testClock(),
+      },
+    );
     expect(result).toEqual({ still: true, waitedMs: 11 * 10 });
   });
 
   it('gives up at the ceiling, on its own clock, when the shape never settles', async () => {
     let read = 0;
-    const result = await waitUntilStill(async () => String(read++), {
+    const result = await waitUntilStill(() => Promise.resolve(String(read++)), {
       gapMs: 16,
       ceilingMs: 100,
       clock: testClock(),
@@ -658,24 +684,29 @@ describe('scrollOver', () => {
   function fakeTarget() {
     const sent: unknown[] = [];
     const cdp = {
-      send: async (method: string, params: unknown) => {
+      send: (method: string, params: unknown) => {
         sent.push([method, params]);
+
+        return Promise.resolve();
       },
     };
     const page = {
-      context: () => ({ newCDPSession: async () => cdp }),
+      context: () => ({ newCDPSession: () => Promise.resolve(cdp) }),
       mouse: {
-        wheel: async (dx: number, dy: number) => {
+        wheel: (dx: number, dy: number) => {
           sent.push(['wheel', dx, dy]);
+          return Promise.resolve();
         },
       },
     };
     const target = {
       page: () => page,
-      hover: async () => {
+      hover: () => {
         sent.push(['hover']);
+        return Promise.resolve();
       },
-      boundingBox: async () => ({ x: 100, y: 300, width: 80, height: 40 }),
+      boundingBox: () =>
+        Promise.resolve({ x: 100, y: 300, width: 80, height: 40 }),
       toString: () => 'locator(#cg-count)',
     };
     return { target: target as unknown as Locator, sent };
@@ -701,7 +732,7 @@ describe('scrollOver', () => {
     let base = startY;
     const maxScroll = length - VIEW.height;
     const cdp = {
-      send: async (
+      send: (
         method: string,
         params: { type: string; touchPoints: { x: number; y: number }[] },
       ) => {
@@ -720,24 +751,25 @@ describe('scrollOver', () => {
           scrollY = Math.min(maxScroll, Math.max(0, base + past));
         }
         if (params.type === 'touchEnd') last = null;
+        return Promise.resolve();
       },
     };
     const page = {
-      context: () => ({ newCDPSession: async () => cdp }),
-      evaluate: async () => scrollY,
+      context: () => ({ newCDPSession: () => Promise.resolve(cdp) }),
+      evaluate: () => Promise.resolve(scrollY),
     };
     const rect = () => ({ x: 100, y: top - scrollY, width: 80, height: 40 });
     const target = {
       page: () => page,
-      boundingBox: async () => rect(),
-      evaluate: async (_fn: unknown, arg?: { offset?: unknown }) => {
+      boundingBox: () => Promise.resolve(rect()),
+      evaluate: (_fn: unknown, arg?: { offset?: unknown }) => {
         const r = rect();
         if (arg === undefined)
-          return [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(
-            ',',
+          return Promise.resolve(
+            [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(','),
           );
         const point = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        return {
+        return Promise.resolve({
           point,
           viewTop: 0,
           viewHeight: VIEW.height,
@@ -746,7 +778,7 @@ describe('scrollOver', () => {
           boxInView: r.y >= 0 && r.y + r.height <= VIEW.height,
           hit: null,
           keyboard: false,
-        };
+        });
       },
       toString: () => 'locator(h1)',
     };
@@ -865,22 +897,25 @@ describe('scrollOver', () => {
     expect(
       touches.every(([method]) => method === 'Input.dispatchTouchEvent'),
     ).toBe(true);
-    expect(touches[0]![1]).toEqual({
+    expect(itemAt(touches, 0)[1]).toEqual({
       type: 'touchStart',
       touchPoints: [{ x: 140, y: 320 }],
     });
-    expect(touches.at(-2)![1]).toEqual({
+    expect(present(touches.at(-2), 'touches.at(-2)')[1]).toEqual({
       type: 'touchMove',
       touchPoints: [{ x: 140, y: 120 }],
     });
-    expect(touches.at(-1)![1]).toEqual({ type: 'touchEnd', touchPoints: [] });
+    expect(present(touches.at(-1), 'touches.at(-1)')[1]).toEqual({
+      type: 'touchEnd',
+      touchPoints: [],
+    });
   });
 
   it('fails naming the element when it has no box to put a finger on', async () => {
     vi.stubEnv('PW_REAL_DEVICE', '1');
     const { target } = fakeTarget();
     (target as unknown as { boundingBox: () => Promise<null> }).boundingBox =
-      async () => null;
+      () => Promise.resolve(null);
     await expect(scrollOver(target, 200)).rejects.toThrow(
       'locator(#cg-count) has no box to put a finger on',
     );
@@ -896,9 +931,9 @@ describe('backOn', () => {
   const fakePage = () => {
     const sent: unknown[] = [];
     const page = {
-      goBack: async (options: unknown) => {
+      goBack: (options: unknown) => {
         sent.push(['goBack', options]);
-        return null;
+        return Promise.resolve(null);
       },
     };
     return { page: page as unknown as Page, sent };

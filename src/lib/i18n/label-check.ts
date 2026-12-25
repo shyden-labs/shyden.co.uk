@@ -83,11 +83,10 @@ const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 /** The code point that ends where `index` starts, or '' at the start. */
 const codePointBefore = (text: string, index: number): string => {
   if (index === 0) return '';
-  const low = text.charCodeAt(index - 1);
-  const high = index >= 2 ? text.charCodeAt(index - 2) : 0;
-  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff
-    ? text.slice(index - 2, index)
-    : text.slice(index - 1, index);
+  // A code point above U+FFFF takes two places, so read from two back it
+  // answers whole; anything else there is a neighbour, not this one's half.
+  const fromTwoBack = index >= 2 ? (text.codePointAt(index - 2) ?? 0) : 0;
+  return text.slice(index - (fromTwoBack > 0xffff ? 2 : 1), index);
 };
 
 /** The code point that starts at `index`, or '' at the end. */

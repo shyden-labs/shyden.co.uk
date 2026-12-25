@@ -76,10 +76,9 @@ describe('locale routing generalises across every shipped locale', () => {
   it('recognises the locale of every localised path', () => {
     for (const locale of LOCALES) {
       for (const path of PATHS) {
-        expect(
-          localeFromPath(urlFor(path, locale)),
-          `${urlFor(path, locale)}`,
-        ).toBe(locale);
+        expect(localeFromPath(urlFor(path, locale)), urlFor(path, locale)).toBe(
+          locale,
+        );
       }
     }
   });

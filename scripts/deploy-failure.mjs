@@ -32,6 +32,7 @@
  * stand-in that never answers. Imports nothing from `node_modules`. Exits 2
  * on an argument, 1 on any failure.
  */
+import { parseJson } from './parse-json.mjs';
 import { messageOf } from './errors.mjs';
 import { githubJson } from './json-answer.mjs';
 import { endpoint, setting } from './settings.mjs';
@@ -77,7 +78,7 @@ const github = () => {
   const json = async (path, body) => {
     const answer = await text(path, body);
     try {
-      return JSON.parse(answer);
+      return parseJson(answer);
     } catch {
       throw new Error('GitHub answered with what is not JSON');
     }
@@ -98,7 +99,7 @@ const report = async () => {
   /** @type {import('../src/lib/deploy-failure.ts').FallBack} */
   let fallBack = { state: 'none' };
   try {
-    const needs = JSON.parse(process.env.NEEDS ?? '');
+    const needs = parseJson(process.env.NEEDS ?? '');
     if (!reportNeeded(needs)) {
       console.log('Nothing failed and no fall-back ran: no notice.');
       return;
@@ -189,7 +190,7 @@ const report = async () => {
       : undefined;
   const assigned =
     Array.isArray(assignees) &&
-    assignees.some(
+    /** @type {unknown[]} */ (assignees).some(
       (each) =>
         typeof each === 'object' &&
         each !== null &&

@@ -4,6 +4,7 @@
  * reads a visitor's suggestion through it. The request and answer shapes are
  * decided in `src/lib/i18n/back-translate.ts`; this file only talks HTTP.
  */
+import { parseJson } from './parse-json.mjs';
 import {
   libreTranslateBody,
   translatedTexts,
@@ -33,18 +34,25 @@ export async function call(url, init = {}) {
     const cause = error instanceof Error ? (error.cause ?? error) : error;
     throw new Error(
       `${init.method ?? 'GET'} ${url} could not be reached: ${messageOf(cause)}`,
+      { cause: error },
     );
   }
   const text = await response.text();
+  /** @type {unknown} */
   let body;
   try {
-    body = JSON.parse(text);
+    body = parseJson(text);
   } catch {
     body = undefined;
   }
   if (!response.ok) {
     const reason =
-      body && typeof body.error === 'string' ? body.error : text.slice(0, 200);
+      typeof body === 'object' &&
+      body !== null &&
+      'error' in body &&
+      typeof body.error === 'string'
+        ? body.error
+        : text.slice(0, 200);
     throw new Error(
       `${init.method ?? 'GET'} ${url} answered ${response.status}: ${reason}`,
     );

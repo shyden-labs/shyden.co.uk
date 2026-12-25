@@ -12,10 +12,10 @@ import { TEST_PASS_ENV, TEST_PASS_KEYS_ENV } from './functions/local.mjs';
 export async function localRunPass(): Promise<string> {
   const made = process.env[TEST_PASS_ENV];
   if (made) return made;
-  const pair = (await crypto.subtle.generateKey('Ed25519', true, [
+  const pair = await crypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ]);
   const { x } = await crypto.subtle.exportKey('jwk', pair.publicKey);
   process.env[TEST_PASS_KEYS_ENV] = JSON.stringify({ 'functions-local': x });
   const pass = await mintPass(

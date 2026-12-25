@@ -190,7 +190,7 @@ const run = (
   overrides: Record<string, string | undefined> = {},
 ): Promise<{ code: number | null; out: string; err: string }> =>
   new Promise((resolve) => {
-    const env = {
+    const env: Record<string, string | undefined> = {
       ...withoutLocalGit(process.env),
       GITHUB_SHA: merge,
       GITHUB_REF_NAME: 'develop',
@@ -207,9 +207,11 @@ const run = (
     });
     let out = '';
     let err = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (err += chunk));
-    child.on('close', (code) => resolve({ code, out, err }));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()));
+    child.on('close', (code) => {
+      resolve({ code, out, err });
+    });
   });
 
 describe('the deploy gate, run in a checkout against the checks API', () => {

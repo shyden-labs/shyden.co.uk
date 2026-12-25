@@ -19,7 +19,7 @@ const refusalOf = async (args: string[]): Promise<string> => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(process, 'exit').mockImplementation((code) => {
-    throw new Error(`exit ${code}`);
+    throw new Error(`exit ${String(code)}`);
   });
   await expect(async () => main()).rejects.toThrow('exit 1');
   return error.mock.calls.map((call) => String(call[0])).join('\n');

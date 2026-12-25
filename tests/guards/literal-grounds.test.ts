@@ -92,7 +92,7 @@ const members = (selector: string): string[] => {
   const found: string[] = [];
   let depth = 0;
   let start = 0;
-  [...selector].forEach((ch, i) => {
+  Array.from(selector).forEach((ch, i) => {
     if (ch === '(' || ch === '[') depth++;
     else if (ch === ')' || ch === ']') depth--;
     else if (ch === ',' && depth === 0) {

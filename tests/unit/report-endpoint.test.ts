@@ -1,3 +1,5 @@
+import { present } from '../../src/lib/present';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -369,7 +371,7 @@ describe('check 9 stored: the row keeps the form and nothing of the visitor (#83
     const response = await handleReport(request, { REPORTS: table.db });
     expect(response.headers.get('Location')).toBe('/vi/#report-sent');
     expect(table.rows).toHaveLength(1);
-    return table.rows[0]!;
+    return itemAt(table.rows, 0);
   };
 
   // Stand-in: one fixed request, one planted header. Every header, every
@@ -538,10 +540,12 @@ describe('the runbook', () => {
 
   it('says the table holds no personal information, and deletes a report that does (#830 AC3)', () => {
     const text = runbook();
-    const section =
+    const section = present(
       /^## Personal information \(#830\)$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(
         text,
-      )?.[1];
+      )?.[1],
+      'section',
+    );
     expect(section, 'a "## Personal information (#830)" section').toBeDefined();
     expect(section).toMatch(
       /^The table holds no personal information by design\b/m,
@@ -550,7 +554,7 @@ describe('the runbook', () => {
     expect(text).toMatch(/^DELETE FROM reports WHERE id = '<id>';$/m);
     // Each paragraph folded to one line, so its line breaks are prose and the
     // matcher is anchored to the whole paragraph.
-    const asked = section!
+    const asked = section
       .split(/\n\s*\n/)
       .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
       .find((paragraph) => paragraph.startsWith('The form asks visitors'));
@@ -613,7 +617,7 @@ describe('the daily limits (#872)', () => {
     );
     expect(response.status).toBe(200);
     expect(await outcomeOf(response)).toBe('sent');
-    expect(batches[0]![3]!.values).toEqual([
+    expect(itemAt(itemAt(batches, 0), 3).values).toEqual([
       '2026-10-19',
       '245a1b83ed3a0c41bb3ba3f6beb7fef1811168275c045a8af6a8ac0452dc803b',
       expect.any(String),
@@ -659,7 +663,7 @@ describe('the daily limits (#872)', () => {
     // No count is written: the batch prunes, inserts and retires (#1140), and
     // nothing in it counts.
     expect(
-      batches[0]!.filter(({ query }) =>
+      itemAt(batches, 0).filter(({ query }) =>
         query.startsWith('INSERT INTO report_counts'),
       ),
     ).toEqual([]);
@@ -697,7 +701,7 @@ describe('the daily limits (#872)', () => {
       NOW,
     );
     // HMAC-SHA-256(SECRET, '2026-10-19 2001:0db8:0001:0002::/64'), node:crypto 2026-10-19.
-    expect(batches[0]![3]!.values[1]).toBe(
+    expect(itemAt(itemAt(batches, 0), 3).values[1]).toBe(
       '314a3b541e2cf3c62d6af6c2c44671ab471b44098a11e991b63e30e6c493f733',
     );
   });

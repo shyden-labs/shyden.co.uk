@@ -100,7 +100,7 @@ const scriptsOn = (
         inline: !script.hasAttribute('src'),
         module: script.type === 'module',
         inHead: document.head.contains(script),
-        text: script.hasAttribute('src') ? '' : (script.textContent ?? ''),
+        text: script.hasAttribute('src') ? '' : script.textContent,
         sheetsBefore: sheetElements
           .filter(
             (sheet) =>

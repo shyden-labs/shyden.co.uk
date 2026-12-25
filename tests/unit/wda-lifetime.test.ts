@@ -49,10 +49,10 @@ function harness({
   const spawns: string[][] = [];
   let aliveNow = alive;
   const deps = {
-    run: vi.fn(async (file: string, args: string[]): Promise<string> => {
+    run: vi.fn((file: string, args: string[]): Promise<string> => {
       runs.push([file, ...args]);
-      if (file === XCRUN) return DETAILS;
-      return '';
+      if (file === XCRUN) return Promise.resolve(DETAILS);
+      return Promise.resolve('');
     }),
     spawn: vi.fn((file: string, args: string[]) => {
       spawns.push([file, ...args]);
@@ -61,8 +61,8 @@ function harness({
     findXctestrun: vi.fn(() => (built ? XCTESTRUN : null)),
     hasSource: vi.fn(() => true),
     alive: vi.fn(() => aliveNow),
-    answers: vi.fn(async (_url: string): Promise<void> => {}),
-    announce: vi.fn((_text: string) => {}),
+    answers: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
+    announce: vi.fn<(text: string) => void>(),
   };
   return {
     child,
@@ -328,8 +328,8 @@ describe('startWda', () => {
     await flush();
     h.child.print(READY);
     const wda = await started;
-    h.deps.run.mockImplementationOnce(async () => {
-      throw new Error('devicectl: the device is locked');
+    h.deps.run.mockImplementationOnce(() => {
+      return Promise.reject(new Error('devicectl: the device is locked'));
     });
     await expect(wda.stop()).rejects.toThrow(
       /could not remove uk\.co\.shyden\.wda\.xctrunner from the iPhone.*the device is locked/,
@@ -375,9 +375,10 @@ describe('startWda', () => {
 
   it('stops WDA when the tunnel cannot be read after the ready line', async () => {
     const h = harness();
-    h.deps.run.mockImplementation(async (file: string) => {
-      if (file === XCRUN) throw new Error('devicectl: device not found');
-      return '';
+    h.deps.run.mockImplementation((file: string) => {
+      if (file === XCRUN)
+        return Promise.reject(new Error('devicectl: device not found'));
+      return Promise.resolve('');
     });
     const started = startWda({ udid: UDID, cacheDir: CACHE, ...h.deps });
     await flush();
@@ -394,8 +395,8 @@ describe('startWda', () => {
     };
 
     it('asks the tunnel URL for /status and hands WDA on at 200', async () => {
-      const fetch = vi.fn(
-        async (_url: string) => new Response('{}', { status: 200 }),
+      const fetch = vi.fn<(url: string) => Promise<Response>>(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
       );
       vi.stubGlobal('fetch', fetch);
       const h = harness();
@@ -415,10 +416,12 @@ describe('startWda', () => {
     it('names the network error code and the ceiling', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => {
-          throw new TypeError('fetch failed', {
-            cause: { code: 'EHOSTUNREACH' },
-          });
+        vi.fn(() => {
+          return Promise.reject(
+            new TypeError('fetch failed', {
+              cause: { code: 'EHOSTUNREACH' },
+            }),
+          );
         }),
       );
       const h = harness();
@@ -437,7 +440,7 @@ describe('startWda', () => {
     it('refuses an answer that is not 200', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => new Response('', { status: 503 })),
+        vi.fn(() => Promise.resolve(new Response('', { status: 503 }))),
       );
       const h = harness();
       const started = startWda({

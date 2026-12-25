@@ -82,12 +82,14 @@ const RETIRED_GAME_NAME = ['word', 'farer'].join('');
 describe('no live file names the game by its retired name (#552)', () => {
   it('no tracked file outside the dated docs carries it, in any case', () => {
     const files = trackedFiles((path) => !path.startsWith(HISTORY));
-    const hits = files.flatMap((path) =>
-      readFileSync(path, 'latin1')
+    const hits = files.flatMap((path) => {
+      const text = readFileSync(path, 'latin1');
+      if (!text.toLowerCase().includes(RETIRED_GAME_NAME)) return [];
+      return text
         .split('\n')
         .filter((line) => line.toLowerCase().includes(RETIRED_GAME_NAME))
-        .map((line) => `${path}:${line.trim()}`),
-    );
+        .map((line) => `${path}:${line.trim()}`);
+    });
     expect(
       searched(hits, {
         of: files,

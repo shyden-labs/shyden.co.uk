@@ -28,15 +28,13 @@ export const COUNT_COLUMNS = ['day', 'counter', 'count'] as const;
 /** The slice of D1's prepared statement this module uses. */
 export interface ReportsStatement {
   bind(...values: unknown[]): ReportsStatement;
-  all<T>(): Promise<{ results: T[] }>;
+  all(): Promise<{ results: unknown[] }>;
 }
 
 /** The slice of a D1 binding the endpoint uses. */
 export interface ReportsDatabase {
   prepare(query: string): ReportsStatement;
-  batch<T = Record<string, unknown>>(
-    statements: ReportsStatement[],
-  ): Promise<{ results: T[] }[]>;
+  batch(statements: ReportsStatement[]): Promise<{ results: unknown[] }[]>;
 }
 
 export type Stored = 'sent' | 'form-full' | 'connection-full';
@@ -82,7 +80,7 @@ export async function storeReport(
   }
   const id = row[0];
   const { counter, limits } = count;
-  const results = await db.batch<{ counter?: string; count?: number }>([
+  const results = await db.batch([
     prune,
     db
       .prepare(INSERT_WITHIN)
@@ -93,7 +91,10 @@ export async function storeReport(
     retire,
   ]);
   if ((results[1]?.results.length ?? 0) === 1) return 'sent';
-  const all =
-    results[4]?.results.find((result) => result.counter === 'all')?.count ?? 0;
+  const counts = (results[4]?.results ?? []) as {
+    counter?: string;
+    count?: number;
+  }[];
+  const all = counts.find((result) => result.counter === 'all')?.count ?? 0;
   return all >= limits.total ? 'form-full' : 'connection-full';
 }

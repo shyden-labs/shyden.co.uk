@@ -109,7 +109,7 @@ test.describe('the sentences corrected on #319', () => {
       await softVisibleText(step, itemAt(t.howToSteps, 1));
       await shoot(
         tool,
-        `${locale}: the second step reads “${t.howToSteps[1]}”`,
+        `${locale}: the second step reads “${itemAt(t.howToSteps, 1)}”`,
         step,
       );
 
@@ -164,10 +164,10 @@ test.describe('the sentences corrected on #319', () => {
       await tapOn(tool.locator('#cg-io-toggle'));
       const faulty = [
         [columns.number, columns.name, columns.absent].join(','),
-        `1,${NAMES[0]},?`,
-        `1.5,${NAMES[1]},`,
-        `1,${NAMES[2]},`,
-        `,${NAMES[3]},`,
+        `1,${itemAt(NAMES, 0)},?`,
+        `1.5,${itemAt(NAMES, 1)},`,
+        `1,${itemAt(NAMES, 2)},`,
+        `,${itemAt(NAMES, 3)},`,
       ].join('\n');
       const parsed = importFile(faulty, locale, t);
       expect.soft(parsed.ok).toBe(false);
@@ -200,7 +200,7 @@ test.describe('the sentences corrected on #319', () => {
       // A file with no number column at all.
       const numberless = [
         [columns.name, columns.absent].join(','),
-        `${NAMES[0]},`,
+        `${itemAt(NAMES, 0)},`,
       ].join('\n');
       const reason = t.csvProblemNoNumberColumn;
       await upload(tool, 'numberless.csv', numberless);
@@ -217,7 +217,7 @@ test.describe('the sentences corrected on #319', () => {
       // A file written in another language is refused before any warning.
       const english = [
         Object.values(CSV_LOCALES.en.columns).join(','),
-        `1,${NAMES[0]},F,,,`,
+        `1,${itemAt(NAMES, 0)},F,,,`,
       ].join('\n');
       const why = t.csvWrongLanguage({
         language: t.csvLanguageName.en,

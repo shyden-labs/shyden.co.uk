@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { parseNumberSets, studentsForInput } from '../../src/lib/numberSets';
@@ -396,7 +397,10 @@ describe('studentsForInput -- typed numbers become a roster', () => {
       together: [[1, 2]],
       apart: [[1, 3]],
     }) as ReturnType<typeof student>[];
-    const first = built.find((s) => s.number === 1)!;
+    const first = present(
+      built.find((s) => s.number === 1),
+      'built.find((s) => s.number === 1)',
+    );
     expect(first.together).toBe('A');
     expect(first.apart).toBe('A');
   });

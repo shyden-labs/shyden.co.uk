@@ -177,7 +177,9 @@ export function renderPrintPanel(
     panel.showModal();
   });
 
-  cancel.addEventListener('click', () => panel.close());
+  cancel.addEventListener('click', () => {
+    panel.close();
+  });
 
   confirm.addEventListener('click', () => {
     save();

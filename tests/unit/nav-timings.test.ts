@@ -1,3 +1,4 @@
+import type { Navigation } from '../../scripts/run-report.ts';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { searched } from '../source-files';
@@ -222,7 +223,7 @@ describe('summarising navigations per project', () => {
   });
 
   it('survives a run that recorded nothing rather than dividing by zero', () => {
-    const runs: { case: string; records: unknown[] }[] = [
+    const runs: { case: string; records: Navigation[] }[] = [
       { case: 'a run that recorded nothing', records: [] },
     ];
     expect(

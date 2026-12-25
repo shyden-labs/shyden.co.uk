@@ -283,7 +283,7 @@ export const run = ({ planPath, listingPath, out }) => {
   const map = assetsMap({ plan, stored });
   writeFileSync(outFile, `${JSON.stringify(map, null, 2)}\n`, 'utf8');
   console.log(
-    `upload-evidence-assets: wrote ${Object.keys(map).length} pairing(s) to ${out}`,
+    `upload-evidence-assets: wrote ${Object.keys(map).length} pairing(s) to ${String(out)}`,
   );
 };
 

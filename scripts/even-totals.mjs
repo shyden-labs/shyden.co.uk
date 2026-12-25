@@ -48,17 +48,28 @@ export function evenTotals(targets) {
 }
 
 /**
+ * The fields read from a Playwright JSON report, and from vitest's.
+ * @typedef {{ tests?: readonly { projectName: string, status: string }[] }} Spec
+ * @typedef {{ specs?: readonly Spec[], suites?: readonly Suite[] }} Suite
+ * @typedef {{ suites?: readonly Suite[] }} PlaywrightReport
+ * @typedef {{
+ *   numPassedTests: number, numFailedTests: number,
+ *   numPendingTests: number, numTodoTests: number,
+ * }} VitestReport
+ */
+
+/**
  * Each Playwright project's own counts, read from the tests in the report and
  * never from its run-wide `stats`. `flaky` (failed, then passed on a retry)
  * counts as failed, as the gauntlet's verdict does.
  *
- * @param {Record<string, any>} report
+ * @param {PlaywrightReport} report
  * @returns {Record<string, Counts>}
  */
 export function countByProject(report) {
   /** @type {Record<string, Counts>} */
   const byProject = {};
-  /** @param {any[] | undefined} suites */
+  /** @param {readonly Suite[] | undefined} suites */
   const visit = (suites) => {
     for (const suite of suites ?? []) {
       for (const spec of suite.specs ?? [])
@@ -75,11 +86,11 @@ export function countByProject(report) {
       visit(suite.suites);
     }
   };
-  visit(report?.suites);
+  visit(report.suites);
   return byProject;
 }
 
-/** @param {Record<string, any>} report a vitest JSON report */
+/** @param {VitestReport} report */
 export function vitestCounts(report) {
   return {
     passed: report.numPassedTests,
@@ -97,9 +108,9 @@ const NOT_A_TARGET = new Set(['android-preflight']);
  * out; the run's verdict already fails it by name.
  *
  * @param {{
- *   desktop: Record<string, any> | null,
- *   android: Record<string, any> | null,
- *   ios: Record<string, any> | null,
+ *   desktop: PlaywrightReport | null,
+ *   android: PlaywrightReport | null,
+ *   ios: VitestReport | null,
  * }} reports
  * @returns {Target[]}
  */

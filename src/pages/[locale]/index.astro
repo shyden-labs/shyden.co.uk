@@ -1,4 +1,5 @@
 ---
+import type { InferGetStaticPropsType } from 'astro';
 import HomePage from '../../components/pages/HomePage.astro';
 import { PREFIXED_LOCALES } from '../../lib/i18n';
 
@@ -26,6 +27,8 @@ export function getStaticPaths() {
     props: { locale },
   }));
 }
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { locale } = Astro.props;
 ---

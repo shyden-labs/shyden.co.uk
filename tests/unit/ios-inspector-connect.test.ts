@@ -148,7 +148,9 @@ function dialer(
       return Promise.resolve(transport);
     },
     tls: (transport) => {
-      const layer = new TlsLayer(transport as ScriptedTransport, closings);
+      if (!(transport instanceof ScriptedTransport))
+        throw new Error('TLS is layered over the scripted transport alone');
+      const layer = new TlsLayer(transport, closings);
       layers.push(layer);
       return Promise.resolve({
         transport: layer,
@@ -169,7 +171,7 @@ function asked(transports: readonly ScriptedTransport[]): string[] {
         bytes.readUInt32LE(8) === 8;
       const body = decodeWritten(bytes, usbmux ? 'usbmux' : 'length');
       const named = body.MessageType ?? body.Request ?? body.__selector;
-      return `${connection}: ${String(named)}`;
+      return `${connection}: ${named as string}`;
     }),
   );
 }

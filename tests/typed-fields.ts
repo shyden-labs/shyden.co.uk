@@ -59,4 +59,4 @@ export const measureTypedFields = (): { field: string; fontSize: number }[] => {
 
 /** The wrapper the device leg sends through the page driver's `executeScript`. */
 export const measureTypedFieldsScript = (): string =>
-  `return (${measureTypedFields})();`;
+  `return (${measureTypedFields.toString()})();`;

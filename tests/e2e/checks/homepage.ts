@@ -52,11 +52,14 @@ export const HOMEPAGE_WIDTH_CHECKS: readonly PageCheck[] = [
       const target = page.locator('.band-pause');
       await expect.soft(target).toHaveCount(1);
       const inside = await target.evaluate((label) => {
-        const band = label.closest('.band')!.getBoundingClientRect();
+        const strip = label.closest('.band');
+        if (!strip) throw new Error('the pause control is in no .band');
+        const band = strip.getBoundingClientRect();
         return [label, ...label.querySelectorAll('*')].map((el) => {
           const r = el.getBoundingClientRect();
           return {
-            what: el.tagName.toLowerCase() + '.' + el.getAttribute('class'),
+            what:
+              el.tagName.toLowerCase() + '.' + String(el.getAttribute('class')),
             ok:
               r.left >= band.left - 0.5 &&
               r.right <= band.right + 0.5 &&

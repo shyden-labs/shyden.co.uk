@@ -108,7 +108,9 @@ export function arrowKeysFor(
   // One key, one change: a long walk would change the value at every step.
   if (Math.abs(steps) > 1 && target === reachable.length - 1) return ['End'];
   if (Math.abs(steps) > 1 && target === 0) return ['Home'];
-  return Array(Math.abs(steps)).fill(steps > 0 ? 'ArrowDown' : 'ArrowUp');
+  return Array.from({ length: Math.abs(steps) }, () =>
+    steps > 0 ? 'ArrowDown' : 'ArrowUp',
+  );
 }
 
 /** Why an option cannot be chosen: it is missing, or disabled. */

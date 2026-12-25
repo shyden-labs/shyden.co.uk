@@ -278,6 +278,12 @@ jobs:
           console.log('::add-mask::' + pass);
           appendFileSync(process.env.GITHUB_ENV, 'DEV_PASS=' + pass + '\n');
           "
+      # The smoke first (#1374): a few fast checks, then the fuller suite.
+      - name: Smoke-check the live dev site
+        env:
+          SMOKE_ENVIRONMENT: dev
+          WEB_BASE_URL: https://shyden-site-dev.shyden-labs-dev.workers.dev
+        run: node_modules/.bin/playwright test --config=playwright.smoke.config.ts
       - name: Sanity-check the live dev site
         env:
           # playwright.dev.config.ts sends DEV_PASS, from the step above, as the

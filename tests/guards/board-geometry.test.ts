@@ -54,7 +54,7 @@ describe('the board is measured once, and survives being sent somewhere else', (
   });
 
   it('has one spelling of the wrapper the device leg sends', () => {
-    expect(measureBoardScript()).toBe(`return (${measureBoard})();`);
+    expect(measureBoardScript()).toBe(`return (${measureBoard.toString()})();`);
   });
 });
 

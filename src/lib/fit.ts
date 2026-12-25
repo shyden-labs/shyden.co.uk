@@ -147,6 +147,34 @@ export function settleFont(
   return current.height <= available ? current.font : low;
 }
 
+/**
+ * How many columns the board's cards take, so its rows are even (#1377).
+ *
+ * `fit` is how many columns fit at the font in use. The fewest columns that
+ * need no more rows than that: six cards where five fit are 3 + 3, not 5 + 1.
+ */
+export function evenColumns(cards: number, fit: number): number {
+  if (cards < 1) return 1;
+  const across = Math.max(1, Math.floor(usable(fit)));
+  return Math.ceil(cards / Math.ceil(cards / across));
+}
+
+/**
+ * How far the cards move down to sit in the middle of the screen (#1377).
+ *
+ * `top` and `height` are the cards as laid out, `slack` the empty room under
+ * the whole sheet: the cards never move up, and never push it into a scroll.
+ */
+export function dropToMiddle(box: {
+  screen: number;
+  top: number;
+  height: number;
+  slack: number;
+}): number {
+  const toMiddle = box.screen / 2 - (box.top + box.height / 2);
+  return Math.max(0, Math.min(toMiddle, box.slack));
+}
+
 /** A size that can actually be divided by. Anything else is 1. */
 const usable = (value: number): number =>
   Number.isFinite(value) && value > 0 ? value : 1;

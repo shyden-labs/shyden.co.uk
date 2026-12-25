@@ -94,6 +94,26 @@ export function launchSafari(
 }
 
 /**
+ * The fields read from one of devicectl's devices.
+ * @typedef {{
+ *   hardwareProperties: { udid: string, reality?: string, deviceType?: string },
+ *   deviceProperties?: { name?: unknown, osVersionNumber?: unknown },
+ * }} Device
+ */
+
+/**
+ * @param {unknown} devices
+ * @returns {devices is Device[]}
+ */
+const isDeviceList = (devices) =>
+  Array.isArray(devices) &&
+  devices.every(
+    (/** @type {{ hardwareProperties?: object | null } | null} */ d) =>
+      typeof d?.hardwareProperties === 'object' &&
+      d.hardwareProperties !== null,
+  );
+
+/**
  * The one physical iPhone to drive, read from `listDevices()`, or why there is
  * none. `udid` is `IOS_UDID`, which chooses among several.
  *
@@ -107,25 +127,21 @@ export function launchSafari(
  * @returns {{ device: { udid: string, name: string, osVersion: string } } | { absence: string }}
  */
 export function pickIphone(raw, udid) {
+  /** @type {{ result?: { devices?: unknown } } | null} */
   let parsed;
   try {
-    parsed = JSON.parse(raw);
+    /** @type {unknown} */
+    const answer = JSON.parse(raw);
+    parsed = /** @type {{ result?: { devices?: unknown } } | null} */ (answer);
   } catch {
     return {
       absence:
         `expected \`xcrun devicectl list devices --json-output -\` to print JSON on stdout -- got: ` +
-        `${raw.slice(0, 300)}`,
+        raw.slice(0, 300),
     };
   }
   const devices = parsed?.result?.devices;
-  if (
-    !Array.isArray(devices) ||
-    !devices.every(
-      (d) =>
-        typeof d?.hardwareProperties === 'object' &&
-        d.hardwareProperties !== null,
-    )
-  ) {
+  if (!isDeviceList(devices)) {
     return {
       absence: `expected \`xcrun devicectl list devices\` to list result.devices[].hardwareProperties -- got ${JSON.stringify(parsed)}`,
     };
@@ -156,7 +172,7 @@ export function pickIphone(raw, udid) {
     };
   }
 
-  const [chosen] = candidates;
+  const chosen = itemAt(candidates, 0);
   const name = chosen.deviceProperties?.name;
   const osVersion = chosen.deviceProperties?.osVersionNumber;
   if (typeof name !== 'string' || typeof osVersion !== 'string') {

@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { ANDROID_RUN_FILES } from '../../scripts/phone-files.mjs';
 import { join } from 'node:path';
@@ -51,11 +52,12 @@ function wroteBeforeKilled(error: unknown): boolean {
   if (!(cause instanceof Error)) return false;
   const { status, stdout } = cause as Error & {
     status?: number;
-    stdout?: unknown;
+    stdout?: string | Buffer | null;
   };
   return (
     status === KILLED &&
-    String(stdout ?? '')
+    (stdout ?? '')
+      .toString()
       .split('\n')
       .some((line) => line.trim() === `UI hierchary dumped to: ${DUMP_FILE}`)
   );
@@ -247,7 +249,12 @@ async function walkToJavaScript(allowed: boolean): Promise<void> {
   const wanted = allowed ? ALLOW_LABEL : BLOCK_LABEL;
   const before = dump();
   if (!radioBefore(before, wanted).checked) {
-    tap(shown(before, { text: wanted })!);
+    tap(
+      present(
+        shown(before, { text: wanted }),
+        'shown(before, { text: wanted })',
+      ),
+    );
     await sleep(SETTLE_MS);
   }
   const after = dump();

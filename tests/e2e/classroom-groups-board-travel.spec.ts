@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { recordDealTimes, dealSpread } from './deal-times';
 import { tapOn } from '../real-touch';
@@ -7,11 +8,7 @@ import { leaveBoard, openWaitingBoard } from './helpers';
 import { onRealDevice } from '../device/device-downloads';
 import { recorded } from './evidence';
 import { searched } from '../source-files';
-import {
-  measureBoard,
-  measureBoardScript,
-  type BoardGeometry,
-} from '../board-geometry';
+import { measureBoard } from '../board-geometry';
 import { FLOOR_PX } from '../../src/scripts/projector';
 import {
   FLIGHT_NORMAL_MS,
@@ -117,180 +114,201 @@ const FRAME_GAP_CEILING_MS = 250;
  * opacity above 0) can be seen, and for a frame that shows a student nowhere
  * or twice, what it showed (`Sighting`); while any row travels, which rows do, the
  * list's height, every card's box and the stage's sideways overflow. The overflow is read by
- * `measureBoard`, shipped in as the script the iOS leg sends, so the stage is
+ * `measureBoard`, handed to the page as it stands, so the stage is
  * measured in its one home (`tests/guards/board-geometry.test.ts`).
  */
-const startSampler = (page: Page) =>
-  page.evaluate((measureScript) => {
-    const measure = new Function(measureScript) as () => BoardGeometry;
-    const tally = new Map<number, Tally>();
-    const flights: Flight[] = [];
-    // Every row the page sets travelling, from its own class changes (#940).
-    // A record's old value still holds the class when the page added and
-    // removed it within one task, before any frame or this callback ran.
-    const took = new Set<number>();
-    const travelling = (el: Element, classes: string | null) =>
-      el.classList.contains('student') &&
-      (el.classList.contains('travelling') ||
-        (classes ?? '').split(/\s+/).includes('travelling'));
-    const observer = new MutationObserver((records) => {
-      for (const r of records)
-        if (r.target instanceof HTMLElement && travelling(r.target, r.oldValue))
-          took.add(Number(r.target.dataset.number));
-    });
-    observer.observe(document.getElementById('cg-board')!, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class'],
-      attributeOldValue: true,
-    });
-    let on = true;
-    let frame = 0;
-    const start = performance.now();
-    let last = start;
-    let gap: Gap = { ms: 0, before: 0, after: 0 };
-    let flightGap: Gap = { ms: 0, before: 0, after: 0 };
-    let slowestTick = 0;
-    const since = (at: number) => Math.round(at - start);
-    const timeline: Samples['timeline'] = {
-      click: null,
-      firstFlight: null,
-      longTasks: [],
-    };
-    document.addEventListener(
-      'click',
-      () => (timeline.click ??= since(performance.now())),
-      { capture: true },
-    );
-    if (PerformanceObserver.supportedEntryTypes?.includes('longtask'))
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries())
-          timeline.longTasks.push(
-            `${since(entry.startTime)}+${Math.round(entry.duration)}`,
+const startSampler = async (page: Page) =>
+  page.evaluate(
+    ({ measure }) => {
+      const tally = new Map<number, Tally>();
+      const flights: Flight[] = [];
+      // Every row the page sets travelling, from its own class changes (#940).
+      // A record's old value still holds the class when the page added and
+      // removed it within one task, before any frame or this callback ran.
+      const took = new Set<number>();
+      const travelling = (el: Element, classes: string | null) =>
+        el.classList.contains('student') &&
+        (el.classList.contains('travelling') ||
+          (classes ?? '').split(/\s+/).includes('travelling'));
+      const observer = new MutationObserver((records) => {
+        for (const r of records)
+          if (
+            r.target instanceof HTMLElement &&
+            travelling(r.target, r.oldValue)
+          )
+            took.add(Number(r.target.dataset.number));
+      });
+      const board = document.getElementById('cg-board');
+      if (!board) throw new Error('#cg-board is missing');
+      observer.observe(board, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class'],
+        attributeOldValue: true,
+      });
+      let on = true;
+      let frame = 0;
+      const start = performance.now();
+      let last = start;
+      let gap: Gap = { ms: 0, before: 0, after: 0 };
+      let flightGap: Gap = { ms: 0, before: 0, after: 0 };
+      let slowestTick = 0;
+      const since = (at: number) => Math.round(at - start);
+      const timeline: Samples['timeline'] = {
+        click: null,
+        firstFlight: null,
+        longTasks: [],
+      };
+      document.addEventListener(
+        'click',
+        () => (timeline.click ??= since(performance.now())),
+        { capture: true },
+      );
+      if (PerformanceObserver.supportedEntryTypes.includes('longtask'))
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries())
+            timeline.longTasks.push(
+              `${since(entry.startTime)}+${Math.round(entry.duration)}`,
+            );
+        }).observe({ type: 'longtask' });
+      // The first few odd frames per student: enough to tell one blank frame
+      // from a blink per takeoff, and a small report when every frame is odd.
+      const kept = 3;
+      const laidOut = (el: Element | null) =>
+        !!el && el.getClientRects().length > 0;
+      const describe = (el: Element | null, prop: 'visibility' | 'opacity') =>
+        !el
+          ? 'absent'
+          : [
+              laidOut(el) ? 'laid out' : 'no box',
+              `${prop} ${getComputedStyle(el)[prop]}`,
+              `class "${el.className}"`,
+              `animations [${el
+                .getAnimations()
+                .map((a) => a.playState + (a.pending ? ' pending' : ''))
+                .join(', ')}]`,
+            ].join(', ');
+      const tick = (drawn: DOMHighResTimeStamp) => {
+        if (!on) return;
+        const began = performance.now();
+        frame++;
+        // Timed by the frame's own timestamp, so the gap is between frames the
+        // browser drew, not between this callback's turns.
+        const between: Gap = {
+          ms: Math.round(drawn - last),
+          before: Math.round(last - start),
+          after: Math.round(drawn - start),
+        };
+        if (between.ms > gap.ms) gap = between;
+        // Set by an earlier frame, so this gap began with a student in flight.
+        if (timeline.firstFlight !== null && between.ms > flightGap.ms)
+          flightGap = between;
+        last = drawn;
+        const numbers = new Set(
+          Array.from(
+            document.querySelectorAll<HTMLElement>('#cg-board [data-number]'),
+            (e) => Number(e.dataset.number),
+          ),
+        );
+        for (const n of numbers) {
+          const chipEl = document.querySelector(
+            `#cg-board .waiting-student[data-number="${n}"]`,
           );
-      }).observe({ type: 'longtask' });
-    // The first few odd frames per student: enough to tell one blank frame
-    // from a blink per takeoff, and a small report when every frame is odd.
-    const kept = 3;
-    const laidOut = (el: Element | null) =>
-      !!el && el.getClientRects().length > 0;
-    const describe = (el: Element | null, prop: 'visibility' | 'opacity') =>
-      !el
-        ? 'absent'
-        : [
-            laidOut(el) ? 'laid out' : 'no box',
-            `${prop} ${getComputedStyle(el)[prop]}`,
-            `class "${el.className}"`,
-            `animations [${el
-              .getAnimations()
-              .map((a) => a.playState + (a.pending ? ' pending' : ''))
-              .join(', ')}]`,
-          ].join(', ');
-    const tick = (drawn: DOMHighResTimeStamp) => {
-      if (!on) return;
-      const began = performance.now();
-      frame++;
-      // Timed by the frame's own timestamp, so the gap is between frames the
-      // browser drew, not between this callback's turns.
-      const between: Gap = {
-        ms: Math.round(drawn - last),
-        before: Math.round(last - start),
-        after: Math.round(drawn - start),
-      };
-      if (between.ms > gap.ms) gap = between;
-      // Set by an earlier frame, so this gap began with a student in flight.
-      if (timeline.firstFlight !== null && between.ms > flightGap.ms)
-        flightGap = between;
-      last = drawn;
-      const numbers = new Set(
-        Array.from(
-          document.querySelectorAll<HTMLElement>('#cg-board [data-number]'),
+          const rowEl = document.querySelector(
+            `#cg-board .student[data-number="${n}"]`,
+          );
+          // Both places judged the same way, for both ways to blank (#856
+          // AC4): visibility is inherited, so the element's own value already
+          // says whether a hidden container hides it; opacity is not, so a
+          // container faded to nothing is found by walking up to the board.
+          const visible = (el: Element | null) => {
+            if (
+              !el ||
+              !laidOut(el) ||
+              getComputedStyle(el).visibility === 'hidden'
+            )
+              return false;
+            for (let up: Element | null = el; up; up = up.parentElement) {
+              if (Number(getComputedStyle(up).opacity) === 0) return false;
+              if (up.id === 'cg-board') break;
+            }
+            return true;
+          };
+          const chip = visible(chipEl);
+          const row = visible(rowEl);
+          const t = tally.get(n) ?? {
+            chip: 0,
+            row: 0,
+            none: 0,
+            both: 0,
+            odd: [],
+          };
+          if (chip && row) t.both++;
+          else if (chip) t.chip++;
+          else if (row) t.row++;
+          else t.none++;
+          if (chip === row && t.odd.length < kept)
+            t.odd.push({
+              frame,
+              ms: Math.round(performance.now() - start),
+              board: laidOut(document.getElementById('cg-board')),
+              list: laidOut(document.getElementById('cg-waiting')),
+              chip: describe(chipEl, 'visibility'),
+              row: describe(rowEl, 'opacity'),
+            });
+          tally.set(n, t);
+        }
+        const flying = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '#cg-board .student.travelling',
+          ),
           (e) => Number(e.dataset.number),
-        ),
-      );
-      for (const n of numbers) {
-        const chipEl = document.querySelector(
-          `#cg-board .waiting-student[data-number="${n}"]`,
         );
-        const rowEl = document.querySelector(
-          `#cg-board .student[data-number="${n}"]`,
-        );
-        // Both places judged the same way, for both ways to blank (#856
-        // AC4): visibility is inherited, so the element's own value already
-        // says whether a hidden container hides it; opacity is not, so a
-        // container faded to nothing is found by walking up to the board.
-        const visible = (el: Element | null) => {
-          if (!laidOut(el) || getComputedStyle(el!).visibility === 'hidden')
-            return false;
-          for (let up: Element | null = el; up; up = up.parentElement) {
-            if (Number(getComputedStyle(up).opacity) === 0) return false;
-            if (up.id === 'cg-board') break;
-          }
-          return true;
-        };
-        const chip = visible(chipEl);
-        const row = visible(rowEl);
-        const t = tally.get(n) ?? {
-          chip: 0,
-          row: 0,
-          none: 0,
-          both: 0,
-          odd: [],
-        };
-        if (chip && row) t.both++;
-        else if (chip) t.chip++;
-        else if (row) t.row++;
-        else t.none++;
-        if (chip === row && t.odd.length < kept)
-          t.odd.push({
-            frame,
-            ms: Math.round(performance.now() - start),
-            board: laidOut(document.getElementById('cg-board')),
-            list: laidOut(document.getElementById('cg-waiting')),
-            chip: describe(chipEl, 'visibility'),
-            row: describe(rowEl, 'opacity'),
+        if (flying.length) timeline.firstFlight ??= since(performance.now());
+        const waiting = document.getElementById('cg-waiting');
+        if (!waiting) throw new Error('#cg-waiting is missing');
+        if (flying.length)
+          flights.push({
+            flying,
+            listHeight: waiting.offsetHeight,
+            cards: Array.from(
+              document.querySelectorAll('#cg-board .group'),
+              (g) => {
+                const r = g.getBoundingClientRect();
+                return `${r.left},${r.top},${r.width},${r.height}`;
+              },
+            ).join(';'),
+            overflow: measure().overflowX,
           });
-        tally.set(n, t);
-      }
-      const flying = Array.from(
-        document.querySelectorAll<HTMLElement>('#cg-board .student.travelling'),
-        (e) => Number(e.dataset.number),
-      );
-      if (flying.length) timeline.firstFlight ??= since(performance.now());
-      if (flying.length)
-        flights.push({
-          flying,
-          listHeight: document.getElementById('cg-waiting')!.offsetHeight,
-          cards: Array.from(
-            document.querySelectorAll('#cg-board .group'),
-            (g) => {
-              const r = g.getBoundingClientRect();
-              return `${r.left},${r.top},${r.width},${r.height}`;
-            },
-          ).join(';'),
-          overflow: measure().overflowX,
-        });
-      slowestTick = Math.max(slowestTick, performance.now() - began);
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    (window as unknown as { stopSampler: () => Samples }).stopSampler = () => {
-      on = false;
-      for (const r of observer.takeRecords())
-        if (r.target instanceof HTMLElement && travelling(r.target, r.oldValue))
-          took.add(Number(r.target.dataset.number));
-      observer.disconnect();
-      return {
-        students: [...tally],
-        flights,
-        took: [...took].sort((a, b) => a - b),
-        gap,
-        flightGap,
-        slowestTick: Math.round(slowestTick),
-        timeline,
+        slowestTick = Math.max(slowestTick, performance.now() - began);
+        requestAnimationFrame(tick);
       };
-    };
-  }, measureBoardScript());
+      requestAnimationFrame(tick);
+      (window as unknown as { stopSampler: () => Samples }).stopSampler =
+        () => {
+          on = false;
+          for (const r of observer.takeRecords())
+            if (
+              r.target instanceof HTMLElement &&
+              travelling(r.target, r.oldValue)
+            )
+              took.add(Number(r.target.dataset.number));
+          observer.disconnect();
+          return {
+            students: [...tally],
+            flights,
+            took: [...took].sort((a, b) => a - b),
+            gap,
+            flightGap,
+            slowestTick: Math.round(slowestTick),
+            timeline,
+          };
+        };
+    },
+    await page.evaluateHandle<{ measure: typeof measureBoard }>(
+      `({ measure: ${measureBoard.toString()} })`,
+    ),
+  );
 
 /**
  * The students seen travelling, and those during whose flight `moved` held in
@@ -346,7 +364,7 @@ type Made = {
 const recordAnimations = (page: Page) =>
   page.evaluate(() => {
     const made: Made[] = [];
-    const original = Element.prototype.animate;
+    const original = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (
       this: Element,
       keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
@@ -363,7 +381,7 @@ const recordAnimations = (page: Page) =>
             : c.contains('waiting-student')
               ? 'chip'
               : 'other',
-        delay: Number(timing.delay ?? 0),
+        delay: timing.delay ?? 0,
         duration: Number(timing.duration ?? 0),
       });
       return original.call(this, keyframes, options);
@@ -404,7 +422,7 @@ test.describe('the board deals by moving students into their cards', () => {
         `from the first flight on, ${flightGap.ms} ms ` +
         `(frames at ${flightGap.before} and ${flightGap.after} ms); ` +
         `the sampler's slowest frame of its own work took ${slowestTick} ms; ` +
-        `click at ${timeline.click} ms, first flight at ${timeline.firstFlight} ms, ` +
+        `click at ${String(timeline.click)} ms, first flight at ${String(timeline.firstFlight)} ms, ` +
         `long tasks [${timeline.longTasks.join(', ') || 'none reported'}]`;
       test.info().annotations.push({
         type: 'largest frame gap',
@@ -535,7 +553,10 @@ test.describe('the board deals by moving students into their cards', () => {
   });
 
   test('the schedule is the one travelSchedule states', async ({ page }) => {
-    const schedule = travelSchedule(COUNT, 'normal')!;
+    const schedule = present(
+      travelSchedule(COUNT, 'normal'),
+      "travelSchedule(COUNT, 'normal')",
+    );
     await openWaitingBoard(page, String(COUNT), '4');
     await recordAnimations(page);
     const started = Date.now();

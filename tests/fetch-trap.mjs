@@ -18,8 +18,8 @@ if (!record) throw new Error('fetch-trap: FETCH_TRAP_RECORD is not set');
 writeFileSync(record, 'loaded\n');
 
 /** @param {RequestInfo | URL} input */
-globalThis.fetch = async (input) => {
+globalThis.fetch = (input) => {
   const url = input instanceof Request ? input.url : String(input);
   appendFileSync(record, `request ${url}\n`);
-  throw new Error(`fetch-trap: refused a request to ${url}`);
+  return Promise.reject(new Error(`fetch-trap: refused a request to ${url}`));
 };

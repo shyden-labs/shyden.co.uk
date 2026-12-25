@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { itemAt } from '../../src/lib/item-at';
 import { apartSweep } from '../apart-sweep';
 
 /**
@@ -13,20 +14,36 @@ import { apartSweep } from '../apart-sweep';
  * population that list was read over, so no size can pass on an empty run.
  */
 describe('apart letters — the guarantee holds broadly, not just on hand-picked rosters (debt a)', () => {
-  const apartSweepSizes: [n: number, attempts: number, successes: number][] = [
-    [4, 16, 16],
-    [6, 24, 24],
-    [9, 24, 24],
-    [12, 24, 24],
-    [16, 24, 24],
-    [20, 24, 24],
-    [25, 24, 21],
-    [30, 24, 22],
+  // Two seeds a test: all eight of a class of 30 took two seconds under
+  // coverage on a busy laptop (#1419).
+  const seedPairs = [1, 3, 5, 7];
+  const sizes: [n: number, attempts: number, successes: number[]][] = [
+    [4, 4, [4, 4, 4, 4]],
+    [6, 6, [6, 6, 6, 6]],
+    [9, 6, [6, 6, 6, 6]],
+    [12, 6, [6, 6, 6, 6]],
+    [16, 6, [6, 6, 6, 6]],
+    [20, 6, [6, 6, 6, 6]],
+    [25, 6, [6, 6, 6, 3]],
+    [30, 6, [6, 4, 6, 6]],
   ];
-  it.each(apartSweepSizes)(
-    'holds across group-count and per-group modes and eight seeds for a class of %i',
-    (n, attempts, successes) => {
-      expect(apartSweep(n, 8)).toEqual({ attempts, successes, breaches: [] });
+  it.each(
+    sizes.flatMap(([n, attempts, successes]) =>
+      seedPairs.map((seed, i) => ({
+        n,
+        seed,
+        attempts,
+        successes: itemAt(successes, i),
+      })),
+    ),
+  )(
+    'holds in every mode for a class of $n, two seeds from $seed',
+    ({ n, seed, attempts, successes }) => {
+      expect(apartSweep(n, 2, seed)).toEqual({
+        attempts,
+        successes,
+        breaches: [],
+      });
     },
   );
 });

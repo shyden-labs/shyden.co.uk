@@ -42,13 +42,17 @@ export default {
            * @param {unknown} _options
            * @param {Parameters<typeof keep>[0]} bundle
            */
-          handler: (_options, bundle) => keep(bundle),
+          handler: (_options, bundle) => {
+            keep(bundle);
+          },
         },
         /**
          * @param {unknown} _options
          * @param {Parameters<typeof keep>[0]} bundle
          */
-        writeBundle: (_options, bundle) => keep(bundle),
+        writeBundle: (_options, bundle) => {
+          keep(bundle);
+        },
       },
     ],
   },

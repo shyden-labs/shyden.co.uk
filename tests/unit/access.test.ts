@@ -176,7 +176,9 @@ describe('verifyAccessJwt: only a token Access signed for this site, still valid
   it('refuses a payload changed after signing', async () => {
     const [header, , signature] = (await token()).split('.');
     const forged = part({ ...CLAIMS, email: 'someone@example.test' });
-    expect(await verify(`${header}.${forged}.${signature}`)).toBe(false);
+    expect(
+      await verify(`${String(header)}.${forged}.${String(signature)}`),
+    ).toBe(false);
   });
 
   it.each([
@@ -201,14 +203,17 @@ describe('verifyAccessJwt: only a token Access signed for this site, still valid
 });
 
 describe('accessKeys: the team keys, fetched and kept ten minutes', () => {
-  afterEach(() => forgetAccessKeys());
+  afterEach(() => {
+    forgetAccessKeys();
+  });
 
   const answering = (body: unknown, status = 200) =>
-    vi.fn(
-      async () =>
+    vi.fn(() =>
+      Promise.resolve(
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
           status,
         }),
+      ),
     );
 
   it('fetches the team certs once, then keeps them', async () => {
@@ -247,7 +252,9 @@ describe('the middleware on production', () => {
   });
 
   const ENV = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD };
-  const next = vi.fn(async () => new Response('page', { status: 200 }));
+  const next = vi.fn(() =>
+    Promise.resolve(new Response('page', { status: 200 })),
+  );
   const visit = (
     path: string,
     headers: Record<string, string> = {},
@@ -262,7 +269,7 @@ describe('the middleware on production', () => {
   it('refuses the private docs without a token, with no body', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(KEYS)),
+      vi.fn(() => Promise.resolve(Response.json(KEYS))),
     );
     const response = await visit('/api/docs/private/');
     expect(response.status).toBe(403);
@@ -272,7 +279,7 @@ describe('the middleware on production', () => {
   it('admits the private docs with a valid token', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(KEYS)),
+      vi.fn(() => Promise.resolve(Response.json(KEYS))),
     );
     vi.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
     const response = await visit('/api/docs/private/', {
@@ -285,7 +292,7 @@ describe('the middleware on production', () => {
   it('refuses everything private when the Access settings are missing', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(KEYS)),
+      vi.fn(() => Promise.resolve(Response.json(KEYS))),
     );
     const response = await visit(
       '/api/docs/private/',
@@ -298,7 +305,7 @@ describe('the middleware on production', () => {
   it('refuses when the team keys cannot be fetched', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('', { status: 502 })),
+      vi.fn(() => Promise.resolve(new Response('', { status: 502 }))),
     );
     const response = await visit('/api/docs/private/', {
       'Cf-Access-Jwt-Assertion': await token(),
@@ -309,7 +316,7 @@ describe('the middleware on production', () => {
   it('refuses the report health check without a token, with no body (#782)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(KEYS)),
+      vi.fn(() => Promise.resolve(Response.json(KEYS))),
     );
     const calls = next.mock.calls.length;
     const response = await visit('/api/report/health');
@@ -321,7 +328,7 @@ describe('the middleware on production', () => {
   it('admits the report health check with a valid token (#782)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(KEYS)),
+      vi.fn(() => Promise.resolve(Response.json(KEYS))),
     );
     vi.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
     const response = await visit('/api/report/health', {
@@ -339,7 +346,9 @@ describe('the middleware on production', () => {
 });
 
 describe('accessOk reads the request and the environment', () => {
-  afterEach(() => forgetAccessKeys());
+  afterEach(() => {
+    forgetAccessKeys();
+  });
 
   it('is false with no token header', async () => {
     const request = new Request('https://shyden.co.uk/api/docs/private/');
@@ -347,7 +356,7 @@ describe('accessOk reads the request and the environment', () => {
       await accessOk(
         request,
         { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD },
-        { fetchKeys: async () => Response.json(KEYS), now: NOW },
+        { fetchKeys: () => Promise.resolve(Response.json(KEYS)), now: NOW },
       ),
     ).toBe(false);
   });

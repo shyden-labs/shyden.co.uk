@@ -1,3 +1,5 @@
+import type { Capture } from '../../scripts/run-report.ts';
+import { present } from '../../src/lib/present';
 import {
   chmodSync,
   existsSync,
@@ -62,7 +64,7 @@ const rowsIn = (dir: string) =>
   readFileSync(join(dir, EVIDENCE_MANIFEST), 'utf8')
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .map((line) => JSON.parse(line));
+    .map((line) => JSON.parse(line) as Capture);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -76,14 +78,17 @@ describe('the device leg writes the same evidence every other leg does', () => {
     const driver = fakeDriver();
     const at = new Date('2026-09-16T12:00:00.000Z');
 
-    const file = await shootDevice(
-      driver,
-      {
-        project: 'ios-safari-real-device',
-        title: 'Journey 14 -- the board on a refused grant',
-        label: 'nothing out of reach',
-      },
-      () => at,
+    const file = present(
+      await shootDevice(
+        driver,
+        {
+          project: 'ios-safari-real-device',
+          title: 'Journey 14 -- the board on a refused grant',
+          label: 'nothing out of reach',
+        },
+        () => at,
+      ),
+      'file',
     );
 
     // The positive control for the test above: the same helper DOES call the
@@ -100,7 +105,7 @@ describe('the device leg writes the same evidence every other leg does', () => {
         ext: 'png',
       }),
     );
-    expect(existsSync(join(dir, file!)), `${file} was written`).toBe(true);
+    expect(existsSync(join(dir, file)), `${file} was written`).toBe(true);
 
     const rows = rowsIn(dir);
     expect(rows).toEqual([
@@ -110,7 +115,7 @@ describe('the device leg writes the same evidence every other leg does', () => {
           title: 'Journey 14 -- the board on a refused grant',
           order: 1,
           label: 'nothing out of reach',
-          file: file!,
+          file: file,
         },
         at,
       ),
@@ -125,10 +130,13 @@ describe('the device leg writes the same evidence every other leg does', () => {
     const dir = evidenceDir();
     vi.stubEnv('EVIDENCE_DIR', dir);
     const at = new Date('2026-10-15T12:00:00.000Z');
-    const file = await shootDevice(
-      fakeDriver(),
-      { project: 'ios-safari-real-device', label: 'the board open' },
-      () => at,
+    const file = present(
+      await shootDevice(
+        fakeDriver(),
+        { project: 'ios-safari-real-device', label: 'the board open' },
+        () => at,
+      ),
+      'file',
     );
     expect(rowsIn(dir)).toEqual([
       manifestRow(
@@ -138,7 +146,7 @@ describe('the device leg writes the same evidence every other leg does', () => {
             'the device leg writes the same evidence every other leg does > takes the journey from the running test when no title is given',
           order: 1,
           label: 'the board open',
-          file: file!,
+          file: file,
         },
         at,
       ),
@@ -149,16 +157,19 @@ describe('the device leg writes the same evidence every other leg does', () => {
     const dir = evidenceDir();
     vi.stubEnv('EVIDENCE_DIR', dir);
 
-    const file = await shootDevice(fakeDriver(), {
-      project: 'ios-safari-real-device',
-      title: 'Journey 14 -- the board on a refused grant',
-      label: 'nothing out of reach',
-    });
+    const file = present(
+      await shootDevice(fakeDriver(), {
+        project: 'ios-safari-real-device',
+        title: 'Journey 14 -- the board on a refused grant',
+        label: 'nothing out of reach',
+      }),
+      'file',
+    );
 
     // Asserting the builder's own sniffer against the device leg's own bytes.
     // Either side alone proves nothing: the builder is happy with PNG in the
     // abstract, and this leg is happy to write whatever the page driver hands back.
-    expect(mediaType(readFileSync(join(dir, file!)))).toBe('image/png');
+    expect(mediaType(readFileSync(join(dir, file)))).toBe('image/png');
   });
 
   it('leaves a capture alone rather than losing it when it cannot be resampled', () => {
@@ -178,13 +189,16 @@ describe('the device leg writes the same evidence every other leg does', () => {
 
     // The resample fits a MAXIMUM dimension, so an unguarded call
     // would blow this 1x1 fixture up to 912x912 -- bigger bytes to say less.
-    const file = await shootDevice(fakeDriver(), {
-      project: 'ios-safari-real-device',
-      title: 'Journey 14 -- the projector board on a refused grant',
-      label: 'nothing out of reach',
-    });
+    const file = present(
+      await shootDevice(fakeDriver(), {
+        project: 'ios-safari-real-device',
+        title: 'Journey 14 -- the projector board on a refused grant',
+        label: 'nothing out of reach',
+      }),
+      'file',
+    );
 
-    const written = readFileSync(join(dir, file!));
+    const written = readFileSync(join(dir, file));
     expect(written.length, 'a 1x1 capture was not resampled upwards').toBe(
       Buffer.from(PNG_BASE64, 'base64').length,
     );
@@ -198,18 +212,18 @@ describe('the device leg writes the same evidence every other leg does', () => {
 
     // The phone's device-pixel buffer, 1260x2736: thirty of these pushed the
     // evidence page to 23.48MB against the 16MB one document may carry.
-    const file = await shootDevice(
-      fakeDriver(pngOf(1260, 2736).toString('base64')),
-      {
+    const file = present(
+      await shootDevice(fakeDriver(pngOf(1260, 2736).toString('base64')), {
         project: 'ios-safari-real-device',
         title: 'Journey 14 -- the board on a refused grant',
         label: 'nothing out of reach',
-      },
+      }),
+      'file',
     );
 
     // Read from the IHDR bytes rather than asked of the resample, so the
     // code that did it is not also the code that vouches for it.
-    expect(pngSize(readFileSync(join(dir, file!)))).toEqual({
+    expect(pngSize(readFileSync(join(dir, file)))).toEqual({
       width: 420,
       height: 912,
     });

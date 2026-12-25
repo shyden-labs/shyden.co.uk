@@ -7,7 +7,8 @@ import {
   privateDocsProject,
 } from './tests/sanity-on-build';
 import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
-import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
+import { devPassState } from './tests/dev-pass-cookie';
+import { DEV_LINKS } from './scripts/release.ts';
 
 // Post-deploy sanity config: runs tests/dev/*.spec.ts against the REAL
 // deployed dev site (no local webServer unless SANITY_ON_BUILD, below).
@@ -22,12 +23,7 @@ import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
 // @deployed-only tests (#335). That build is a Worker gated like dev
 // (#1419), so it is served with a throwaway pass key and the run's pass goes
 // in a header, as the functions suite sends it.
-const build = onDevBuild({
-  PUBLIC_SHYTALK_URL: 'https://dev.shytalk.app',
-  PUBLIC_YAWELO_IDLE_URL: 'https://dev.yaweloidle.com',
-  PUBLIC_YAWELO_MEDIA_URL: 'https://dev-media.yaweloidle.com',
-  PUBLIC_SHYDESK_URL: 'https://shydesk.shydesk-non-prod.workers.dev',
-});
+const build = onDevBuild(DEV_LINKS);
 
 const pass = build ? await localRunPass() : process.env.DEV_PASS;
 
@@ -38,23 +34,7 @@ const baseURL =
  * The machine pass, as the door's own host-only cookie: sent to the dev host
  * alone, never to the other products' hosts its pages load from (#1262 AC2).
  */
-const passCookie = pass
-  ? {
-      cookies: [
-        {
-          name: PASS_COOKIE,
-          value: pass,
-          domain: new URL(baseURL).hostname,
-          path: '/',
-          expires: -1,
-          httpOnly: true,
-          secure: true,
-          sameSite: 'Lax' as const,
-        },
-      ],
-      origins: [],
-    }
-  : undefined;
+const passCookie = pass ? devPassState(pass, baseURL) : undefined;
 
 export default defineConfig({
   testDir: './tests/dev',

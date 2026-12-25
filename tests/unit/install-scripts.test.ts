@@ -46,7 +46,7 @@ import { searched } from '../source-files';
  */
 
 const json = (file: string): Record<string, unknown> =>
-  JSON.parse(readFileSync(file, 'utf8'));
+  JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 
 interface LockEntry {
   version?: string;
@@ -71,7 +71,7 @@ function packagesWithInstallScripts(): string[] {
     .filter(([, meta]) => meta.hasInstallScript)
     .map(
       ([path, meta]) =>
-        `${path.replace(/^.*node_modules\//, '')}@${meta.version}`,
+        `${path.replace(/^.*node_modules\//, '')}@${String(meta.version)}`,
     );
   // One allowlist entry covers every copy of a version, so a version npm
   // installs at two paths (cf's workerd sits at the root and nested under
@@ -80,7 +80,8 @@ function packagesWithInstallScripts(): string[] {
 }
 
 const allowScripts = (): Record<string, unknown> =>
-  (json('package.json').allowScripts as Record<string, unknown>) ?? {};
+  (json('package.json').allowScripts as Record<string, unknown> | undefined) ??
+  {};
 
 /** `@scope/pkg@1.2.3` -> `@scope/pkg`. */
 const packageName = (key: string): string => key.replace(/(.)@[^@]*$/, '$1');

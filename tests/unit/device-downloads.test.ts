@@ -54,7 +54,7 @@ describe('the phone download folder (#308)', () => {
 describe('reading back a download that did not complete', () => {
   const failedDownload = (failure: string): Download =>
     ({
-      failure: async () => failure,
+      failure: () => Promise.resolve(failure),
       suggestedFilename: () => 'groups.csv',
     }) as unknown as Download;
 

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { PUBLISHED_ROUTES } from '../published-paths';
-import { LOCALES, getSiteStrings, type Locale } from '../../../src/lib/i18n';
+import { LOCALES, getSiteStrings } from '../../../src/lib/i18n';
 import type { PageCheck } from '../page-checks';
 
 /**
@@ -20,7 +20,7 @@ export const PRIVACY_LINK_CHECKS: readonly PageCheck[] = [
     run: async ({ page, route }) => {
       const lang = await page.locator('html').getAttribute('lang');
       expect(LOCALES, `${route} <html lang>`).toContain(lang);
-      const t = getSiteStrings(lang as Locale).legal;
+      const t = getSiteStrings(lang).legal;
       const footer = page.locator('footer');
       const link = footer.getByRole('link', { name: t.privacy, exact: true });
       const own = lang === 'en' || lang === 'id';

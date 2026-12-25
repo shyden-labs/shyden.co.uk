@@ -23,12 +23,12 @@ function deps(mint: Answer, accept: Answer) {
       get: (name: string) =>
         name.toLowerCase() === 'set-cookie' ? (cookie ?? null) : null,
     },
-    json: async () => body,
+    json: () => Promise.resolve(body),
   });
   const d: Deps = {
-    fetch: (async (url: string, init: RequestInit) => {
+    fetch: ((url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return answer(url.includes('/machine') ? mint : accept);
+      return Promise.resolve(answer(url.includes('/machine') ? mint : accept));
     }) as unknown as typeof globalThis.fetch,
     log: (line) => lines.push(line),
   };
@@ -68,7 +68,7 @@ describe('a pass for another door is refused by dev.shyden.co.uk (#1262)', () =>
       Origin: 'https://dev-signin.shyden.co.uk',
       'Content-Type': 'application/x-www-form-urlencoded',
     });
-    expect(String(calls[1]?.init.body)).toBe(
+    expect(String(calls[1]?.init.body as URLSearchParams)).toBe(
       new URLSearchParams({ pass: PASS, back: '/' }).toString(),
     );
   });

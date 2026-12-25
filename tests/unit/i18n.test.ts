@@ -1301,7 +1301,7 @@ describe('locale lookup', () => {
     for (const locale of LOCALES) {
       expect(getStrings(locale), `${locale} has no strings table`).toBeTruthy();
       expect(
-        LOCALE_METADATA[locale]?.nativeName,
+        LOCALE_METADATA[locale].nativeName,
         `${locale} has no native name — the switcher would label it blank`,
       ).toBeTruthy();
     }

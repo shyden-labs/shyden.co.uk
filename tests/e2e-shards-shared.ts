@@ -97,7 +97,7 @@ export const docsOnlyNeeds = (
     functions: { result: 'skipped', outputs: {} },
   };
   for (const [job, state] of Object.entries(overrides))
-    if (state === undefined) delete needs[job];
+    if (state === undefined) Reflect.deleteProperty(needs, job);
     else needs[job] = state;
   return needs;
 };

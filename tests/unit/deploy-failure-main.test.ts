@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { main } from '../../scripts/deploy-failure.mjs';
@@ -76,22 +77,27 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
       });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: RequestInit = {}) => {
+      vi.fn((url: string, init: RequestInit = {}) => {
         const at = `${init.method ?? 'GET'} ${url}`;
         const headers = init.headers as Record<string, string>;
         asked.push({
           at,
           body:
-            init.body === undefined ? undefined : JSON.parse(String(init.body)),
+            init.body === undefined
+              ? undefined
+              : (JSON.parse(init.body as string) as unknown),
           auth: itemAt(headers, 'authorization'),
         });
         const reply = routes[at];
-        if (reply === undefined) return new Response('', { status: 404 });
-        return new Response(
-          typeof reply.body === 'string'
-            ? reply.body
-            : JSON.stringify(reply.body),
-          { status: reply.status },
+        if (reply === undefined)
+          return Promise.resolve(new Response('', { status: 404 }));
+        return Promise.resolve(
+          new Response(
+            typeof reply.body === 'string'
+              ? reply.body
+              : JSON.stringify(reply.body),
+            { status: reply.status },
+          ),
         );
       }),
     );
@@ -127,7 +133,7 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     expect(new Set(asked.map(({ auth }) => auth))).toEqual(
       new Set(['Bearer gh-token']),
     );
-    const notice = asked[3]!.body as Record<string, unknown>;
+    const notice = itemAt(asked, 3).body as Record<string, unknown>;
     expect(notice.title).toBe(TITLE);
     expect(notice.assignees).toEqual(['ShydenMcM']);
     expect(String(notice.body)).toContain(
@@ -206,19 +212,25 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     vi.stubEnv('NEEDS', 'not json');
     routes[JOBS] = { status: 500, body: { message: 'boom' } };
     expect(await main([])).toBe(0);
-    const notice = String(
-      (asked.find(({ at }) => at === NEW_ISSUE)!.body as { body: string }).body,
-    );
+    const notice = (
+      present(
+        asked.find(({ at }) => at === NEW_ISSUE),
+        'asked.find(({ at }) => at === NEW_ISSUE)',
+      ).body as { body: string }
+    ).body;
     expect(notice).toContain("the run's needs (");
     expect(notice).toContain("the run's jobs (GitHub answered HTTP 500)");
   });
 
   it('names a log it cannot read', async () => {
-    delete routes[LOG];
+    Reflect.deleteProperty(routes, LOG);
     expect(await main([])).toBe(0);
-    const notice = String(
-      (asked.find(({ at }) => at === NEW_ISSUE)!.body as { body: string }).body,
-    );
+    const notice = (
+      present(
+        asked.find(({ at }) => at === NEW_ISSUE),
+        'asked.find(({ at }) => at === NEW_ISSUE)',
+      ).body as { body: string }
+    ).body;
     expect(notice).toContain("the failed job's log (GitHub answered HTTP 404)");
   });
 

@@ -308,9 +308,9 @@ function encodeObject(
   if (Buffer.isBuffer(value))
     return Buffer.concat([marker(0x4, value.length), value]);
   const refBytes = Buffer.alloc(refs.length * refSize);
-  refs.forEach((ref, index) =>
-    writeUnsigned(refBytes, ref, index * refSize, refSize),
-  );
+  refs.forEach((ref, index) => {
+    writeUnsigned(refBytes, ref, index * refSize, refSize);
+  });
   const isArray = Array.isArray(value);
   return Buffer.concat([
     marker(isArray ? 0xa : 0xd, isArray ? refs.length : refs.length / 2),
@@ -352,9 +352,9 @@ export function encodeBinaryPlist(value: PlistValue): Buffer {
   }
   const offsetSize = sizeFor(at);
   const table = Buffer.alloc(offsets.length * offsetSize);
-  offsets.forEach((offset, index) =>
-    writeUnsigned(table, offset, index * offsetSize, offsetSize),
-  );
+  offsets.forEach((offset, index) => {
+    writeUnsigned(table, offset, index * offsetSize, offsetSize);
+  });
   const trailer = Buffer.alloc(TRAILER_LENGTH);
   trailer.writeUInt8(offsetSize, 6);
   trailer.writeUInt8(refSize, 7);

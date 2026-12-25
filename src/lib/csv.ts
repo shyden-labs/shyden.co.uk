@@ -263,6 +263,28 @@ export type ParseResult =
   | { ok: false; problems: CsvProblem[] };
 
 /**
+ * What a quoted stretch holds, from just past its opening quote, and the index
+ * just past its closing one. A doubled quote is one quote, and a file that ends
+ * inside the stretch ends it.
+ */
+const readQuoted = (text: string, start: number): [string, number] => {
+  let inside = '';
+  let i = start;
+  while (i < text.length) {
+    if (text[i] !== '"') {
+      inside += itemAt(text, i);
+      i += 1;
+    } else if (text[i + 1] === '"') {
+      inside += '"';
+      i += 2;
+    } else {
+      return [inside, i + 1];
+    }
+  }
+  return [inside, i];
+};
+
+/**
  * RFC-4180 field splitting for ONE logical record, honouring quotes.
  *
  * Written as a character scan rather than a regular expression on purpose:
@@ -278,27 +300,12 @@ const readRecord = (text: string, start: number): [string[], number] => {
   const cells: string[] = [];
   let cell = '';
   let i = start;
-  let quoted = false;
   while (i < text.length) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
-          i += 2;
-          continue;
-        }
-        quoted = false;
-        i += 1;
-        continue;
-      }
-      cell += ch;
-      i += 1;
-      continue;
-    }
+    const ch = itemAt(text, i);
     if (ch === '"') {
-      quoted = true;
-      i += 1;
+      const [inside, next] = readQuoted(text, i + 1);
+      cell += inside;
+      i = next;
       continue;
     }
     if (ch === ',') {
@@ -361,6 +368,84 @@ export function emptyTemplate(locale: Locale): string {
   );
 }
 
+/** What reading one row's cells needs: where it is, its words, and a place to complain. */
+interface RowReader {
+  readonly rowNumber: number;
+  readonly problem: (message: string) => void;
+  readonly t: Strings;
+  readonly table: (typeof CSV_LOCALES)[Locale];
+}
+
+/** The student's number, or `null` with the reason reported. */
+const readNumber = (
+  value: string,
+  { rowNumber: row, problem, t }: RowReader,
+  claimedBy: Map<number, number>,
+): number | null => {
+  if (value === '') {
+    problem(t.csvProblemNumberBlank({ row }));
+    return null;
+  }
+  if (!/^\d+$/.test(value)) {
+    problem(t.csvProblemNumberNotWhole({ row, value }));
+    return null;
+  }
+  const number = Number(value);
+  if (number < 1) {
+    // The roster's own number boxes say min="1" (#1097).
+    problem(t.csvProblemNumberTooLow({ row, value }));
+    return null;
+  }
+  const firstRow = claimedBy.get(number);
+  if (firstRow === undefined) claimedBy.set(number, row);
+  else problem(t.csvProblemDuplicateNumber({ row, value: number, firstRow }));
+  return number;
+};
+
+/** `M`, `F`, or `null` for a blank cell or a word that is neither. */
+const readSex = (
+  value: string,
+  { rowNumber: row, problem, t, table }: RowReader,
+): 'M' | 'F' | null => {
+  const upper = value.toUpperCase();
+  if (upper === '') return null;
+  if (upper === table.sex.M.toUpperCase()) return 'M';
+  if (upper === table.sex.F.toUpperCase()) return 'F';
+  const accepted = `${table.sex.M}, ${table.sex.F}`;
+  problem(t.csvProblemSex({ row, value, accepted }));
+  return null;
+};
+
+/** Whether the row says absent; a blank cell says present. */
+const readAbsent = (
+  value: string,
+  { rowNumber: row, problem, t, table }: RowReader,
+): boolean => {
+  const lower = value.toLowerCase();
+  if (lower === table.absentYes.toLowerCase()) return true;
+  if (lower !== '' && lower !== table.absentNo.toLowerCase()) {
+    const accepted = `${table.absentYes}, ${table.absentNo}`;
+    problem(t.csvProblemAbsent({ row, value, accepted }));
+  }
+  return false;
+};
+
+/**
+ * ONE letter, upper-cased. `availableLetters` (src/lib/roster.ts) only ever
+ * offers A-Z one at a time, so a two-character value is a hand-edited file and
+ * saying so is more use than silently taking the first character.
+ */
+const readLetter = (
+  value: string,
+  column: 'together' | 'apart',
+  { rowNumber: row, problem, t, table }: RowReader,
+): string | null => {
+  if (value === '') return null;
+  if (/^\p{L}$/u.test(value)) return value.toUpperCase();
+  problem(t.csvProblemLetter({ row, column: table.columns[column], value }));
+  return null;
+};
+
 /**
  * Read a class list. Either a roster, or EVERY problem with the file.
  *
@@ -387,7 +472,7 @@ export function parseRoster(
   const problems: CsvProblem[] = [];
   // A UTF-8 BOM is what Excel writes. Left in place it becomes part of the
   // first header word, and the number column is then not found at all.
-  const body = text.replace(/^﻿/, '');
+  const body = text.replace(/^\uFEFF/, '');
 
   if (body.trim() === '') {
     return {
@@ -501,84 +586,12 @@ export function parseRoster(
     const problem = (message: string) =>
       problems.push({ row: rowNumber, message });
 
-    const rawNumber = (cells[numberAt] ?? '').trim();
-    let number: number | null = null;
-    if (rawNumber === '') {
-      problem(t.csvProblemNumberBlank({ row: rowNumber }));
-    } else if (!/^\d+$/.test(rawNumber)) {
-      problem(t.csvProblemNumberNotWhole({ row: rowNumber, value: rawNumber }));
-    } else if (Number(rawNumber) < 1) {
-      // The roster's own number boxes say min="1" (#1097).
-      problem(t.csvProblemNumberTooLow({ row: rowNumber, value: rawNumber }));
-    } else {
-      number = Number(rawNumber);
-      const first = claimedBy.get(number);
-      if (first !== undefined) {
-        problem(
-          t.csvProblemDuplicateNumber({
-            row: rowNumber,
-            value: number,
-            firstRow: first,
-          }),
-        );
-      } else {
-        claimedBy.set(number, rowNumber);
-      }
-    }
-
-    const rawSex = at(cells, 'sex');
-    let sex: 'M' | 'F' | null = null;
-    if (rawSex !== '') {
-      const upper = rawSex.toUpperCase();
-      if (upper === table.sex.M.toUpperCase()) sex = 'M';
-      else if (upper === table.sex.F.toUpperCase()) sex = 'F';
-      else
-        problem(
-          t.csvProblemSex({
-            row: rowNumber,
-            value: rawSex,
-            accepted: `${table.sex.M}, ${table.sex.F}`,
-          }),
-        );
-    }
-
-    const rawAbsent = at(cells, 'absent');
-    let absent = false;
-    if (rawAbsent !== '') {
-      const lower = rawAbsent.toLowerCase();
-      if (lower === table.absentYes.toLowerCase()) absent = true;
-      else if (lower === table.absentNo.toLowerCase()) absent = false;
-      else
-        problem(
-          t.csvProblemAbsent({
-            row: rowNumber,
-            value: rawAbsent,
-            accepted: `${table.absentYes}, ${table.absentNo}`,
-          }),
-        );
-    }
-
-    // ONE letter, upper-cased. `availableLetters` (src/lib/roster.ts) only
-    // ever offers A-Z one at a time, so a two-character value is a
-    // hand-edited file and saying so is more use than silently taking the
-    // first character.
-    const letter = (column: 'together' | 'apart'): string | null => {
-      const raw = at(cells, column);
-      if (raw === '') return null;
-      if (!/^\p{L}$/u.test(raw)) {
-        problem(
-          t.csvProblemLetter({
-            row: rowNumber,
-            column: table.columns[column],
-            value: raw,
-          }),
-        );
-        return null;
-      }
-      return raw.toUpperCase();
-    };
-    const together = letter('together');
-    const apart = letter('apart');
+    const row: RowReader = { rowNumber, problem, t, table };
+    const number = readNumber((cells[numberAt] ?? '').trim(), row, claimedBy);
+    const sex = readSex(at(cells, 'sex'), row);
+    const absent = readAbsent(at(cells, 'absent'), row);
+    const together = readLetter(at(cells, 'together'), 'together', row);
+    const apart = readLetter(at(cells, 'apart'), 'apart', row);
 
     const rawName = at(cells, 'name');
     if (number !== null) {
@@ -615,7 +628,7 @@ export function parseRoster(
  * file that is equally Y is a guess dressed as a fact.
  */
 export function detectLocale(text: string): Locale | null {
-  const body = text.replace(/^﻿/, '');
+  const body = text.replace(/^\uFEFF/, '');
   if (body.trim() === '') return null;
 
   let header: string[] | null = null;

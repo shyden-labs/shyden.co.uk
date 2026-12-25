@@ -273,7 +273,8 @@ const affordances = async (
       await page.evaluate((id) => {
         const el = document.querySelector<HTMLElement>(
           `[data-disabled-250="${id}"]`,
-        )!;
+        );
+        if (!el) throw new Error(`control ${id} is no longer on the page`);
         const r = el.getBoundingClientRect();
         const hit = document.elementFromPoint(
           r.left + r.width / 2,
@@ -401,7 +402,7 @@ const reasons = async (page: Page): Promise<readonly Reason[]> =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-disabled-250]')].map(
       (el) => {
-        const label = el.getAttribute('data-disabled-250')!;
+        const label = el.getAttribute('data-disabled-250') ?? '';
         const ids = (el.getAttribute('aria-describedby') ?? '')
           .split(/\s+/)
           .filter(Boolean);
@@ -418,8 +419,7 @@ const reasons = async (page: Page): Promise<readonly Reason[]> =>
               // descendant's computed display untouched, so a per-element
               // check reports hidden content as rendered (#17).
               if (target.getClientRects().length === 0) return `${id}=hidden`;
-              if ((target.textContent ?? '').trim() === '')
-                return `${id}=empty`;
+              if (target.textContent.trim() === '') return `${id}=empty`;
               return `${id}=visible`;
             })
             .join(' '),

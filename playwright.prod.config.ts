@@ -14,7 +14,7 @@ import { onBuild } from './tests/sanity-on-build';
 // whether the calculators' JS ran, or whether the page scrolls sideways at
 // 320px. `prod-verified` should mean a browser rendered production.
 //
-// The curl smoke itself lives here too since #390 (tests/prod/prod-smoke.spec.ts,
+// The page checks live here too since #390 (tests/prod/prod-pages.spec.ts,
 // requests and no browser), so a pull request's `sanity-on-build` runs it
 // against that PR's own prod build before any deploy can meet it.
 //

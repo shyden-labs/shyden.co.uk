@@ -4,12 +4,16 @@ interface Props {
   variant?: 'primary' | 'secondary';
   external?: boolean;
 }
-const { href, variant = 'primary', external = false } = Astro.props;
+const {
+  href,
+  variant = 'primary',
+  external: opensOutside = false,
+} = Astro.props;
 
 // Mirrors WorkCard: `noopener` denies the opened page a window.opener handle
 // back to ours, `noreferrer` withholds the referrer. Both, or neither.
-const rel = external ? 'noopener noreferrer' : undefined;
-const target = external ? '_blank' : undefined;
+const rel = opensOutside ? 'noopener noreferrer' : undefined;
+const target = opensOutside ? '_blank' : undefined;
 ---
 
 <a class={`btn ${variant}`} href={href} rel={rel} target={target}>

@@ -56,10 +56,9 @@ test.describe('no flash of the other theme (#142 §6.3, AC5)', () => {
       }) => {
         await page.goto('/yeetalk-calculators');
         await expectTheme(page, device);
-        await page.evaluate(
-          (theme) => localStorage.setItem('theme', theme),
-          saved,
-        );
+        await page.evaluate((theme) => {
+          localStorage.setItem('theme', theme);
+        }, saved);
         await recordFirstGround(page);
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute(
@@ -86,10 +85,9 @@ test.describe('a saved value that is not exactly light or dark (Review Focus 1)'
       page,
     }) => {
       await page.goto('/');
-      await page.evaluate(
-        (value) => localStorage.setItem('theme', value),
-        stale,
-      );
+      await page.evaluate((value) => {
+        localStorage.setItem('theme', value);
+      }, stale);
       await page.reload();
       await expectTheme(page, 'light');
       await expect(
@@ -281,7 +279,9 @@ test.describe('the choice persists (#142 AC4)', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.evaluate(() => localStorage.setItem('theme', 'Dark'));
+    await page.evaluate(() => {
+      localStorage.setItem('theme', 'Dark');
+    });
     await page.reload();
     await tapOn(toggle(page));
     await expectTheme(page, 'light');
@@ -463,10 +463,10 @@ test.describe('the aurora ribbon (#371)', () => {
       expect.soft(drawn.image.match(/radial-gradient/g) ?? []).toHaveLength(3);
       for (const [n, colour] of drawn.colours.entries()) {
         expect
-          .soft(colour, `${theme}: ${TOKENS[n]} resolves to a colour`)
+          .soft(colour, `${theme}: ${itemAt(TOKENS, n)} resolves to a colour`)
           .toMatch(/^rgba?\(/);
         expect
-          .soft(drawn.image, `${theme}: the ribbon paints ${TOKENS[n]}`)
+          .soft(drawn.image, `${theme}: the ribbon paints ${itemAt(TOKENS, n)}`)
           .toContain(colour);
       }
     }
@@ -578,7 +578,8 @@ test.describe('nothing moves when the theme changes (#386)', () => {
                     d.box.some((v, k) => Math.abs(v - itemAt(o.box, k)) > 0.5)),
               )
               .map(
-                ({ d, o }) => `${d.what} dark ${d.box} -> ${label} ${o.box}`,
+                ({ d, o }) =>
+                  `${d.what} dark ${String(d.box)} -> ${label} ${String(o.box)}`,
               );
             expect(
               searched(moved, {

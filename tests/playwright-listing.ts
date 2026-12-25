@@ -7,8 +7,11 @@
  * @param lines the test lines, without their two-space indent
  * @param footer the total the footer reports, the line count unless given
  */
+import { itemAt } from '../src/lib/item-at.ts';
 export function listing(lines: readonly string[], footer = lines.length) {
-  const files = new Set(lines.map((l) => l.split(' › ')[1]!.split(':')[0]));
+  const files = new Set(
+    lines.map((l) => itemAt(l.split(' › '), 1).split(':')[0]),
+  );
   return [
     'Listing tests:',
     ...lines.map((l) => `  ${l}`),

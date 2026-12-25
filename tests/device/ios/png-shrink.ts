@@ -52,9 +52,10 @@ export function decodePng(png: Buffer): Image {
   }
   if (header === undefined) throw new Error('not a PNG: no IHDR chunk');
   const [depth, colour, , , interlace] = header.subarray(8, 13);
-  if (depth !== 8) throw new Error(`unsupported PNG: bit depth ${depth}`);
+  if (depth !== 8)
+    throw new Error(`unsupported PNG: bit depth ${String(depth)}`);
   if (colour !== RGB && colour !== RGBA)
-    throw new Error(`unsupported PNG: colour type ${colour}`);
+    throw new Error(`unsupported PNG: colour type ${String(colour)}`);
   if (interlace !== 0) throw new Error('unsupported PNG: interlaced');
 
   const channels = colour === RGBA ? 4 : 3;

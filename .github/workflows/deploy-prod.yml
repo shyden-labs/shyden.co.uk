@@ -145,16 +145,16 @@ jobs:
     steps:
       # ---- Gate: the smoke and a real browser, before the status ----------
       #
-      # One Playwright run holds both. tests/prod/prod-smoke.spec.ts is the
-      # smoke, requested without a browser: every page answers, an unknown
-      # path gets the not-found page, and certain strings are among the
+      # The smoke runs first, on its own (tests/smoke, #1374). Then one
+      # Playwright run holds the rest. tests/prod/prod-pages.spec.ts is
+      # requested without a browser: every page answers, an unknown path gets the not-found page, and certain strings are among the
       # bytes. That cannot prove a page RENDERS, and
       # this repo shipped a bug for an entire release that no text assertion
       # could see: `display: flex` ate authored whitespace while `textContent`
       # still contained it. prod-sanity.spec.ts asserts what only rendering
       # can: the stylesheet, the calculators' script, no sideways scroll.
       #
-      # The smoke was a step of its own here until #390, where a fact in it
+      # The page checks were a curl step here until #390, where a fact in it
       # went stale with nothing before a release able to see it. As a spec,
       # each pull request's `sanity-on-build` runs it against that PR's own
       # prod build. The public apex is not behind Basic auth, so the one
@@ -167,7 +167,12 @@ jobs:
         with:
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Smoke and verify the live prod site
+      - name: Smoke-check the live prod site
+        env:
+          SMOKE_ENVIRONMENT: prod
+          WEB_BASE_URL: https://shyden.co.uk
+        run: node_modules/.bin/playwright test --config=playwright.smoke.config.ts
+      - name: Verify the live prod site
         env:
           WEB_BASE_URL: https://shyden.co.uk
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}

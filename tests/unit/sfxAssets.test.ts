@@ -194,7 +194,7 @@ function readM4aContainerDurationS(bytes: Buffer): number {
 
 describe('the stated length ceiling holds against the REAL committed files', () => {
   for (const [name, file] of Object.entries(SFX_MANIFEST)) {
-    it(`${file} parses under its ${SFX_MAX_DURATION_S[name]}s ceiling`, () => {
+    it(`${file} parses under its ${itemAt(SFX_MAX_DURATION_S, name)}s ceiling`, () => {
       const durationS = readM4aContainerDurationS(
         readFileSync(join(SFX_DIR, file)),
       );

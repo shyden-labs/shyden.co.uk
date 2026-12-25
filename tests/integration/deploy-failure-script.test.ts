@@ -102,7 +102,7 @@ const failedDeploy = (): Record<string, Reply> => ({
 beforeAll(async () => {
   server = createServer((request, response) => {
     let body = '';
-    request.on('data', (chunk) => (body += chunk));
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
     request.on('end', () => {
       const got = {
         method: request.method ?? '',
@@ -136,7 +136,9 @@ afterAll(
   () =>
     new Promise<void>((resolve) => {
       server.closeAllConnections();
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     }),
 );
 beforeEach(() => {
@@ -165,9 +167,11 @@ const run = (
       },
     });
     let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    child.stderr.on('data', (chunk) => (out += chunk));
-    child.on('close', (code) => resolve({ code, out }));
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.on('close', (code) => {
+      resolve({ code, out });
+    });
   });
 
 const asked = () => received.map(({ method, url }) => `${method} ${url}`);

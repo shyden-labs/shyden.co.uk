@@ -52,8 +52,9 @@ describe('the old Yawelo Idle hosts Worker keeps its four addresses', () => {
         'dev.yawelo-idle.shyden.co.uk/*',
         'dev-api.yawelo-idle.shyden.co.uk/*',
         'dev-holding.yawelo-idle.shyden.co.uk/*',
-      ].map((pattern) =>
-        expect.objectContaining({ pattern, zone: 'shyden.co.uk' }),
+      ].map(
+        (pattern) =>
+          expect.objectContaining({ pattern, zone: 'shyden.co.uk' }) as unknown,
       ),
     );
   });
@@ -82,13 +83,15 @@ describe('the DEV sign-in Worker keeps its account, store and settings', () => {
       'DOOR_SECRET',
     ]);
     expect(env.CODES).toEqual(
-      expect.objectContaining({ id: 'fdbdaa524e9a44d98ecc437921fcd77c' }),
+      expect.objectContaining({
+        id: 'fdbdaa524e9a44d98ecc437921fcd77c',
+      }) as unknown,
     );
     expect(env.DEV_PASS_PRIVATE_JWK).toEqual(
-      expect.objectContaining({ type: 'secret' }),
+      expect.objectContaining({ type: 'secret' }) as unknown,
     );
     expect(env.DOOR_SECRET).toEqual(
-      expect.objectContaining({ type: 'secret' }),
+      expect.objectContaining({ type: 'secret' }) as unknown,
     );
   });
 });
@@ -110,7 +113,7 @@ describe('the DEV sign-in door keeps its address in the production zone', () => 
     const env = config.worker?.env ?? {};
     expect(Object.keys(env).sort()).toEqual(['DOOR_SECRET', 'SIGNIN_URL']);
     expect(env.DOOR_SECRET).toEqual(
-      expect.objectContaining({ type: 'secret' }),
+      expect.objectContaining({ type: 'secret' }) as unknown,
     );
   });
 });

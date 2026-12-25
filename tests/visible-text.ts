@@ -8,11 +8,10 @@
  * scored the pause control's screen-reader name, clipped to nothing, at
  * 1.00:1 on every engine (run 38485095201).
  *
- * Both callers ship it as TEXT, `visibleLinesReaderScript()`, and build it
- * inside the page with `new Function`: Playwright serialises a callback, and a
- * binding from outside would type-check here and be `undefined` there. So it
- * closes over nothing and this module imports nothing.
- * `tests/guards/visible-text.test.ts` holds both properties.
+ * Both callers hand it to the page with `page.evaluateHandle`: Playwright
+ * serialises it, and a binding from outside would type-check here and be
+ * `undefined` there. So it closes over nothing and this module imports
+ * nothing. `tests/guards/visible-text.test.ts` holds both properties.
  */
 
 /**
@@ -125,7 +124,3 @@ export const visibleLinesReader = (): ((node: Text) => DOMRect[]) => {
       .filter((r): r is DOMRect => r !== null);
   };
 };
-
-/** The reader as source, for `new Function(script)()` inside the page. */
-export const visibleLinesReaderScript = (): string =>
-  `return (${visibleLinesReader})();`;

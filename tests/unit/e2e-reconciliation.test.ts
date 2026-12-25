@@ -503,9 +503,9 @@ describe("test-e2e's entry probe refuses before it runs anything (#572, #1295)",
       return { status: 0, stdout: '', stderr: '' };
     }) as unknown as NonNullable<Parameters<typeof main>[0]>['spawn'];
 
-    expect(() =>
-      main({ argv: [...probe.args], env: {}, spawn, pid: 1, tmp: '/nowhere' }),
-    ).toThrow(probe.says);
+    expect(() => {
+      main({ argv: [...probe.args], env: {}, spawn, pid: 1, tmp: '/nowhere' });
+    }).toThrow(probe.says);
     expect(calls).toEqual([]);
   });
 });

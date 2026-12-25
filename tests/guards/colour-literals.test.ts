@@ -198,30 +198,31 @@ const describeLiteral = ({ file, rule, literal }: Literal): string =>
 const scannedFiles = (): string[] =>
   filesUnder('src', (path) => SOURCE.test(path) && path !== TOKENS_FILE);
 
-const literalsUnderSrc = (): Literal[] =>
-  scannedFiles().flatMap((file) =>
-    literalsIn(file, readFileSync(file, 'utf8')),
-  );
+/** The literals of the files an allowance names: what each is judged against. */
+const literalsInAllowedFiles = (): Literal[] =>
+  scannedFiles()
+    .filter((file) => ALLOWED.some((allowance) => allowance.file === file))
+    .flatMap((file) => literalsIn(file, readFileSync(file, 'utf8')));
 
 describe('no colour a theme cannot see (#142)', () => {
-  it('writes no colour literal outside tokens.css but the allowed ones', () => {
-    const found = literalsUnderSrc();
-    const literals = found.map(describeLiteral);
-    const refused = found
-      .filter(
-        (literal) => !ALLOWED.some((allowance) => allows(allowance, literal)),
-      )
-      .map(describeLiteral);
-    expect(
-      searched(refused, {
-        of: literals,
-        what: 'colour literals under src/',
-      }),
-    ).toEqual([]);
-  });
+  // That the scan finds literals at all is the next test's: every allowance
+  // must be one it found.
+  it.each(scannedFiles())(
+    '%s writes no colour literal but the allowed ones',
+    (file) => {
+      expect(
+        literalsIn(file, readFileSync(file, 'utf8'))
+          .filter(
+            (literal) =>
+              !ALLOWED.some((allowance) => allows(allowance, literal)),
+          )
+          .map(describeLiteral),
+      ).toEqual([]);
+    },
+  );
 
   it('allows nothing the reader cannot find', () => {
-    const found = literalsUnderSrc();
+    const found = literalsInAllowedFiles();
     const literals = found.map(describeLiteral);
     const idle = ALLOWED.flatMap((allowance) =>
       (allowance.literals ?? [undefined]).flatMap((literal) =>
@@ -239,7 +240,7 @@ describe('no colour a theme cannot see (#142)', () => {
     expect(
       searched(idle, {
         of: literals,
-        what: 'colour literals under src/',
+        what: 'colour literals in the files allowed one',
       }),
     ).toEqual([]);
   });

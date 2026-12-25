@@ -1,3 +1,5 @@
+import { itemAt } from '../../src/lib/item-at.ts';
+import type { Capture } from '../../scripts/run-report.ts';
 import { describe, expect, it } from 'vitest';
 import {
   LISTING_CAVEAT,
@@ -115,9 +117,9 @@ describe('the release content (#362)', () => {
 
   it('renders the change map and the rest as html sections', () => {
     expect(
-      content()?.sections?.map((s: { html?: string }) => typeof s.html),
+      content()?.sections.map((s: { html?: string }) => typeof s.html),
     ).toEqual(['string', 'string']);
-    expect(content()?.sections?.[0]?.html).toContain('#j-a-describe-a-journey');
+    expect(content()?.sections[0]?.html).toContain('#j-a-describe-a-journey');
   });
 
   it.each([['failure'], [null]])(
@@ -141,7 +143,7 @@ describe('the release content (#362)', () => {
         release,
         inventory,
         report,
-        manifest: [{ ...manifest[0], title: 'another' }],
+        manifest: [{ ...itemAt(manifest, 0), title: 'another' }],
         devVerified: 'success',
       }),
     ).toThrow(/is not a journey of this run/);
@@ -208,7 +210,7 @@ describe('--check against a listing (#362)', () => {
 
 describe('--check against a capture manifest (#765)', () => {
   /** The check, run over `rows` of the capture `report` describes. */
-  const checkOf = (rows: object[], over = release) =>
+  const checkOf = (rows: Capture[], over = release) =>
     releaseContentOf({
       release: over,
       inventory,
@@ -217,7 +219,10 @@ describe('--check against a capture manifest (#765)', () => {
       devVerified: null,
       check: true,
     });
-  const captured = (title: string) => ({ ...manifest[0], title });
+  const captured = (title: string) => ({
+    ...itemAt(manifest, 0),
+    title,
+  });
 
   it('passes a cited title a manifest row carries, with no dev-verified', () => {
     expect(checkOf([captured(TITLE)])).toBeNull();

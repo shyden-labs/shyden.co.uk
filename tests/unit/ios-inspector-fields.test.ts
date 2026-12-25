@@ -23,23 +23,36 @@ const MESSAGE = {
 };
 
 describe('reads each kind of field', () => {
-  it('a string', () => expect(stringField(MESSAGE, 's', 'probe')).toBe('x'));
-  it('a number', () => expect(numberField(MESSAGE, 'n', 'probe')).toBe(3));
-  it('data', () =>
-    expect(dataField(MESSAGE, 'd', 'probe')).toEqual(Buffer.from('b')));
-  it('an array', () => expect(arrayField(MESSAGE, 'a', 'probe')).toEqual([1]));
-  it('a dictionary', () =>
-    expect(dictionaryField(MESSAGE, 'm', 'probe')).toEqual({ k: 'v' }));
-  it('a boolean flag', () =>
-    expect(flagOr(MESSAGE, 't', false, 'probe')).toBe(true));
-  it('a flag written as 1', () =>
-    expect(flagOr(MESSAGE, 'one', false, 'probe')).toBe(true));
-  it('a flag written as 0', () =>
-    expect(flagOr(MESSAGE, 'zero', true, 'probe')).toBe(false));
-  it('a missing flag, as the fallback', () =>
-    expect(flagOr(MESSAGE, 'absent', true, 'probe')).toBe(true));
-  it('a missing string, as the fallback', () =>
-    expect(stringOr(MESSAGE, 'absent', '', 'probe')).toBe(''));
+  it('a string', () => {
+    expect(stringField(MESSAGE, 's', 'probe')).toBe('x');
+  });
+  it('a number', () => {
+    expect(numberField(MESSAGE, 'n', 'probe')).toBe(3);
+  });
+  it('data', () => {
+    expect(dataField(MESSAGE, 'd', 'probe')).toEqual(Buffer.from('b'));
+  });
+  it('an array', () => {
+    expect(arrayField(MESSAGE, 'a', 'probe')).toEqual([1]);
+  });
+  it('a dictionary', () => {
+    expect(dictionaryField(MESSAGE, 'm', 'probe')).toEqual({ k: 'v' });
+  });
+  it('a boolean flag', () => {
+    expect(flagOr(MESSAGE, 't', false, 'probe')).toBe(true);
+  });
+  it('a flag written as 1', () => {
+    expect(flagOr(MESSAGE, 'one', false, 'probe')).toBe(true);
+  });
+  it('a flag written as 0', () => {
+    expect(flagOr(MESSAGE, 'zero', true, 'probe')).toBe(false);
+  });
+  it('a missing flag, as the fallback', () => {
+    expect(flagOr(MESSAGE, 'absent', true, 'probe')).toBe(true);
+  });
+  it('a missing string, as the fallback', () => {
+    expect(stringOr(MESSAGE, 'absent', '', 'probe')).toBe('');
+  });
 });
 
 describe('refuses the wrong kind, naming the message, the key and what came', () => {

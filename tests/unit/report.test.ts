@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -270,13 +271,14 @@ describe('display forms', () => {
       ),
       0,
     );
-    const entry = reportableStrings('classroom-groups', 'vi').find(
-      (s) => s.key === key,
+    const entry = present(
+      reportableStrings('classroom-groups', 'vi').find((s) => s.key === key),
+      'entry',
     );
     expect(entry, key).toBeDefined();
-    expect(entry!.forms.length).toBeGreaterThan(1);
-    expect(entry!.forms.length).toBeLessThanOrEqual(3);
-    for (const form of entry!.forms) {
+    expect(entry.forms.length).toBeGreaterThan(1);
+    expect(entry.forms.length).toBeLessThanOrEqual(3);
+    for (const form of entry.forms) {
       expect(form.display).toBe(form.runs.join(ELLIPSIS));
       expect(form.display).not.toMatch(/[{}#]/);
     }
@@ -414,7 +416,9 @@ describe('matching a quote (spec 5)', () => {
     const at = itemAt(
       nonEmpty(
         [...clusters.keys()].filter(
-          (i) => i < clusters.length - 1 && [...itemAt(clusters, i)].length > 1,
+          (i) =>
+            i < clusters.length - 1 &&
+            Array.from(itemAt(clusters, i)).length > 1,
         ),
         'multi-code-point Thai clusters with a successor',
       ),
@@ -447,12 +451,15 @@ describe('matching a quote (spec 5)', () => {
       'messages with one slot between two literal runs',
     );
     const { key, forms } = itemAt(messages, 0);
-    const form = forms.find(
-      (f) => f.runs.length === 2 && f.runs.every((r) => r.trim().length > 0),
-    )!;
+    const form = present(
+      forms.find(
+        (f) => f.runs.length === 2 && f.runs.every((r) => r.trim().length > 0),
+      ),
+      'forms.find( (f) => f.runs.length === 2 && f.runs.every((r...',
+    );
     expect(
       matchingKeys(
-        `${form.runs[0]}30${form.runs[1]}`,
+        `${itemAt(form.runs, 0)}30${itemAt(form.runs, 1)}`,
         'classroom-groups',
         'vi',
       ),
@@ -474,12 +481,15 @@ describe('matching a quote (spec 5)', () => {
       ),
       0,
     );
-    const form = forms.find(
-      (f) =>
-        f.runs.length === 2 &&
-        itemAt(f.runs, 0).trim().length > 3 &&
-        itemAt(f.runs, 1).trim().length > 3,
-    )!;
+    const form = present(
+      forms.find(
+        (f) =>
+          f.runs.length === 2 &&
+          itemAt(f.runs, 0).trim().length > 3 &&
+          itemAt(f.runs, 1).trim().length > 3,
+      ),
+      'forms.find( (f) => f.runs.length === 2 && itemAt(f.runs, ...',
+    );
     const spanning = `${itemAt(form.runs, 0).slice(-3)}30${itemAt(form.runs, 1).slice(0, 3)}`;
     const strings = reportableStrings('classroom-groups', 'vi');
     expect(
@@ -525,7 +535,7 @@ describe('matching a quote (spec 5)', () => {
   });
 
   it('rule 3 needs two characters of fixed wording (clarification 6)', () => {
-    const slotsOnly = { display: `${ELLIPSIS}`, runs: ['', ''] };
+    const slotsOnly = { display: ELLIPSIS, runs: ['', ''] };
     const oneLetter = { display: `a${ELLIPSIS}`, runs: ['a', ''] };
     const worded = { display: `ab${ELLIPSIS}`, runs: ['ab', ''] };
     expect(matchesForm('anything at all', slotsOnly, 'vi')).toBe(false);

@@ -76,7 +76,7 @@ describe('typed fields are defined once, and survive being sent to a phone', () 
 
   it('has one spelling of the wrapper the device leg sends', () => {
     expect(measureTypedFieldsScript()).toBe(
-      `return (${measureTypedFields})();`,
+      `return (${measureTypedFields.toString()})();`,
     );
   });
 });

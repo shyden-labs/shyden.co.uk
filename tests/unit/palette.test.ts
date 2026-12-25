@@ -162,14 +162,14 @@ describe('worstContrast', () => {
     expect(
       worstContrast(['--ink'], [ATMOSPHERE, '--bg'], layers, from),
     ).toEqual({
-      ratio: expect.closeTo(3.56, 1),
+      ratio: expect.closeTo(3.56, 1) as unknown,
       subset: ['--pool'],
     });
   });
 
   it('scores a pair that names no atmosphere once, as written', () => {
     expect(worstContrast(['--ink'], ['--bg'], layers, from)).toEqual({
-      ratio: expect.closeTo(5.03, 1),
+      ratio: expect.closeTo(5.03, 1) as unknown,
       subset: [],
     });
   });
@@ -186,7 +186,10 @@ describe('worstContrast', () => {
         ['--pool'],
         withBorder,
       ),
-    ).toEqual({ ratio: expect.closeTo(2.04, 1), subset: ['--pool'] });
+    ).toEqual({
+      ratio: expect.closeTo(2.04, 1) as unknown,
+      subset: ['--pool'],
+    });
   });
 
   it('reports a stack it cannot flatten, rather than a ratio', () => {

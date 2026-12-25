@@ -33,7 +33,7 @@ export function passKeys(setting: string | undefined): PublicKeys {
     return {};
   const entries = Object.entries(parsed);
   return entries.every(([, key]) => typeof key === 'string')
-    ? (Object.fromEntries(entries) as PublicKeys)
+    ? Object.fromEntries(entries)
     : {};
 }
 

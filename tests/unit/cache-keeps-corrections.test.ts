@@ -22,12 +22,12 @@ import { en, type Catalogue } from '../../src/lib/i18n/en';
  * The table is written out, not derived: which entries the operator
  * corrected is his decision, and nothing in the files says so.
  */
-const CACHE: Record<string, Record<string, string>> = JSON.parse(
+const CACHE = JSON.parse(
   readFileSync(
     resolve(__dirname, '../../src/lib/i18n/.translations.json'),
     'utf8',
   ),
-);
+) as Record<string, Record<string, string>>;
 
 type Pages = Record<'zh' | 'vi' | 'th', Catalogue>;
 const PAGES: Pages = { zh, vi, th };

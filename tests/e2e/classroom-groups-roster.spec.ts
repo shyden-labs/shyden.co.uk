@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -169,9 +170,10 @@ test.describe('the roster table', () => {
       // It is ordered AFTER the loop deliberately. As the loop's first entry
       // it failed first and Playwright stopped the test there, so the four
       // controls behind it were never measured on a phone at all.
-      const number = (await row
-        .getByLabel(t.rosterColNumber, { exact: true })
-        .boundingBox())!;
+      const number = present(
+        await row.getByLabel(t.rosterColNumber, { exact: true }).boundingBox(),
+        'row .getByLabel(t.rosterColNumber, { exact: true }) .boun...',
+      );
       expect
         .soft(Math.round(number.height), '# height')
         .toBeGreaterThanOrEqual(44);
@@ -210,8 +212,14 @@ test.describe('the roster table', () => {
           .nth(index)
           .getByLabel(t.rosterColName, { exact: true });
       await typeInto(nameBox(0), 'Sebastianus');
-      const a = (await nameBox(0).boundingBox())!;
-      const b = (await nameBox(1).boundingBox())!;
+      const a = present(
+        await nameBox(0).boundingBox(),
+        'nameBox(0).boundingBox()',
+      );
+      const b = present(
+        await nameBox(1).boundingBox(),
+        'nameBox(1).boundingBox()',
+      );
       expect.soft(b.width).toBeCloseTo(a.width, 0);
     });
 
@@ -1508,12 +1516,18 @@ for (const path of localePaths('/classroom-groups'))
     await atViewport(page, { width: 320, height: 900 });
     await openRoster(page, path);
     const { rosterColName, rosterColAbsent } = getStrings(localeFromPath(path));
-    const card = (await page.locator('.cg-student').first().boundingBox())!;
-    const name = (await page
-      .locator('.cg-student')
-      .first()
-      .getByLabel(rosterColName, { exact: true })
-      .boundingBox())!;
+    const card = present(
+      await page.locator('.cg-student').first().boundingBox(),
+      "page.locator('.cg-student').first().boundingBox()",
+    );
+    const name = present(
+      await page
+        .locator('.cg-student')
+        .first()
+        .getByLabel(rosterColName, { exact: true })
+        .boundingBox(),
+      "page .locator('.cg-student') .first() .getByLabel(rosterC...",
+    );
     expect.soft(name.width).toBeGreaterThan(card.width * 0.6);
     await setCheckedOn(
       page.locator('.cg-student').first().getByLabel(rosterColAbsent),
@@ -1769,7 +1783,7 @@ test.describe('the roster dropdowns are still reachable by thumb (#249)', () => 
                 : el;
             return {
               what: `${el.tagName.toLowerCase()}[${
-                el.getAttribute('aria-label') ?? el.id ?? '?'
+                el.getAttribute('aria-label') ?? el.id
               }]`,
               height:
                 Math.round(target.getBoundingClientRect().height * 10) / 10,

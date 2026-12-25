@@ -42,7 +42,7 @@ vi.mock('node:process', async (original) => ({
 }));
 
 describe('docs-only reads git by its full path (#1275)', () => {
-  it('asks git for the diff, its output read as text', async () => {
+  it('asks git for the diff, its output read as text', () => {
     // docs-only reads a refusing git as "not docs-only" and still hands on a
     // verdict, so every job runs.
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -53,5 +53,7 @@ describe('docs-only reads git by its full path (#1275)', () => {
       command: GIT,
       options: { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     });
+
+    return Promise.resolve();
   });
 });

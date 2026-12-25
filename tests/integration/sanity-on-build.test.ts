@@ -1,3 +1,4 @@
+import { NODE, PLAYWRIGHT_CLI } from '../../scripts/programs.mjs';
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { relative } from 'node:path';
@@ -114,7 +115,7 @@ const listings = new Map<string, Listing>();
  * switch is on, by design.
  */
 function listing(config: SanityConfig, onBuild: boolean): Listing {
-  const key = `${config}:${onBuild}`;
+  const key = `${config}:${String(onBuild)}`;
   const cached = listings.get(key);
   if (cached) return cached;
 
@@ -126,8 +127,8 @@ function listing(config: SanityConfig, onBuild: boolean): Listing {
   if (onBuild) env.SANITY_ON_BUILD = '1';
 
   const run = spawnSync(
-    'npx',
-    ['playwright', 'test', '-c', config, '--list', '--reporter=json'],
+    NODE,
+    [PLAYWRIGHT_CLI, 'test', '-c', config, '--list', '--reporter=json'],
     { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   // An empty selection exits 1 with "No tests found", and it is the likeliest
@@ -143,7 +144,7 @@ function listing(config: SanityConfig, onBuild: boolean): Listing {
   if (json === undefined || (run.status !== 0 && !emptySelection))
     throw new Error(
       `playwright --list -c ${config} (SANITY_ON_BUILD=${onBuild ? 1 : 0}) ` +
-        `exited ${run.status}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
+        `exited ${String(run.status)}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
     );
 
   const tests: ListedTest[] = [];

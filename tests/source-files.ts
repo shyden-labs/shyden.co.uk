@@ -215,9 +215,8 @@ function gitListed(
   keep: (path: string) => boolean,
   what: string,
 ): string[] {
-  const paths = treeReading()
-    [list].filter((path) => keep(path) && existsSync(path))
-    .sort();
+  const listed = treeReading()[list];
+  const paths = listed.filter((path) => keep(path) && existsSync(path)).sort();
   return nonEmpty(paths, what);
 }
 

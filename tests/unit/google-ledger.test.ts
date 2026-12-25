@@ -84,10 +84,11 @@ function fakeClock(
   const said: string[] = [];
   const clock: LockClock = {
     now: () => at,
-    wait: async (ms) => {
+    wait: (ms) => {
       at += ms;
       waits += 1;
       onWait(waits);
+      return Promise.resolve();
     },
     alive: (pid) => alive.has(pid),
     say: (line) => said.push(line),
@@ -201,9 +202,11 @@ function google(answers: readonly Answer[] = []) {
   const asked: string[] = [];
   return {
     asked,
-    ask: async (batch: { id: string; chars: number }) => {
+    ask: (batch: { id: string; chars: number }) => {
       asked.push(batch.id);
-      return answers[asked.length - 1] ?? { ok: true as const, body: 'read' };
+      return Promise.resolve(
+        answers[asked.length - 1] ?? { ok: true as const, body: 'read' },
+      );
     },
   };
 }
@@ -212,7 +215,7 @@ const at = (ledger: Record<string, number>) => ({
   [LEDGER]: `${JSON.stringify(ledger)}\n`,
 });
 const ledgerOn = (disk: { files: Map<string, string> }) =>
-  JSON.parse(disk.files.get(LEDGER) ?? 'null');
+  JSON.parse(disk.files.get(LEDGER) ?? 'null') as Record<string, number>;
 const site = (port: LedgerFiles, limit = 16_000, raised = false) => ({
   files: port,
   path: LEDGER,
@@ -309,7 +312,9 @@ describe('spendWithin: the ledger is read again before every request (AC2)', () 
         { ok: true, body: 'second' },
       ]).ask,
       (batch, body) => {
-        accepted.push(`${batch.id}:${String(body)}:${ledgerOn(disk)[DAY]}`);
+        accepted.push(
+          `${batch.id}:${String(body)}:${String(ledgerOn(disk)[DAY])}`,
+        );
       },
     );
     expect(accepted).toEqual(['a:first:10', 'b:second:30']);
@@ -386,9 +391,9 @@ describe('writeLedger: a write is whole or not at all (AC3)', () => {
         throw new Error('disk full');
       },
     };
-    expect(() => writeLedger(failing, LEDGER, { [DAY]: 9 }, ME.pid)).toThrow(
-      'disk full',
-    );
+    expect(() => {
+      writeLedger(failing, LEDGER, { [DAY]: 9 }, ME.pid);
+    }).toThrow('disk full');
     expect(disk.files.get(LEDGER)).toBe(at({ [DAY]: 5 })[LEDGER]);
   });
 

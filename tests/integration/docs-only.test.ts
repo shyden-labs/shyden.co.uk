@@ -57,21 +57,33 @@ describe('the verdict on a pull request checkout', () => {
   it.each([
     [
       'a modified review',
-      (dir: string) => writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n'),
+      (dir: string) => {
+        writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n');
+      },
     ],
     [
       'the handover',
-      (dir: string) => writeFileSync(at(dir, 'HANDOVER.md'), 'changed\n'),
+      (dir: string) => {
+        writeFileSync(at(dir, 'HANDOVER.md'), 'changed\n');
+      },
     ],
     [
       'a new doc with a space in its name',
-      (dir: string) => writeFileSync(at(dir, 'docs/reviews/a b.md'), 'new\n'),
+      (dir: string) => {
+        writeFileSync(at(dir, 'docs/reviews/a b.md'), 'new\n');
+      },
     ],
-    ['a deleted review', (dir: string) => rmSync(at(dir, 'docs/reviews/r.md'))],
+    [
+      'a deleted review',
+      (dir: string) => {
+        rmSync(at(dir, 'docs/reviews/r.md'));
+      },
+    ],
     [
       'a rename within docs/',
-      (dir: string) =>
-        renameSync(at(dir, 'docs/reviews/r.md'), at(dir, 'docs/r.md')),
+      (dir: string) => {
+        renameSync(at(dir, 'docs/reviews/r.md'), at(dir, 'docs/r.md'));
+      },
     ],
   ])('%s is docs-only', (_, edit) => {
     const { git } = pullRequest(edit);
@@ -94,18 +106,23 @@ describe('the verdict on a pull request checkout', () => {
   it.each([
     [
       'a rename out of docs/',
-      (dir: string) =>
-        renameSync(at(dir, 'docs/reviews/r.md'), at(dir, 'src/r.md')),
+      (dir: string) => {
+        renameSync(at(dir, 'docs/reviews/r.md'), at(dir, 'src/r.md'));
+      },
       /src\/r\.md/,
     ],
     [
       'a deleted source file',
-      (dir: string) => rmSync(at(dir, 'src/a.ts')),
+      (dir: string) => {
+        rmSync(at(dir, 'src/a.ts'));
+      },
       /src\/a\.ts/,
     ],
     [
       'a changed read doc',
-      (dir: string) => writeFileSync(at(dir, 'docs/releases/a.json'), '[]\n'),
+      (dir: string) => {
+        writeFileSync(at(dir, 'docs/releases/a.json'), '[]\n');
+      },
       /docs\/releases\/a\.json/,
     ],
     ['no change at all', () => undefined, /empty/],
@@ -121,9 +138,9 @@ describe('the verdict on a pull request checkout', () => {
     ['push', /push/],
     [undefined, /no event/],
   ])('an event of %s runs everything', (event, reason) => {
-    const { git } = pullRequest((dir) =>
-      writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n'),
-    );
+    const { git } = pullRequest((dir) => {
+      writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n');
+    });
     const verdict = verdictFromGit({ event, git });
     expect(verdict.docsOnly).toBe(false);
     expect(verdict.reasons.join('\n')).toMatch(reason);
@@ -131,7 +148,9 @@ describe('the verdict on a pull request checkout', () => {
 
   it('a checkout that is not a merge commit runs everything', () => {
     const { git } = pullRequest(
-      (dir) => writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n'),
+      (dir) => {
+        writeFileSync(at(dir, 'docs/reviews/r.md'), 'changed\n');
+      },
       { merge: false },
     );
     const verdict = verdictFromGit({ event: 'pull_request', git });
@@ -161,9 +180,9 @@ describe('the script, as the workflow runs it', () => {
   };
 
   it('writes docs_only=true for a docs-only pull request', () => {
-    const { dir } = pullRequest((at) =>
-      writeFileSync(join(at, 'docs/reviews/r.md'), 'changed\n'),
-    );
+    const { dir } = pullRequest((at) => {
+      writeFileSync(join(at, 'docs/reviews/r.md'), 'changed\n');
+    });
     const result = run(dir, { GITHUB_EVENT_NAME: 'pull_request' });
     expect(result.status, result.stderr).toBe(0);
     // The fixture holds none of the capture's entry files, so the trace
@@ -177,9 +196,9 @@ describe('the script, as the workflow runs it', () => {
   });
 
   it('writes docs_only=false, with the reason, for anything else', () => {
-    const { dir } = pullRequest((at) =>
-      writeFileSync(join(at, 'src/a.ts'), 'export const a = 2;\n'),
-    );
+    const { dir } = pullRequest((at) => {
+      writeFileSync(join(at, 'src/a.ts'), 'export const a = 2;\n');
+    });
     const result = run(dir, { GITHUB_EVENT_NAME: 'pull_request' });
     expect(result.status, result.stderr).toBe(0);
     expect(result.written).toBe(
@@ -191,9 +210,9 @@ describe('the script, as the workflow runs it', () => {
   });
 
   it('writes release=true for a pull request into main, and says so (#822)', () => {
-    const { dir } = pullRequest((at) =>
-      writeFileSync(join(at, 'src/a.ts'), 'export const a = 2;\n'),
-    );
+    const { dir } = pullRequest((at) => {
+      writeFileSync(join(at, 'src/a.ts'), 'export const a = 2;\n');
+    });
     const result = run(dir, {
       GITHUB_EVENT_NAME: 'pull_request',
       GITHUB_BASE_REF: 'main',
@@ -217,9 +236,9 @@ describe('the script, as the workflow runs it', () => {
   });
 
   it('fails, rather than deciding nothing, when it has nowhere to write', () => {
-    const { dir } = pullRequest((at) =>
-      writeFileSync(join(at, 'docs/reviews/r.md'), 'changed\n'),
-    );
+    const { dir } = pullRequest((at) => {
+      writeFileSync(join(at, 'docs/reviews/r.md'), 'changed\n');
+    });
     const result = spawnSync(process.execPath, [SCRIPT], {
       cwd: dir,
       encoding: 'utf8',

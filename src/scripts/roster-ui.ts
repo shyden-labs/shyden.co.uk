@@ -232,7 +232,9 @@ function buildToolbar(
   wrap.className = 'cg-roster-toolbar';
 
   const addButton = button(t.rosterAddStudent, 'cg-add-student');
-  addButton.addEventListener('click', () => handlers.onAdd());
+  addButton.addEventListener('click', () => {
+    handlers.onAdd();
+  });
 
   const severalButton = button(t.rosterAddSeveral, 'cg-add-several');
 
@@ -336,7 +338,9 @@ function buildToolbar(
   // MAX_ROSTER stops a teacher clearing the roster, at any size.
   if (getRoster().length > 0) {
     const clearButton = button(t.rosterClearAll, 'cg-clear-roster');
-    clearButton.addEventListener('click', () => handlers.onClearAll());
+    clearButton.addEventListener('click', () => {
+      handlers.onClearAll();
+    });
     wrap.appendChild(clearButton);
   }
 

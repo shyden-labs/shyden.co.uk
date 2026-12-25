@@ -45,7 +45,9 @@ export async function main(env, deps = realDeps()) {
     );
     return 1;
   }
-  const { pass } = /** @type {{ pass: string }} */ (await minted.json());
+  /** @type {unknown} */
+  const issued = await minted.json();
+  const { pass } = /** @type {{ pass: string }} */ (issued);
   const answer = await deps.fetch(`https://${DOOR}/__devpass/accept`, {
     method: 'POST',
     headers: {

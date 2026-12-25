@@ -106,7 +106,12 @@ jobs:
         with:
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Smoke and verify the TEST site
+      - name: Smoke-check the TEST site
+        env:
+          SMOKE_ENVIRONMENT: test
+          WEB_BASE_URL: https://test.shyden.co.uk
+        run: node_modules/.bin/playwright test --config=playwright.smoke.config.ts
+      - name: Verify the TEST site
         env:
           WEB_BASE_URL: https://test.shyden.co.uk
         run: node_modules/.bin/playwright test --config=playwright.prod.config.ts

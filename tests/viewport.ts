@@ -1,3 +1,4 @@
+import { present } from '../src/lib/present';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -119,7 +120,7 @@ export const spillPastCard = (
       const spill = Math.max(rect.right - innerRight, innerLeft - rect.left);
       if (spill > over) {
         over = spill;
-        who = String(el.className).split(' ')[0] || el.tagName;
+        who = (el.getAttribute('class') ?? '').split(' ')[0] || el.tagName;
       }
     }
     return { over, who };
@@ -162,9 +163,9 @@ export const atLeast44 = async (
   locator: Locator,
   what = locator.toString(),
 ): Promise<void> => {
-  const box = await locator.boundingBox();
+  const box = present(await locator.boundingBox(), 'box');
   expect(box, `${what} has a box`).not.toBeNull();
-  rectAtLeast44(box!, what);
+  rectAtLeast44(box, what);
 };
 
 // A merged journey checks many things in one visit, so its checks can be

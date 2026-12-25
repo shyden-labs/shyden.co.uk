@@ -125,7 +125,10 @@ describe('a sign-off saved without the journeys it covers is never current (#197
       updatedAt: '2026-09-17T23:58:26.000Z',
     });
     for (const page of [['a'], ['a', 'b'], []]) {
-      expect(standingOf(legacy, page), `on a page showing ${page}`).toEqual({
+      expect(
+        standingOf(legacy, page),
+        `on a page showing ${String(page)}`,
+      ).toEqual({
         verdict: 'approved',
         stale: true,
         unrecorded: true,

@@ -92,11 +92,11 @@ const signedOff = (titles: readonly string[]): Record<string, StoredBody> => ({
  * Every test also fails if the page script throws. In strict mode a write
  * into a frozen snapshot is a TypeError, so this names that mistake outright.
  */
-const test = base.extend<{ pageErrors: void }>({
+const test = base.extend<{ pageErrors: undefined }>({
   pageErrors: [
     async ({ page }, use) => {
       const errors = recordErrors(page);
-      await use();
+      await use(undefined);
       await errors.expectNoUncaught(
         'the evidence page script threw while it was driven',
       );
@@ -287,8 +287,8 @@ for (const { order, when } of ORDERS) {
             (part) => part === undefined || Object.isFrozen(part),
           );
           seen.push(
-            `${snap.exists ? 'exists' : 'absent'}, pending ${snap.metadata.hasPendingWrites}, ` +
-              `frozen ${frozen}, same body ${body !== undefined && body === last}`,
+            `${snap.exists ? 'exists' : 'absent'}, pending ${String(snap.metadata.hasPendingWrites)}, ` +
+              `frozen ${String(frozen)}, same body ${String(body !== undefined && body === last)}`,
           );
           last = body;
         });
@@ -361,7 +361,8 @@ for (const { order, when } of ORDERS) {
         const seen: string[] = [];
         const read = ref.get().then(
           () => seen.push('read resolved'),
-          (failure: { code: string }) => seen.push(`read ${failure.code}`),
+          (failure: unknown) =>
+            seen.push(`read ${(failure as { code: string }).code}`),
         );
         ref.onSnapshot(() => seen.push('delivered'));
         await read;
@@ -516,8 +517,9 @@ for (const { order, when } of ORDERS) {
       await openEvidencePage(page, testInfo, { order });
       await toggleAndWait(page, TITLES[0]);
       await page.evaluate(
-        ({ doc, body }) =>
-          (window as StandInWindow).__dbStandIn.remoteWrite(doc, body),
+        ({ doc, body }) => {
+          (window as StandInWindow).__dbStandIn.remoteWrite(doc, body);
+        },
         { doc: DOC, body: signedOff(TITLES.slice(0, 2))[DOC] ?? {} },
       );
       await expect(
@@ -783,7 +785,7 @@ test.describe('evidence page sign-off ticks, when the store is slower than the s
         );
       ref.onSnapshot((snap) => {
         seen.push(
-          `snapshot ${JSON.stringify(snap.data()?.['n'] ?? null)}, pending ${snap.metadata.hasPendingWrites}`,
+          `snapshot ${JSON.stringify(snap.data()?.['n'] ?? null)}, pending ${String(snap.metadata.hasPendingWrites)}`,
         );
       });
       await turn();
@@ -1151,7 +1153,9 @@ const storedVerdict = (page: Page) =>
     const covers = body?.verdictCovers;
     return {
       verdict: body?.verdict ?? null,
-      covers: Array.isArray(covers) ? [...covers].sort() : (covers ?? null),
+      covers: Array.isArray(covers)
+        ? [...(covers as string[])].sort()
+        : (covers ?? null),
     };
   }, DOC);
 
@@ -1585,9 +1589,9 @@ test.describe('the stand-in store, on a phone that keeps one profile from run to
       const db = await (window as StandInWindow).claude.use('db');
       if (!db) throw new Error('use resolved null');
       return new Promise<string>((resolve) =>
-        db
-          .doc('stand-in/self-test')
-          .onSnapshot((snap) => resolve(snap.exists ? 'exists' : 'absent')),
+        db.doc('stand-in/self-test').onSnapshot((snap) => {
+          resolve(snap.exists ? 'exists' : 'absent');
+        }),
       );
     });
 

@@ -108,7 +108,7 @@ describe('only an approval of exactly the published journeys may merge', () => {
 
   it('no verdict, or no document at all, may not merge', () => {
     for (const body of [stored(null, IDS), null, undefined]) {
-      expect(signOffStatus(PAGE, body), String(body)).toEqual({
+      expect(signOffStatus(PAGE, body), JSON.stringify(body)).toEqual({
         merge: false,
         says: 'NO VERDICT: nothing has been decided on the page',
       });

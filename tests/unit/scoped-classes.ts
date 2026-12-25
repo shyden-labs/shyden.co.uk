@@ -100,7 +100,10 @@ const CSS_STRING = /(["'])(?:\\.|(?!\1)[^\\\n])*\1/g;
 
 /** `selector` with every string's contents blanked, so a dot in one names nothing. */
 const withoutStrings = (selector: string): string =>
-  selector.replace(CSS_STRING, (s) => s[0] + ' '.repeat(s.length - 2) + s[0]);
+  selector.replace(
+    CSS_STRING,
+    (s) => s.charAt(0) + ' '.repeat(s.length - 2) + s.charAt(0),
+  );
 
 /** A class in a selector. */
 const CLASS_SELECTOR = /\.(-?[_a-zA-Z][\w-]*)/g;
@@ -140,7 +143,7 @@ function classesIn(selector: string): string[] {
   let scoped = '';
   for (let i = 0; i < selector.length; i += 1) {
     if (!selector.startsWith(':global(', i)) {
-      scoped += selector[i];
+      scoped += selector.charAt(i);
       continue;
     }
     const end = closer(selector, i + ':global'.length);

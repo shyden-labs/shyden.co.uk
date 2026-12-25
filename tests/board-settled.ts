@@ -57,7 +57,9 @@ export async function armBoardEntry(page: Page): Promise<void> {
     document.addEventListener('fullscreenchange', () => {
       if (document.fullscreenElement?.id === 'cg-board') answer('entered');
     });
-    document.addEventListener('fullscreenerror', () => answer('refused'));
+    document.addEventListener('fullscreenerror', () => {
+      answer('refused');
+    });
   });
 }
 
@@ -93,7 +95,8 @@ export async function boardSettled(page: Page): Promise<number> {
   const still = await page.evaluate(
     ({ frames, ceiling }) =>
       new Promise<{ ok: boolean; at: number }>((resolve) => {
-        const board = document.getElementById('cg-board')!;
+        const board = document.getElementById('cg-board');
+        if (!board) throw new Error('#cg-board is missing');
         const shape = () => {
           const b = board.getBoundingClientRect();
           const v = window.visualViewport;

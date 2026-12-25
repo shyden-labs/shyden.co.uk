@@ -18,15 +18,18 @@ const fakePage = (emulated: Size | null, real: Size) => {
   let current = emulated;
   const page = {
     viewportSize: () => current,
-    setViewportSize: async (size: Size) => {
+    setViewportSize: (size: Size) => {
       calls.push(size);
       current = size;
+
+      return Promise.resolve();
     },
-    evaluate: async () => ({
-      vvWidth: real.width,
-      vvHeight: real.height,
-      vvScale: 1,
-    }),
+    evaluate: () =>
+      Promise.resolve({
+        vvWidth: real.width,
+        vvHeight: real.height,
+        vvScale: 1,
+      }),
   } as unknown as Page;
   return { page, calls };
 };
@@ -48,7 +51,7 @@ describe('atViewport', () => {
     const page = {
       viewportSize: () => ({ width: 390, height: 664 }),
       setViewportSize: async () => {},
-      evaluate: async () => ({ width: 980, height: 477 }),
+      evaluate: () => Promise.resolve({ width: 980, height: 477 }),
     } as unknown as Page;
     const got = await atViewport(page, { width: 320, height: 900 });
     expect(got).toEqual({ width: 320, height: 900 });
@@ -68,11 +71,12 @@ describe('atViewport', () => {
     const page = {
       viewportSize: () => null,
       setViewportSize: async () => {},
-      evaluate: async () => ({
-        vvWidth: 980,
-        vvHeight: 1808.916748046875,
-        vvScale: 0.41982507705688477,
-      }),
+      evaluate: () =>
+        Promise.resolve({
+          vvWidth: 980,
+          vvHeight: 1808.916748046875,
+          vvScale: 0.41982507705688477,
+        }),
     } as unknown as Page;
     expect(await atViewport(page, { width: 320, height: 900 })).toEqual({
       width: 411,
@@ -85,11 +89,12 @@ describe('atViewport', () => {
     const page = {
       viewportSize: () => null,
       setViewportSize: async () => {},
-      evaluate: async () => ({
-        vvWidth: 411.4285583496094,
-        vvHeight: 759.4285888671875,
-        vvScale: 1,
-      }),
+      evaluate: () =>
+        Promise.resolve({
+          vvWidth: 411.4285583496094,
+          vvHeight: 759.4285888671875,
+          vvScale: 1,
+        }),
     } as unknown as Page;
     expect(await atViewport(page, { width: 320, height: 900 })).toEqual({
       width: 411,
@@ -105,10 +110,13 @@ describe('measuredViewport', () => {
     const calls: unknown[] = [];
     const page = {
       viewportSize: () => ({ width: 740, height: 360 }),
-      setViewportSize: async (size: unknown) => {
+      setViewportSize: (size: unknown) => {
         calls.push(size);
+
+        return Promise.resolve();
       },
-      evaluate: async () => ({ vvWidth: 1366, vvHeight: 768, vvScale: 1 }),
+      evaluate: () =>
+        Promise.resolve({ vvWidth: 1366, vvHeight: 768, vvScale: 1 }),
     } as unknown as Page;
     expect(await measuredViewport(page)).toEqual({ width: 740, height: 360 });
     expect(calls).toEqual([]);
@@ -119,11 +127,12 @@ describe('measuredViewport', () => {
     const page = {
       viewportSize: () => null,
       setViewportSize: async () => {},
-      evaluate: async () => ({
-        vvWidth: 411.4285583496094,
-        vvHeight: 815.4285888671875,
-        vvScale: 1,
-      }),
+      evaluate: () =>
+        Promise.resolve({
+          vvWidth: 411.4285583496094,
+          vvHeight: 815.4285888671875,
+          vvScale: 1,
+        }),
     } as unknown as Page;
     expect(await measuredViewport(page)).toEqual({ width: 411, height: 815 });
   });

@@ -1,3 +1,4 @@
+import { present } from '../../src/lib/present';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { tabTo } from '../tab-to';
 import { setCheckedOn, tapAt, tapOn } from '../real-touch';
@@ -69,11 +70,14 @@ const expectFaded = (page: import('@playwright/test').Page) =>
   expect.soft(bar(page)).toHaveClass(/faded/, { timeout: 15000 });
 
 /** Fails, naming why, on an engine with no element fullscreen to race (#1048). */
-const expectElementFullscreen = async (page: import('@playwright/test').Page) =>
+const expectElementFullscreen = async (
+  page: import('@playwright/test').Page,
+) => {
   expect(
     await page.evaluate(() => 'requestFullscreen' in Element.prototype),
     'this engine has no element fullscreen (Element.prototype.requestFullscreen), so there is no grant to race',
   ).toBe(true);
+};
 
 /**
  * Wait until the page can actually be clicked again after leaving the board.
@@ -96,7 +100,7 @@ const clickable = async (
   selector: string,
 ) => {
   await page.waitForFunction((sel) => {
-    const el = document.querySelector(sel) as HTMLElement | null;
+    const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden) return false;
     const r = el.getBoundingClientRect();
     const top = document.elementFromPoint(
@@ -182,9 +186,9 @@ test.describe('the projector view', () => {
         ),
       )
       .toBe('hidden');
-    const boardZ = await page.evaluate(
-      () => getComputedStyle(document.getElementById('cg-board')!).zIndex,
-    );
+    const boardZ = await page
+      .locator('#cg-board')
+      .evaluate((board) => getComputedStyle(board).zIndex);
     expect.soft(Number(boardZ)).toBeGreaterThan(0);
 
     await expectFaded(page); // condition, not a sleep
@@ -241,7 +245,9 @@ test.describe('the projector view', () => {
       // hides it otherwise, rather than by asserting once and moving on.
       await page.waitForFunction(
         () =>
-          !document.getElementById('cg-board-bar')!.classList.contains('faded'),
+          document
+            .getElementById('cg-board-bar')
+            ?.classList.contains('faded') === false,
         null,
         { timeout: 5000 },
       );
@@ -282,7 +288,7 @@ test.describe('the projector view', () => {
     await page.waitForFunction(
       () =>
         document.fullscreenElement !== null ||
-        !document.getElementById('cg-board')!.hidden,
+        document.getElementById('cg-board')?.hidden === false,
     );
     await expect(page.locator('#cg-board')).toBeVisible();
     await expect(page.locator('#cg-board #cg-results')).toBeVisible();
@@ -364,7 +370,7 @@ test.describe('the projector view', () => {
     await expect(page.locator('#cg-board')).toBeHidden();
     // Read here, not before the click: on a phone the click scrolls the button
     // into view, and a box read before it points off the screen afterwards.
-    const box = (await open.boundingBox())!;
+    const box = present(await open.boundingBox(), 'open.boundingBox()');
 
     type Race = {
       firstAnswered: boolean;
@@ -377,11 +383,11 @@ test.describe('the projector view', () => {
           (window as unknown as { __tidyUpRace: { race: Race } }).__tidyUpRace
             .race,
       );
-    await page.evaluate(() =>
+    await page.evaluate(() => {
       (
         window as unknown as { __tidyUpRace: { landFirst: () => void } }
-      ).__tidyUpRace.landFirst(),
-    );
+      ).__tidyUpRace.landFirst();
+    });
     await page.waitForFunction(
       () =>
         (window as unknown as { __tidyUpRace: { race: Race } }).__tidyUpRace
@@ -410,23 +416,25 @@ test.describe('the projector view', () => {
     // actionability wait, which would hold it until the window had closed.
     await tapAt(page, centre.x, centre.y);
     const reopened = await page.evaluate(
-      () => !document.getElementById('cg-board')!.hidden,
+      () => document.getElementById('cg-board')?.hidden === false,
     );
     test.info().annotations.push({
       type: 'reopened-in-flight',
       description: String(reopened),
     });
 
-    await page.evaluate(() =>
+    await page.evaluate(() => {
       (
         window as unknown as { __tidyUpRace: { releaseExit: () => void } }
-      ).__tidyUpRace.releaseExit(),
-    );
+      ).__tidyUpRace.releaseExit();
+    });
     await page.waitForFunction(() => document.fullscreenElement === null);
     test.info().annotations.push({
       type: 'open-after-exit',
       description: String(
-        await page.evaluate(() => !document.getElementById('cg-board')!.hidden),
+        await page.evaluate(
+          () => document.getElementById('cg-board')?.hidden === false,
+        ),
       ),
     });
     expect(hit).toBe('HTML');
@@ -504,7 +512,7 @@ test.describe('the projector view', () => {
     await expect.soft(page.locator('#cg-board .student')).toHaveCount(12);
     const names = await page
       .locator('#cg-board .student')
-      .evaluateAll((els) => els.map((e) => e.textContent ?? ''));
+      .evaluateAll((els) => els.map((e) => e.textContent));
     expect.soft(new Set(names).size).toBe(names.length);
     expect.soft(names).toHaveLength(12);
     // The deal has finished and the button is still usable.
@@ -641,7 +649,9 @@ test.describe('the board before a shuffle (#743)', () => {
       waiting.first().locator('.number').boundingBox(),
       waiting.first().locator('.who').boundingBox(),
     ]);
-    expect(who!.x).toBeGreaterThan(number!.x + number!.width);
+    expect(present(who, 'who').x).toBeGreaterThan(
+      present(number, 'number').x + present(number, 'number').width,
+    );
   });
 
   // One anonymous class (10 students, groups of 4), one journey: the waiting
@@ -970,7 +980,8 @@ test.describe('the projector board holds a real name', () => {
     await expect(page.locator('#cg-board')).not.toHaveAttribute('hidden', /.*/);
 
     const board = await page.evaluate(() => {
-      const card = document.querySelector('#cg-results .group')!;
+      const card = document.querySelector('#cg-results .group');
+      if (!card) throw new Error('no group is drawn in #cg-results');
       const who = [...document.querySelectorAll('#cg-results .who')].sort(
         (a, b) => (b.textContent || '').length - (a.textContent || '').length,
       )[0];
@@ -1330,7 +1341,7 @@ test.describe('the projector board never hides a name', () => {
     await page.addInitScript(() => {
       const w = window as unknown as { __grant?: string; __resized?: boolean };
       addEventListener('resize', () => (w.__resized = true));
-      const real = Element.prototype.requestFullscreen;
+      const { requestFullscreen: real } = Element.prototype as Partial<Element>;
       if (!real) {
         w.__grant = 'unavailable';
         return;
@@ -1377,7 +1388,7 @@ test.describe('the projector board never hides a name', () => {
 
     const seen = await boardGeometry(page);
     const where =
-      `${await grant.jsonValue()} grant, ${seen.rows} row(s) at ${seen.font}: ` +
+      `${String(await grant.jsonValue())} grant, ${seen.rows} row(s) at ${seen.font}: ` +
       `a ${seen.scrollHeight}px sheet in a ${seen.clientHeight}px stage, overflow-y: ${seen.overflowY}`;
     expect(
       searched(seen.unreachable, { of: seen.cards, what: 'group cards' }),
@@ -1389,7 +1400,7 @@ test.describe('the projector board never hides a name', () => {
     ).toBe(seen.scrollHeight > seen.clientHeight);
     await shoot(
       page,
-      `a settled ${await grant.jsonValue()} board: nothing out of reach, scrolls only if it overflows`,
+      `a settled ${String(await grant.jsonValue())} board: nothing out of reach, scrolls only if it overflows`,
       page.locator('#cg-board'),
     );
   });
@@ -1442,7 +1453,11 @@ test.describe('absent students on the board (#999)', () => {
       absent.first().locator('.number').boundingBox(),
       absent.first().locator('.absent-tag').boundingBox(),
     ]);
-    expect.soft(tag!.x).toBeGreaterThan(number!.x + number!.width);
+    expect
+      .soft(present(tag, 'tag').x)
+      .toBeGreaterThan(
+        present(number, 'number').x + present(number, 'number').width,
+      );
 
     await tapOn(
       page
@@ -1465,8 +1480,11 @@ test.describe('absent students on the board (#999)', () => {
       row.boundingBox(),
     ]);
     expect
-      .soft(rowBox!.y)
-      .toBeGreaterThanOrEqual(lastGroup!.y + lastGroup!.height);
+      .soft(present(rowBox, 'rowBox').y)
+      .toBeGreaterThanOrEqual(
+        present(lastGroup, 'lastGroup').y +
+          present(lastGroup, 'lastGroup').height,
+      );
     // The grouped note takes over from the waiting sentence.
     await expect.soft(board(page).locator('#cg-waiting-absent')).toBeHidden();
     await expect
@@ -1578,11 +1596,14 @@ test.describe('absent students on the board (#999)', () => {
     );
     expect(overflow).toBe(0);
     // Containment, not only the page: every chip inside the board's stage.
-    const stage = await page.locator('#cg-board-stage').boundingBox();
+    const stage = present(
+      await page.locator('#cg-board-stage').boundingBox(),
+      'stage',
+    );
     for (const box of await board(page)
       .locator('#cg-waiting-list .waiting-student')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
-      expect(box).toBeLessThanOrEqual(stage!.x + stage!.width + 0.5);
+      expect(box).toBeLessThanOrEqual(stage.x + stage.width + 0.5);
   });
 
   // English is not here: the first journey above opens this same class on
@@ -1649,7 +1670,10 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           return sides.length
             ? [
                 `group ${i + 1}: ${el.className || el.tagName} (${sides
-                  .map(([side, by]) => `${side} ${(by as number).toFixed(1)}px`)
+                  .map(
+                    ([side, by]) =>
+                      `${String(side)} ${(by as number).toFixed(1)}px`,
+                  )
                   .join(', ')})`,
               ]
             : [];
@@ -1823,6 +1847,140 @@ test.describe('the projected board reads from the back of the room (#1338)', () 
           await expect
             .soft(page.locator('#cg-results .group-label').first())
             .toBeVisible();
+        });
+      }
+    });
+  }
+
+  // #1377 (Shyden, 2026-11-30): the rows the cards need are even, a shorter
+  // last row is centred, and the set of cards sits in the middle of the screen.
+  for (const groups of [2, 6, 7, 11]) {
+    test(`${groups} groups stand in even rows, in the middle of the screen, in light and dark, at every projector size`, async ({
+      page,
+    }) => {
+      const pageColumns = () =>
+        page
+          .locator('#cg-tables')
+          .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+      const cardBoxes = () =>
+        page.locator('#cg-board .group').evaluateAll((cards) =>
+          cards.map((card) => {
+            const { left, right, top, bottom, width } =
+              card.getBoundingClientRect();
+            return { left, right, top, bottom, width };
+          }),
+        );
+
+      // The overlay, never a granted full screen: Firefox's own fills the
+      // runner's whole display, so all three sizes measured one (CI run
+      // 50491802096).
+      await refuseFullscreen(page);
+      for (const size of PROJECTORS) {
+        let before = '';
+        await test.step(`${size.width}x${size.height}: the class is built`, async () => {
+          await atViewport(page, size);
+          await page.goto(PATHS.en);
+          await makeGroups(page, String(groups * 4), '4');
+          before = await pageColumns();
+          await openBoard(page, page.locator('#cg-board-open'));
+        });
+        for (const theme of ['light', 'dark'] as const) {
+          await test.step(`${size.width}x${size.height}, ${theme}`, async () => {
+            const html = page.locator('html');
+            if ((await html.getAttribute('data-theme')) !== theme)
+              await tapOn(boardSwitch(page));
+            await expect.soft(html).toHaveAttribute('data-theme', theme);
+
+            const cards = await cardBoxes();
+            expect.soft(cards).toHaveLength(groups);
+            const board = await page.locator('#cg-tables').evaluate((el) => {
+              const stage = el.closest('#cg-board-stage');
+              const sheet = document.getElementById('cg-results');
+              if (!stage || !sheet) throw new Error('the board is not open');
+              const box = el.getBoundingClientRect();
+              const frame = stage.getBoundingClientRect();
+              const style = getComputedStyle(stage);
+              const gap = parseFloat(getComputedStyle(el).columnGap);
+              const card = 10.5 * parseFloat(getComputedStyle(el).fontSize);
+              return {
+                left: box.left,
+                right: box.right,
+                // As many as fit at this font: the row count Shyden kept.
+                fit: Math.max(
+                  1,
+                  Math.floor((box.width + gap + 0.01) / (card + gap)),
+                ),
+                screen: innerHeight,
+                // What bounds the cards' move: the sheet's end against the
+                // stage's, and what stands above the cards against them.
+                room:
+                  frame.bottom -
+                  parseFloat(style.paddingBottom) -
+                  sheet.getBoundingClientRect().bottom,
+                // What was added above the cards, however it was added.
+                drop:
+                  parseFloat(getComputedStyle(el).marginTop) +
+                  parseFloat(getComputedStyle(el).paddingTop),
+              };
+            });
+
+            // The rows as painted: how many cards stand on each.
+            const tops = [...new Set(cards.map((c) => Math.round(c.top)))];
+            const rows = tops.map((top) =>
+              cards.filter((c) => Math.round(c.top) === top),
+            );
+            const rowCount = Math.ceil(groups / board.fit);
+            const columns = Math.ceil(groups / rowCount);
+            const wanted = Array.from({ length: rowCount }, (_, i) =>
+              Math.min(columns, groups - i * columns),
+            );
+            expect
+              .soft(
+                rows.map((row) => row.length),
+                `${board.fit} fit`,
+              )
+              .toEqual(wanted);
+
+            const middle = (board.left + board.right) / 2;
+            for (const [i, row] of rows.entries()) {
+              const first = itemAt(row, 0);
+              const last = itemAt(row, row.length - 1);
+              expect
+                .soft(
+                  Math.abs((first.left + last.right) / 2 - middle),
+                  `row ${i + 1} is centred`,
+                )
+                .toBeLessThanOrEqual(1);
+              for (const card of row)
+                expect
+                  .soft(Math.abs(card.width - itemAt(cards, 0).width))
+                  .toBeLessThanOrEqual(1);
+            }
+            // The cards widen to fill: a whole row runs edge to edge.
+            expect
+              .soft(Math.abs(itemAt(cards, 0).left - board.left))
+              .toBeLessThanOrEqual(1);
+
+            const top = Math.min(...cards.map((c) => c.top));
+            const bottom = Math.max(...cards.map((c) => c.bottom));
+            const off = (top + bottom) / 2 - board.screen / 2;
+            // In the middle, or as near as the sheet lets them: above it with
+            // no room left below, below it with nothing added above.
+            if (off < -1)
+              expect
+                .soft(board.room, `${off}px above the middle`)
+                .toBeLessThanOrEqual(1);
+            else if (off > 1)
+              expect
+                .soft(board.drop, `${off}px below the middle`)
+                .toBeLessThanOrEqual(1);
+            expect.soft(await escapes(page)).toEqual([]);
+          });
+        }
+        await test.step(`${size.width}x${size.height}: the page keeps its own columns`, async () => {
+          await leaveBoard(page);
+          await expect.soft(page.locator('#cg-board')).toBeHidden();
+          expect.soft(await pageColumns()).toBe(before);
         });
       }
     });

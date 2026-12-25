@@ -125,6 +125,35 @@ describe('the Worker config of each environment', () => {
     );
   });
 
+  const own = { DATABASE_NAME: 'shyden-site-dev-t7', DATABASE_ID: 'own-id' };
+
+  it("binds a preview to its own database, on dev's Worker", () => {
+    const { name, env } = cloudflareConfig('dev', '', own);
+    expect([name, env?.REPORTS]).toEqual([
+      'shyden-site-dev',
+      {
+        ...cloudflareConfig('dev').env?.REPORTS,
+        name: own.DATABASE_NAME,
+        id: 'own-id',
+      },
+    ]);
+  });
+
+  it.each(['DATABASE_NAME', 'DATABASE_ID'])(
+    "refuses a preview without %s, so it never writes to dev's reports",
+    (missing) => {
+      expect(() =>
+        cloudflareConfig('dev', '', { ...own, [missing]: undefined }),
+      ).toThrow(missing);
+    },
+  );
+
+  it('refuses a preview of any mode but dev', () => {
+    expect(() => cloudflareConfig('production', '', own)).toThrow(
+      /production.*preview/,
+    );
+  });
+
   it('refuses a mode it does not know, naming it', () => {
     expect(() => cloudflareConfig('staging')).toThrow(/staging/);
   });

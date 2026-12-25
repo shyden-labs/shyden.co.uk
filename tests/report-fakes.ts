@@ -17,15 +17,16 @@ export const tableWith = (
     bind() {
       throw new Error('health binds nothing');
     },
-    all: async <T>() => ({
-      results: [
-        ...reports.map((name) => ({ tbl: 'reports', name })),
-        ...counts.map((name) => ({ tbl: 'report_counts', name })),
-      ] as T[],
-    }),
+    all: () =>
+      Promise.resolve({
+        results: [
+          ...reports.map((name) => ({ tbl: 'reports', name })),
+          ...counts.map((name) => ({ tbl: 'report_counts', name })),
+        ],
+      }),
   }),
-  batch: async () => {
-    throw new Error('health writes nothing');
+  batch: () => {
+    return Promise.reject(new Error('health writes nothing'));
   },
 });
 
@@ -46,8 +47,8 @@ export function recordingTable(): {
     query,
     values,
     bind: (...bound: unknown[]) => statement(query, bound),
-    all: async () => {
-      throw new Error('a report reads nothing back');
+    all: () => {
+      return Promise.reject(new Error('a report reads nothing back'));
     },
   });
   return {
@@ -57,13 +58,13 @@ export function recordingTable(): {
       // A report's one batch (#872): the row is what its `INSERT INTO
       // reports` bound, and the answer is a stored report's, limits off
       // (two statements) or on (five).
-      batch: async <T>(statements: ReportsStatement[]) => {
+      batch: (statements: ReportsStatement[]) => {
         const recorded = statements as Recorded[];
         for (const { query, values } of recorded)
           if (query.startsWith('INSERT INTO reports')) rows.push(values);
-        return (recorded.length === 2 ? STORED_OFF : storedOn(1, 1)) as {
-          results: T[];
-        }[];
+        return Promise.resolve(
+          recorded.length === 2 ? STORED_OFF : storedOn(1, 1),
+        );
       },
     },
   };
@@ -76,14 +77,14 @@ export function recordingTable(): {
 export const failingWith = (message: string): ReportsDatabase => {
   const statement = {
     bind: () => statement,
-    all: async <T>(): Promise<{ results: T[] }> => {
-      throw new Error(message);
+    all: () => {
+      return Promise.reject(new Error(message));
     },
   };
   return {
     prepare: () => statement,
-    batch: async () => {
-      throw new Error(message);
+    batch: () => {
+      return Promise.reject(new Error(message));
     },
   };
 };
@@ -105,23 +106,28 @@ export function scriptedDatabase(
     query,
     values,
     bind: (...bound: unknown[]) => statement(query, bound),
-    all: async () => {
-      throw new Error('a report runs its statements in one batch');
+    all: () => {
+      return Promise.reject(
+        new Error('a report runs its statements in one batch'),
+      );
     },
   });
   return {
     batches,
     db: {
       prepare: (query) => statement(query),
-      batch: async <T>(statements: unknown[]) => {
+      batch: (statements: unknown[]) => {
         batches.push(
           (statements as { query: string; values: unknown[] }[]).map(
             ({ query, values }) => ({ query, values }),
           ),
         );
         const answer = answers[next++];
-        if (!answer) throw new Error(`no scripted answer for batch ${next}`);
-        return answer as { results: T[] }[];
+        if (!answer)
+          return Promise.reject(
+            new Error(`no scripted answer for batch ${next}`),
+          );
+        return Promise.resolve(answer as { results: unknown[] }[]);
       },
     },
   };

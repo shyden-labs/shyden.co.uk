@@ -421,7 +421,9 @@ async function settledBy<T>(
     // not cut short at it. Node would clamp the negative delay to 1 ms anyway,
     // and warn on every run (#327); clamping here keeps the same timing.
     timer = setTimeout(
-      () => resolve(UNSETTLED),
+      () => {
+        resolve(UNSETTLED);
+      },
       Math.max(0, deadline - Date.now()),
     );
   });

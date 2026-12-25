@@ -6,8 +6,12 @@ import { travel } from '../../src/scripts/board-travel';
 class El {
   readonly classes = new Set<string>();
   readonly classList = {
-    add: (...n: string[]) => n.forEach((c) => this.classes.add(c)),
-    remove: (...n: string[]) => n.forEach((c) => this.classes.delete(c)),
+    add: (...n: string[]) => {
+      n.forEach((c) => this.classes.add(c));
+    },
+    remove: (...n: string[]) => {
+      n.forEach((c) => this.classes.delete(c));
+    },
   };
   animated = 0;
   animate(): never {

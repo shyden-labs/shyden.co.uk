@@ -66,12 +66,15 @@ function base64urlBytes(text) {
 }
 
 /** @param {string} text */
-const jsonPart = (text) =>
-  JSON.parse(new TextDecoder().decode(base64urlBytes(text)));
+const jsonPart = (text) => {
+  /** @type {unknown} */
+  const part = JSON.parse(new TextDecoder().decode(base64urlBytes(text)));
+  return /** @type {Record<string, unknown>} */ (part);
+};
 
 /**
  * @typedef {{ keys?: (JsonWebKey & { kid?: string })[] }} KeySet
- * @typedef {{ teamDomain: string, aud: string, now: number, keys: KeySet }} AccessCheck
+ * @typedef {{ teamDomain: string, aud: string, now: number, keys: KeySet | null | undefined }} AccessCheck
  */
 
 /**
@@ -103,9 +106,10 @@ export async function verifyAccessJwt(token, { teamDomain, aud, now, keys }) {
       'RSASSA-PKCS1-v1_5',
       key,
       base64urlBytes(itemAt(parts, 2)),
-      new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+      new TextEncoder().encode(`${itemAt(parts, 0)}.${itemAt(parts, 1)}`),
     );
     if (!signed) return false;
+    /** @type {unknown[]} */
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     return (
       claims.iss === `https://${teamDomain}` &&
@@ -146,7 +150,9 @@ export async function accessKeys(teamDomain, fetchKeys, now) {
   );
   if (response.status !== 200)
     throw new Error(`Access keys answered ${response.status}`);
-  const keys = /** @type {KeySet} */ (JSON.parse(await response.text()));
+  /** @type {unknown} */
+  const answer = JSON.parse(await response.text());
+  const keys = /** @type {KeySet} */ (answer);
   kept = { teamDomain, keys, until: now + KEYS_KEPT_SECONDS };
   return keys;
 }

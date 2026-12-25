@@ -3,10 +3,6 @@ import {
   IOS_DIR,
   KINDS,
   ceilingBreaches,
-  countChecks,
-  countChecksParsed,
-  harnessCallsOf,
-  indirectChecksOf,
   judgeSources,
   readCeilings,
   readIosSources,
@@ -30,13 +26,31 @@ let read: ReturnType<typeof readIosSources> | undefined;
 const sources = () => (read ??= readIosSources());
 
 describe('no check is ever added to an iPhone-only file (#858)', () => {
-  it('holds every file under tests/device/ios exactly at its ceiling', () => {
-    const files = [...sources().keys()];
-    const { counts, refusals } = judgeSources(sources(), readModule);
-    const findings = [...refusals, ...ceilingBreaches(counts, readCeilings())];
+  // `judgeSources` refuses a file its two readers, one of the text and one of
+  // the parse, count differently, so each test is that control too.
+  it.each([...sources()])('holds %s exactly at its ceiling', (file, source) => {
+    const ceiling = Object.entries(readCeilings()).filter(
+      ([recorded]) => recorded === file,
+    );
+    const { counts, refusals } = judgeSources(
+      new Map([[file, source]]),
+      readModule,
+    );
+    const findings = [
+      ...refusals,
+      ...ceilingBreaches(counts, Object.fromEntries(ceiling)),
+    ];
+    expect(findings, findings.join('\n')).toEqual([]);
+  });
+
+  it('holds no ceiling for a file that is gone', () => {
+    const files = new Set(sources().keys());
+    const recorded = Object.keys(readCeilings());
     expect(
-      searched(findings, { of: files, what: 'files under tests/device/ios' }),
-      findings.join('\n'),
+      searched(
+        recorded.filter((file) => !files.has(file)),
+        { of: recorded, what: 'recorded ceilings' },
+      ),
     ).toEqual([]);
   });
 
@@ -66,29 +80,5 @@ describe('no check is ever added to an iPhone-only file (#858)', () => {
     expect(total('assertions')).toBeLessThanOrEqual(59);
     expect(total('indirectChecks')).toBeLessThanOrEqual(29);
     expect(total('harnessCalls')).toBeLessThanOrEqual(266);
-  });
-
-  it('counts each file the same way through the text and through the parse', () => {
-    // Control (c): two readers that share no code past the file's text, per
-    // file, with no figure written here. A reader gone blind to one form
-    // disagrees with the other on the file that writes it.
-    const disagree = [...sources()]
-      .filter(([file, source]) => {
-        const text = countChecks(source);
-        const parsed = countChecksParsed(source);
-        const indirect = indirectChecksOf(file, source, readModule);
-        const harness = harnessCallsOf(file, source, readModule);
-        return (
-          text.tests !== parsed.tests ||
-          text.assertions !== parsed.assertions ||
-          indirect.textWhole !== indirect.parsedWhole ||
-          harness.textWhole !== harness.parsedWhole
-        );
-      })
-      .map(([file]) => file);
-    const files = [...sources().keys()];
-    expect(
-      searched(disagree, { of: files, what: 'files under tests/device/ios' }),
-    ).toEqual([]);
   });
 });

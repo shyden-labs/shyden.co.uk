@@ -165,7 +165,7 @@ describe('no desktop browser poses as a phone (#1181)', () => {
           ? `a ${use.viewport.width}px-wide default view`
           : '',
       ].filter(Boolean);
-      return why.length ? [`${p.name}: ${why.join(', ')}`] : [];
+      return why.length ? [`${String(p.name)}: ${why.join(', ')}`] : [];
     });
   }
 
@@ -527,13 +527,16 @@ const importConfig = async (
   const before = { ...process.env };
   try {
     for (const [key, value] of Object.entries(env))
-      if (value === undefined) delete process.env[key];
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
       else process.env[key] = value;
     vi.resetModules();
-    return (await import(resolve(file))).default as PlaywrightTestConfig;
+    const loaded = (await import(resolve(file))) as {
+      default: PlaywrightTestConfig;
+    };
+    return loaded.default;
   } finally {
     for (const key of Object.keys(process.env))
-      if (!(key in before)) delete process.env[key];
+      if (!(key in before)) Reflect.deleteProperty(process.env, key);
     Object.assign(process.env, before);
   }
 };
@@ -768,11 +771,11 @@ describe('no test run retries (#445)', () => {
       for (const file of configs) {
         const loaded = await importConfig(file, env);
         if ((loaded.retries ?? 0) !== 0)
-          retrying.push(`${file}: retries ${String(loaded.retries)}`);
+          retrying.push(`${file}: retries ${JSON.stringify(loaded.retries)}`);
         for (const project of loaded.projects ?? [])
           if ((project.retries ?? 0) !== 0)
             retrying.push(
-              `${file} › ${project.name}: retries ${String(project.retries)}`,
+              `${file} › ${String(project.name)}: retries ${JSON.stringify(project.retries)}`,
             );
       }
       expect(

@@ -54,14 +54,20 @@ export function runWithDeadline(file, args, { timeoutMs, whenSilent }) {
 function printed(error) {
   if (!(error instanceof Error) || !('status' in error))
     return `: ${messageOf(error)}`;
-  const fields = /** @type {Record<string, unknown>} */ (
-    /** @type {unknown} */ (error)
-  );
+  const fields =
+    /** @type {Record<string, string | Buffer | null | undefined>} */ (
+      /** @type {unknown} */ (error)
+    );
   const streams = ['stderr', 'stdout']
-    .map((name) => [name, String(fields[name] ?? '').trim()])
+    .map((name) => [
+      name,
+      Buffer.from(fields[name] ?? '')
+        .toString()
+        .trim(),
+    ])
     .filter(([, text]) => text !== '')
-    .map(([name, text]) => `${name} ${JSON.stringify(text)}`);
-  return ` with exit status ${error.status}: ${
+    .map(([name, text]) => `${String(name)} ${JSON.stringify(text)}`);
+  return ` with exit status ${String(error.status)}: ${
     streams.length === 0 ? 'it printed nothing' : streams.join(' ')
   }`;
 }

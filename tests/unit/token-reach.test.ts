@@ -170,7 +170,10 @@ describe('the dev deploy step that runs the check (#501)', () => {
     answers(listing([DEV]));
     expect(await main()).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = itemAt(fetch.mock.calls, 0);
+    const [url, init] = itemAt(fetch.mock.calls, 0) as [
+      string,
+      RequestInit & { headers: Record<string, string>; body: string },
+    ];
     expect(url).toBe(
       'https://api.cloudflare.com/client/v4/accounts?per_page=50',
     );

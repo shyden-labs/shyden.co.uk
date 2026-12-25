@@ -19,7 +19,9 @@ describe('what a refusal looks like from the command line', () => {
       'Assets of https://x: 0 files, 0 of 1073741824 bytes used (limit 5000 files).\n',
     );
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('refuses with one line and exit 1, not an unhandled stack trace', () => {
     const run = spawnSync(
@@ -84,7 +86,9 @@ describe('upload-evidence-assets.mjs as a command (#390)', () => {
     );
     writeFileSync(at('empty-plan.json'), '{}');
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('prints what is still to upload, one call per line', () => {
     const { code, out, err } = run(

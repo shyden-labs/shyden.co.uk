@@ -25,11 +25,35 @@ const NOT_RUN = new Set(['skipped', 'pending', 'todo', 'disabled']);
 const RAN = new Set(['passed', 'failed']);
 
 /**
+ * A suite in the shape the page reads.
+ *
+ * @typedef {{
+ *   title: string,
+ *   file?: string,
+ *   suites: ShapedSuite[],
+ *   specs: import('./run-report.ts').ReportSpec[],
+ * }} ShapedSuite
+ *
+ * A file of Vitest's report, as far as this reader reads it: what it judges
+ * is `unknown` until judged.
+ * @typedef {{
+ *   name?: unknown,
+ *   endTime?: unknown,
+ *   assertionResults?: readonly {
+ *     ancestorTitles?: string[],
+ *     title: string,
+ *     status: string,
+ *     duration?: unknown,
+ *   }[],
+ * }} VitestFile
+ */
+
+/**
  * @param {unknown} report Vitest's JSON report (`JsonTestResults`).
  * @param {{ project: string, root: string }} options `project` names the leg
  *   on the page; `root` is the repository, so a file reads as Playwright's
  *   does, relative to it.
- * @returns {{ stats: ShapedStats, suites: any[] }}
+ * @returns {{ stats: ShapedStats, suites: ShapedSuite[] }}
  */
 export const playwrightShapeOfVitest = (report, { project, root }) => {
   const r = /** @type {Record<string, unknown>} */ (
@@ -45,16 +69,17 @@ export const playwrightShapeOfVitest = (report, { project, root }) => {
 
   const outcomes = { passed: 0, failed: 0, skipped: 0 };
   let lastEnd = r.startTime;
-  const suites = r.testResults.map((/** @type {any} */ file) => {
+  const files = /** @type {VitestFile[]} */ (r.testResults);
+  const suites = files.map((file) => {
     const relative = path.relative(root, String(file.name));
     if (relative.startsWith('..') || path.isAbsolute(relative))
-      throw new Error(`${file.name} is not under ${root}`);
+      throw new Error(`${String(file.name)} is not under ${root}`);
     if (typeof file.endTime !== 'number' || !Number.isFinite(file.endTime))
       throw new Error(
-        `${file.name} has no endTime, so the run's wall clock is unknown`,
+        `${String(file.name)} has no endTime, so the run's wall clock is unknown`,
       );
     lastEnd = Math.max(lastEnd, file.endTime);
-    /** @type {any} */
+    /** @type {ShapedSuite} */
     const fileSuite = {
       title: relative,
       file: relative,
@@ -62,7 +87,7 @@ export const playwrightShapeOfVitest = (report, { project, root }) => {
       specs: [],
     };
     for (const a of file.assertionResults ?? []) {
-      const ancestors = /** @type {string[]} */ (a.ancestorTitles ?? []);
+      const ancestors = a.ancestorTitles ?? [];
       const journey = [...ancestors, a.title].join(' > ');
       let status;
       let duration;
@@ -85,9 +110,7 @@ export const playwrightShapeOfVitest = (report, { project, root }) => {
       // tests in one describe share its suite as Playwright's do.
       let suite = fileSuite;
       for (const title of ancestors) {
-        let child = suite.suites.find(
-          (/** @type {any} */ s) => s.title === title,
-        );
+        let child = suite.suites.find((s) => s.title === title);
         if (!child) {
           child = { title, suites: [], specs: [] };
           suite.suites.push(child);

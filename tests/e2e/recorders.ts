@@ -153,7 +153,9 @@ export function recordErrors(page: Page): ErrorRecorder {
     // travels the same filter as a real error. A control that took an easier
     // path than the thing it vouches for proves nothing about it.
     const sentinel = `${SENTINEL}${++verdicts}__`;
-    await page.evaluate((s) => console.error(s), sentinel);
+    await page.evaluate((s) => {
+      console.error(s);
+    }, sentinel);
     await expect
       .poll(() => sentinelsSeen.has(sentinel), {
         message: `${because}: the console channel never delivered this helper's own sentinel, so an empty error list would mean nothing (#79)`,

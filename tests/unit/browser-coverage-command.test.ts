@@ -60,7 +60,7 @@ describe('the browser coverage command (#901)', () => {
     expect(() => readFileSync(out)).toThrow('ENOENT');
   });
 
-  it('joins reports into one file', async () => {
+  it('joins reports into one file', () => {
     const dir = scratchDir('browser-coverage-');
     const row = (hits: number) =>
       `SF:src/scripts/a.ts\nDA:1,${hits}\nend_of_record\n`;

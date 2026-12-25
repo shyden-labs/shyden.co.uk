@@ -267,7 +267,10 @@ export function renderIo(
   bothLanguages.className = 'cg-io-both';
   const bothSummary = document.createElement('summary');
   bothSummary.id = 'cg-io-both-toggle';
-  bothSummary.textContent = t.ioBothLanguages;
+  // In an element, as every summary's words are (tokens.css, #1125).
+  const bothWords = document.createElement('span');
+  bothWords.textContent = t.ioBothLanguages;
+  bothSummary.append(bothWords);
   const bothList = document.createElement('ul');
   bothList.className = 'cg-io-both-list';
   bothLanguages.append(bothSummary, bothList);
@@ -382,7 +385,7 @@ export function renderIo(
     imported.textContent = t.ioImported({ total: roster.length });
   };
 
-  importInput.addEventListener('change', async () => {
+  const readChosenFile = async (): Promise<void> => {
     const file = importInput.files?.[0];
     if (!file) return;
     // Cleared BEFORE the read, not after. Clearing the value is what lets
@@ -426,9 +429,14 @@ export function renderIo(
       return;
     }
     askToReplace(current);
-    confirmYes.onclick = () => applyImport(outcome.roster, outcome.className);
-    confirmNo.onclick = () => clearPanels();
-  });
+    confirmYes.onclick = () => {
+      applyImport(outcome.roster, outcome.className);
+    };
+    confirmNo.onclick = () => {
+      clearPanels();
+    };
+  };
+  importInput.addEventListener('change', () => void readChosenFile());
 
   exportRoster.addEventListener('click', () => {
     const className = handlers.getClassName();
@@ -565,7 +573,9 @@ export function renderIo(
      * acknowledges receipt" -- what is forgotten is the PENDING HANDOVER,
      * not the teacher's class list, which stays on screen either way.
      */
-    const onMessage = (event: MessageEvent<HandoverMessage>) => {
+    const onMessage = (
+      event: MessageEvent<HandoverMessage | string | null>,
+    ) => {
       if (event.origin !== window.location.origin) return;
       if (event.source !== opened) return;
       const data = event.data;
@@ -582,15 +592,16 @@ export function renderIo(
     };
     window.addEventListener('message', onMessage);
 
-    const timer = window.setTimeout(
-      () => finish(t.ioHandoverTimedOut),
-      HANDOVER_TIMEOUT_MS,
-    );
+    const timer = window.setTimeout(() => {
+      finish(t.ioHandoverTimedOut);
+    }, HANDOVER_TIMEOUT_MS);
   };
 
-  destinations.forEach(({ code, nativeName, choice }) =>
-    choice.addEventListener('click', () => sendTo(code, nativeName)),
-  );
+  destinations.forEach(({ code, nativeName, choice }) => {
+    choice.addEventListener('click', () => {
+      sendTo(code, nativeName);
+    });
+  });
 
   // The receiver. Runs on EVERY page load, but asks only when the hash says
   // a handover is expected AND there is an opener to ask -- a page opened

@@ -229,14 +229,19 @@ export function installDbStandIn(options: DbStandInOptions): void {
       get: () =>
         new Promise<StandInSnapshot>((resolve, reject) => {
           if (!getFails) {
-            setTimeout(() => resolve(view(path)), 0);
+            setTimeout(() => {
+              resolve(view(path));
+            }, 0);
             return;
           }
-          const failure = Object.freeze({
-            code: 'unavailable',
-            message: 'the stand-in failed this read',
-          });
-          setTimeout(() => reject(failure), CONFIRM_AFTER_MS);
+          const failure = Object.freeze(
+            Object.assign(new Error('the stand-in failed this read'), {
+              code: 'unavailable',
+            }),
+          );
+          setTimeout(() => {
+            reject(failure);
+          }, CONFIRM_AFTER_MS);
         }),
       set: (data: StoredBody) => {
         writes += 1;
@@ -246,7 +251,9 @@ export function installDbStandIn(options: DbStandInOptions): void {
         const queue = unconfirmed.get(path) ?? [];
         queue.push(body);
         unconfirmed.set(path, queue);
-        setTimeout(() => deliver(path), 0);
+        setTimeout(() => {
+          deliver(path);
+        }, 0);
         return new Promise<void>((resolve) => {
           let stored = false;
           const store = (): void => {
@@ -265,9 +272,16 @@ export function installDbStandIn(options: DbStandInOptions): void {
             };
             held.confirm.push({
               write,
-              complete: completing(() => deliver(path)),
+              complete: completing(() => {
+                deliver(path);
+              }),
             });
-            held.resolve.push({ write, complete: completing(() => resolve()) });
+            held.resolve.push({
+              write,
+              complete: completing(() => {
+                resolve();
+              }),
+            });
             return;
           }
           setTimeout(() => {
@@ -299,10 +313,10 @@ export function installDbStandIn(options: DbStandInOptions): void {
             code: 'unavailable',
             message: 'the stand-in ended this subscription',
           });
-          setTimeout(
-            () => (error ? error(failure) : reportError(failure)),
-            CONFIRM_AFTER_MS * 2,
-          );
+          setTimeout(() => {
+            if (error) error(failure);
+            else reportError(failure);
+          }, CONFIRM_AFTER_MS * 2);
           return () => {};
         }
         const subscribed = listeners.get(path) ?? new Set();
@@ -322,7 +336,10 @@ export function installDbStandIn(options: DbStandInOptions): void {
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  if (!holdUse) setTimeout(() => answer(), 0);
+  if (!holdUse)
+    setTimeout(() => {
+      answer();
+    }, 0);
 
   Object.defineProperty(window, 'claude', {
     value: Object.freeze({
@@ -336,7 +353,9 @@ export function installDbStandIn(options: DbStandInOptions): void {
     writes: () => writes,
     inflight: () => inflight,
     deliveries: () => deliveries,
-    answer: () => answer(),
+    answer: () => {
+      answer();
+    },
     release: (completion) => {
       const next = held[completion].shift();
       if (!next) throw new Error(`no write is waiting to ${completion}`);

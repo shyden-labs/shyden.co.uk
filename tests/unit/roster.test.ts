@@ -245,7 +245,9 @@ describe('MAX_ROSTER', () => {
 });
 
 describe('nextNumber', () => {
-  it('starts at 1', () => expect(nextNumber([])).toBe(1));
+  it('starts at 1', () => {
+    expect(nextNumber([])).toBe(1);
+  });
 
   it('takes one past the highest, not the first free gap', () => {
     // A gap is usually the number of a child who has left. Filling it would
@@ -800,7 +802,10 @@ describe('rosterWarnings does not enumerate an unbounded range', () => {
   // on the machine can move the verdict (#1384); the count stops the walk
   // at once rather than letting it run to a timeout.
   it('returns nothing, without walking the range, for a range wider than MAX_ROSTER', () => {
-    const has = Set.prototype.has;
+    const has = Reflect.get(Set.prototype, 'has') as (
+      this: Set<unknown>,
+      value: unknown,
+    ) => boolean;
     let lookups = 0;
     const counted = vi.spyOn(Set.prototype, 'has').mockImplementation(function (
       this: Set<unknown>,

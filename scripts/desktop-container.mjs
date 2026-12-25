@@ -67,7 +67,7 @@ export function pinnedImageRef(lockText, dockerfileText) {
 export function dockerAnswer({ status, stdout }) {
   if (status === 0 && stdout.trim() !== '') return;
   throw new Error(
-    `Docker did not answer (docker version exited ${status}); the desktop group runs in a Linux container, ` +
+    `Docker did not answer (docker version exited ${String(status)}); the desktop group runs in a Linux container, ` +
       'so claim Colima first: ~/.claude/scripts/colima-use.zsh claim "<session>" shyden.co.uk',
   );
 }
@@ -120,7 +120,9 @@ export function forwardPort({ listenPort, targetHost, targetPort }) {
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(listenPort, '127.0.0.1', () => resolve(server));
+    server.listen(listenPort, '127.0.0.1', () => {
+      resolve(server);
+    });
   });
 }
 
@@ -138,7 +140,9 @@ export async function inside(
     stdio: 'inherit',
   });
   if (install.status !== 0) {
-    console.error(`npm ci exited ${install.status} inside the container`);
+    console.error(
+      `npm ci exited ${String(install.status)} inside the container`,
+    );
     exit(1);
   }
   const forward = await forwardWith({
@@ -167,7 +171,9 @@ export function desktopImage(root) {
     ['version', '--format', '{{.Server.Version}}'],
     { encoding: 'utf8', timeout: 30_000 },
   );
-  dockerAnswer({ status: answer.status, stdout: answer.stdout ?? '' });
+  // Node's types promise text, but a docker that never started leaves null.
+  const stdout = /** @type {string | null} */ (answer.stdout);
+  dockerAnswer({ status: answer.status, stdout: stdout ?? '' });
   return pinnedImageRef(
     readFileSync(`${root}/package-lock.json`, 'utf8'),
     readFileSync(`${root}/${DOCKERFILE}`, 'utf8'),

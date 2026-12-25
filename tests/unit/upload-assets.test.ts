@@ -108,7 +108,9 @@ describe('pairing a recording with the asset that holds it', () => {
       });
     }
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('gives each key the id of the asset whose content is that file', () => {
     const map = assetsMap({ plan: recordings, stored });
@@ -186,7 +188,9 @@ describe('what is still to upload', () => {
         });
     }
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('leaves out every recording the store already holds', () => {
     const batches = pendingUploads({ plan, stored });
@@ -255,7 +259,9 @@ describe('uploading each recording once (#390)', () => {
     writeFileSync(join(dir, 'twin.webm'), 'one recording');
     writeFileSync(join(dir, 'b.webm'), 'another recording');
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
 
   it('sends a byte-identical recording, or a path named twice, once', () => {
     const plan = {
@@ -275,32 +281,32 @@ describe('a path given on the command line (#1275)', () => {
   const inside = join(CHECKOUT, '.superpowers', 'no-such-folder');
 
   it('refuses a plan outside this checkout, naming it', () => {
-    expect(() =>
+    expect(() => {
       run({
         planPath: join(outside, 'plan.json'),
         listingPath: join(inside, 'listing.txt'),
         out: undefined,
-      }),
-    ).toThrow(`${join(outside, 'plan.json')} is outside this checkout`);
+      });
+    }).toThrow(`${join(outside, 'plan.json')} is outside this checkout`);
   });
 
   it('refuses a listing outside this checkout, naming it', () => {
-    expect(() =>
+    expect(() => {
       run({
         planPath: join(inside, 'plan.json'),
         listingPath: join(outside, 'listing.txt'),
         out: undefined,
-      }),
-    ).toThrow(`${join(outside, 'listing.txt')} is outside this checkout`);
+      });
+    }).toThrow(`${join(outside, 'listing.txt')} is outside this checkout`);
   });
 
   it('refuses a map to write outside this checkout, naming it', () => {
-    expect(() =>
+    expect(() => {
       run({
         planPath: join(inside, 'plan.json'),
         listingPath: join(inside, 'listing.txt'),
         out: join(outside, 'assets.json'),
-      }),
-    ).toThrow(`${join(outside, 'assets.json')} is outside this checkout`);
+      });
+    }).toThrow(`${join(outside, 'assets.json')} is outside this checkout`);
   });
 });

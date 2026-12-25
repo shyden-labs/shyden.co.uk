@@ -31,7 +31,9 @@ const repository = () => {
     git,
     write,
     commit,
-    remove: () => rmSync(dir, { recursive: true, force: true }),
+    remove: () => {
+      rmSync(dir, { recursive: true, force: true });
+    },
   };
 };
 
@@ -82,7 +84,9 @@ describe('the release inventory (#362)', () => {
     ]);
     sha.head = git(['rev-parse', 'HEAD']).trim();
   });
-  afterAll(() => repo.remove());
+  afterAll(() => {
+    repo.remove();
+  });
 
   const commits = () =>
     readCommits({ base: sha.base, head: sha.head, git: repo.git });

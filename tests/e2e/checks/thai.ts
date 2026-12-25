@@ -69,7 +69,8 @@ export const THAI_CHECK: PageCheck = {
       .toBe(served.status);
     const { offenders, examined } = await page.evaluate(() => {
       const THAI = /[฀-๿]/;
-      const context = document.createElement('canvas').getContext('2d')!;
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('this browser gave no 2d canvas');
       const found: string[] = [];
       let examined = 0;
 

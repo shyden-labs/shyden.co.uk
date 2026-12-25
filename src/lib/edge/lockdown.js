@@ -42,7 +42,7 @@ export const WWW_HOSTNAME = `www.${PROD_HOSTNAME}`;
  * normal prod/dev logic). Case-insensitive on the host (DNS is). This runs
  * BEFORE the auth gate so www is publicly redirected, never challenged.
  *
- *  @param {URL} url
+ *  @param {URL | null | undefined} url
  */
 export function wwwRedirectLocation(url) {
   if (typeof url?.hostname !== 'string') return null;
@@ -65,7 +65,7 @@ export const PREFIXED_LOCALE_CODES = ['id', 'zh', 'vi', 'th'];
  * same. Returns a root-relative target, or null for any other path. Runs
  * BEFORE the auth gate so the redirect is public.
  *
- *  @param {URL} url
+ *  @param {URL | null | undefined} url
  */
 export function legacyPathRedirectLocation(url) {
   if (typeof url?.pathname !== 'string') return null;

@@ -6,6 +6,7 @@
  * CLI-only (`cli-only.test.ts`), and every import carries its `.ts`
  * extension, because plain Node loads this file with no build step.
  */
+import { excerpt } from './excerpt.ts';
 import { cloudflareConfig } from '../../cloudflare.config.ts';
 import { catalogueLeaves } from './catalogue-leaves.ts';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './i18n/locales.ts';
@@ -69,10 +70,12 @@ const USAGE = `usage: npm run reports:review <${REVIEW_DATABASES.join('|')}>`;
 export function databaseFrom(args: readonly string[]): ReviewDatabase {
   const [name] = args;
   const known = REVIEW_DATABASES.find((database) => database === name);
-  if (args.length !== 1 || known === undefined)
+  if (args.length !== 1 || known === undefined) {
+    const names = REVIEW_DATABASES.map((database) => `"${database}"`);
     throw new Error(
-      `${USAGE}\n  the database is ${REVIEW_DATABASES.map((database) => `"${database}"`).join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
+      `${USAGE}\n  the database is ${names.join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
     );
+  }
   return known;
 }
 
@@ -168,15 +171,13 @@ function checkedRow(result: unknown, at: number): ReportRow {
 export function reportRows(output: unknown): ReportRow[] {
   if (!Array.isArray(output) || output.length !== 1)
     throw new Error(
-      `expected cf to answer one statement, got ${String(JSON.stringify(output)).slice(0, 200)}`,
+      `expected cf to answer one statement, got ${excerpt(output)}`,
     );
-  const [statement]: unknown[] = output;
+  const [statement] = output as unknown[];
   const answer: Record<string, unknown> =
     statement && typeof statement === 'object' ? { ...statement } : {};
   if (answer.success !== true || !Array.isArray(answer.results))
-    throw new Error(
-      `the SELECT did not succeed: ${String(JSON.stringify(statement)).slice(0, 200)}`,
-    );
+    throw new Error(`the SELECT did not succeed: ${excerpt(statement)}`);
   return answer.results
     .map((row, at) => checkedRow(row, at))
     .sort(
@@ -212,7 +213,7 @@ const SHORT_ESCAPES: Readonly<Record<string, string>> = {
   '\r': 'r',
   '\t': 't',
 };
-const BACKSLASH = String.fromCharCode(92);
+const BACKSLASH = String.fromCodePoint(92);
 
 /**
  * Text for a terminal: a line break, a control or format character (a

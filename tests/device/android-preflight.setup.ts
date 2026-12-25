@@ -156,7 +156,7 @@ test.describe('android device preflight', () => {
         `got HTTP ${response.status}`,
     ).toBe(true);
 
-    const body = await response.json();
+    const body = (await response.json()) as { Browser?: string };
     expect(
       body.Browser,
       "expected the CDP /json/version response's 'Browser' field to name Chrome; got: " +

@@ -1,3 +1,4 @@
+import { GIT } from '../../scripts/programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -121,7 +122,7 @@ describe('a repository named by a hostile GIT_DIR (#377)', () => {
     const control = sentinelRepository();
     try {
       // No cwd: the hostile variable alone decides which repository this is.
-      spawnSync('git', ['config', 'user.name', 'Hostile'], {
+      spawnSync(GIT, ['config', 'user.name', 'Hostile'], {
         env: { ...process.env, GIT_DIR: join(control, '.git') },
       });
       expect(scratchGit(control)(['config', 'user.name']).trim()).toBe(

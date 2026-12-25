@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe('install-hooks sets the hooks path through git by its full path (#1275)', () => {
-  it('runs git config core.hooksPath .githooks, and says so', async () => {
+  it('runs git config core.hooksPath .githooks, and says so', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     main();
@@ -45,5 +45,7 @@ describe('install-hooks sets the hooks path through git by its full path (#1275)
     expect(log).toHaveBeenCalledWith(
       'install-hooks: git will run the hooks in .githooks/.',
     );
+
+    return Promise.resolve();
   });
 });

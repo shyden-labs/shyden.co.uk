@@ -19,6 +19,7 @@
  *
  *   node scripts/playwright-image.mjs   # writes ref=<image> to $GITHUB_OUTPUT
  */
+import { parseJson } from './parse-json.mjs';
 import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { argv, env, exit } from 'node:process';
@@ -33,7 +34,10 @@ const LIMIT_MS = 30_000;
  * @returns {string}
  */
 export function installedPlaywright(lockText) {
-  const lock = JSON.parse(lockText);
+  const lock =
+    /** @type {{ packages?: Record<string, { version?: unknown } | undefined> } | null} */ (
+      parseJson(lockText)
+    );
   const version = lock?.packages?.['node_modules/@playwright/test']?.version;
   if (typeof version !== 'string')
     throw new Error(

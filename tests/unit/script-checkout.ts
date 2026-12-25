@@ -64,6 +64,8 @@ export function scriptCheckout(): ScriptCheckout {
   return {
     spaced: join(root, 'scripts'),
     linked: join(link, 'scripts'),
-    remove: () => rmSync(base, { recursive: true, force: true }),
+    remove: () => {
+      rmSync(base, { recursive: true, force: true });
+    },
   };
 }

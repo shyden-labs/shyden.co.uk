@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { closeAllBut, keepATab } from '../device/keep-a-tab';
 
@@ -23,12 +24,13 @@ const phone = (names: string[]) => {
       name,
       closed: false,
       isClosed: () => t.closed,
-      close: async () => {
+      close: () => {
         t.closed = true;
         open.splice(open.indexOf(t), 1);
         log.push(`close ${name}`);
         // What the phone does: a close that leaves no tab shows the Launcher.
         if (open.length === 0) log.push('LAUNCHER');
+        return Promise.resolve();
       },
     };
     open.push(t);
@@ -38,9 +40,9 @@ const phone = (names: string[]) => {
   let made = 0;
   const context = {
     pages: () => [...open],
-    newPage: async () => {
+    newPage: () => {
       log.push('open keeper');
-      return tab(`blank${++made}`);
+      return Promise.resolve(tab(`blank${++made}`));
     },
   };
   return { context, log, open };
@@ -82,9 +84,9 @@ describe('closeAllBut', () => {
 
   it('a tab that refuses to close does not stop the others closing', async () => {
     const { context, open } = phone(['stuck', 'test']);
-    const stuck = open[0]!;
-    stuck.close = async () => {
-      throw new Error('Target closed');
+    const stuck = itemAt(open, 0);
+    stuck.close = () => {
+      return Promise.reject(new Error('Target closed'));
     };
     const keeper = await keepATab(context, undefined);
     await closeAllBut(context, keeper);

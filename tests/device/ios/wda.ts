@@ -14,6 +14,7 @@
  *   touchstart and click; `wda/keys` types into the focused field, `\b`
  *   deletes.
  */
+import { itemAt } from '../../../src/lib/item-at.ts';
 import { messageOf } from '../../../scripts/errors.mjs';
 
 export interface Point {
@@ -262,7 +263,7 @@ export class WdaSession {
         async (element) =>
           (await this.http(
             'GET',
-            `/session/${this.id}/element/${element.ELEMENT ?? Object.values(element)[0]}/rect`,
+            `/session/${this.id}/element/${element.ELEMENT ?? itemAt(Object.values(element), 0)}/rect`,
           )) as Rect,
       ),
     );
