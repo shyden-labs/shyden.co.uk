@@ -6,8 +6,11 @@ import { PRODUCTS } from '../product-links';
 import { withoutMarkupComments } from '../unit/source-text';
 
 /**
- * The production smoke: status codes, page inventory, and strings in the
- * served bytes, requested without a browser (#390).
+ * The production pages as served: status codes, page inventory, and strings
+ * in the served bytes, requested without a browser (#390). It was called the
+ * production smoke until #1374: a smoke runs after a deploy and never before
+ * a merge, and this runs on every pull request too. The smoke itself is
+ * `tests/smoke/`.
  *
  * It was a curl step inline in deploy-prod.yml, so the first build it ever
  * met was the one already serving shyden.co.uk. #370 took the company number
@@ -31,7 +34,7 @@ const served = async (
   return { status: response.status(), body: await response.text() };
 };
 
-test.describe('the production smoke', () => {
+test.describe('the production pages, as served', () => {
   for (const { path } of deployedRoutes()) {
     // Non-trivial: a Cloudflare error page or an empty build is a 200 too.
     test(`${path} answers 200 with a real page`, async ({ request }) => {

@@ -203,7 +203,7 @@ describe('the post-deploy gates derive their routes', () => {
  * sixth locale and was blind to a fourth page.
  *
  * The smoke now takes its routes from `deployedRoutes()` in
- * tests/prod/prod-smoke.spec.ts, deriving BOTH axes, so it covers every page
+ * tests/prod/prod-pages.spec.ts, deriving BOTH axes, so it covers every page
  * by construction (#390). Before that, a guard in `pipeline-wiring.test.ts`
  * held its curl loop to the same derived set and was the one home (#89). Two guards on one invariant,
  * one of them weaker, is how the weaker one comes to be the only one anybody

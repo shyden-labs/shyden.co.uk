@@ -7,7 +7,7 @@ import {
   privateDocsProject,
 } from './tests/sanity-on-build';
 import { launchEnvWithoutPass, localRunPass } from './tests/local-pass';
-import { PASS_COOKIE } from './scripts/dev-pass/door.ts';
+import { devPassState } from './tests/dev-pass-cookie';
 import { DEV_LINKS } from './scripts/release.ts';
 
 // Post-deploy sanity config: runs tests/dev/*.spec.ts against the REAL
@@ -34,23 +34,7 @@ const baseURL =
  * The machine pass, as the door's own host-only cookie: sent to the dev host
  * alone, never to the other products' hosts its pages load from (#1262 AC2).
  */
-const passCookie = pass
-  ? {
-      cookies: [
-        {
-          name: PASS_COOKIE,
-          value: pass,
-          domain: new URL(baseURL).hostname,
-          path: '/',
-          expires: -1,
-          httpOnly: true,
-          secure: true,
-          sameSite: 'Lax' as const,
-        },
-      ],
-      origins: [],
-    }
-  : undefined;
+const passCookie = pass ? devPassState(pass, baseURL) : undefined;
 
 export default defineConfig({
   testDir: './tests/dev',

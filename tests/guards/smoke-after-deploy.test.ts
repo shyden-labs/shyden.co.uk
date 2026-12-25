@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { itemAt } from '../../src/lib/item-at';
 import { searched } from '../source-files';
 import { parseCleanYaml } from '../workflow-jobs';
+import { smokeTarget } from '../smoke/target';
 
 /**
  * A smoke check runs right after a deploy, against the site just deployed, and
@@ -140,7 +141,24 @@ describe('the smoke suite reads a deployed site, never a build of its own', () =
     { SMOKE_ENVIRONMENT: 'staging', WEB_BASE_URL: 'https://shyden.co.uk' },
     { WEB_BASE_URL: 'https://shyden.co.uk' },
     { SMOKE_ENVIRONMENT: 'prod' },
-  ])('refuses %j, naming what is wrong', async (env) => {
-    await expect(config(env)).rejects.toThrow(/SMOKE_ENVIRONMENT|WEB_BASE_URL/);
+  ])(
+    'a run given %j is refused before any test, naming what is wrong',
+    async (env) => {
+      const read = await config(env);
+      expect(read.globalSetup).toBe('./tests/smoke/target.ts');
+      expect(() => smokeTarget(env)).toThrow(/SMOKE_ENVIRONMENT|WEB_BASE_URL/);
+    },
+  );
+
+  it('names each environment it accepts', () => {
+    expect(
+      ['dev', 'test', 'prod'].map(
+        (where) =>
+          smokeTarget({
+            SMOKE_ENVIRONMENT: where,
+            WEB_BASE_URL: 'https://x.example',
+          }).environment,
+      ),
+    ).toEqual(['dev', 'test', 'prod']);
   });
 });

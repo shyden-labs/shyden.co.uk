@@ -235,19 +235,21 @@ function restore(setting: Setting, environment: Environment) {
   ]);
 }
 
-/** The page inventory, by requests alone: the runner that deploys has no browser. */
+/**
+ * The smoke check of the site just deployed (#1374), in the runner's own
+ * Chrome: the release runner has no Playwright browser installed.
+ */
 function smoke(setting: Setting, environment: Environment) {
   must(
     setting,
     'the smoke test',
     NODE,
-    [
-      PLAYWRIGHT_CLI,
-      'test',
-      '--config=playwright.prod.config.ts',
-      'tests/prod/prod-smoke.spec.ts',
-    ],
-    { WEB_BASE_URL: ENVIRONMENTS[environment].url },
+    [PLAYWRIGHT_CLI, 'test', '--config=playwright.smoke.config.ts'],
+    {
+      SMOKE_ENVIRONMENT: environment,
+      WEB_BASE_URL: ENVIRONMENTS[environment].url,
+      SMOKE_BROWSER_CHANNEL: 'chrome',
+    },
   );
 }
 
