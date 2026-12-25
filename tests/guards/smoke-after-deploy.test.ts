@@ -81,9 +81,7 @@ describe('nothing before a merge is a smoke check', () => {
     const smokes = steps.filter(({ name = '', run = '' }) =>
       /smoke/i.test(`${name}\n${run}`),
     );
-    expect(searched(smokes, { of: steps, what: "ci.yml's steps" })).toEqual(
-      [],
-    );
+    expect(searched(smokes, { of: steps, what: "ci.yml's steps" })).toEqual([]);
   });
 
   it.each(['tests/e2e', 'tests/dev', 'tests/prod', 'tests/functions'])(
