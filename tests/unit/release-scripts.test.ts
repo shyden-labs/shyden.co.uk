@@ -170,19 +170,18 @@ it.each([
   ['test', 'https://test.shyden.co.uk'],
   ['prod', 'https://shyden.co.uk'],
 ])(
-  'the smoke test of %s asks its own address, with no browser',
+  "the smoke test of %s asks its own address, in the runner's Chrome",
   (name, url) => {
     const { status, calls } = started(['smoke', name]);
     expect(status).toBe(0);
     expect(calls.map(({ args, env }) => ({ args, env }))).toEqual([
       {
-        args: [
-          PLAYWRIGHT_CLI,
-          'test',
-          '--config=playwright.prod.config.ts',
-          'tests/prod/prod-smoke.spec.ts',
-        ],
-        env: { WEB_BASE_URL: url },
+        args: [PLAYWRIGHT_CLI, 'test', '--config=playwright.smoke.config.ts'],
+        env: {
+          SMOKE_ENVIRONMENT: name,
+          WEB_BASE_URL: url,
+          SMOKE_BROWSER_CHANNEL: 'chrome',
+        },
       },
     ]);
   },
