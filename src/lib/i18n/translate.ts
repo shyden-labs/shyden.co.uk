@@ -561,6 +561,38 @@ export function sendPlan(
 }
 
 /**
+ * The dry run's report, one line each (#874 AC3). A hand-written line is
+ * neither cached nor sent, so `cached` counts only the sentences a draft
+ * already covers; when a locale holds hand-written lines, the new sentences
+ * and the hand-written ones are listed apart.
+ */
+export function sendReport(
+  target: MvpLocale,
+  catalogue: number,
+  plan: { send: readonly string[]; handWritten: readonly string[] },
+  stale: number,
+): string[] {
+  const { send: pending, handWritten } = plan;
+  const characters = pending.reduce((n, s) => n + s.length, 0);
+  const cached = catalogue - pending.length - handWritten.length;
+  const lines = [
+    `target        ${target} → DeepL ${deeplLanguage(target)}`,
+    `catalogue     ${catalogue} translatable strings`,
+    `cached        ${cached}`,
+    `to send       ${pending.length} strings, ${characters} characters`,
+    `stale         ${stale} drafts no catalogue sends`,
+  ];
+  if (handWritten.length > 0)
+    lines.push(
+      `hand-written  ${handWritten.length} strings left: a line holds each`,
+      ...pending.map((s) => `  new           ${JSON.stringify(s)}`),
+      ...handWritten.map((s) => `  hand-written  ${JSON.stringify(s)}`),
+    );
+  lines.push(`do-not-send   ${DO_NOT_TRANSLATE.length} protected terms`);
+  return lines;
+}
+
+/**
  * A locale's drafts, split by whether the harness still sends their English
  * (#164).
  *

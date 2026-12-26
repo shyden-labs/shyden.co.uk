@@ -41,17 +41,16 @@ import { argv, env, exit } from 'node:process';
 import { die, messageOf } from './errors.mjs';
 
 import {
-  DO_NOT_TRANSLATE,
   betterDraft,
   buildRequestBody,
   deeplEndpoint,
-  deeplLanguage,
   pruneDrafts,
   slotsKept,
   translatableSentences,
   deeplDrafts,
   deeplKeyFrom,
   sendPlan,
+  sendReport,
   TRANSLATABLE_LOCALES,
 } from '../src/lib/i18n/translate.ts';
 import { backTranslationUnits } from '../src/lib/i18n/back-translate.ts';
@@ -209,26 +208,10 @@ export async function main() {
    * of every line of the target that a person or DeepL already translated.
    */
   const held = new Set(backTranslationUnits(target).map((u) => u.english));
-  const { send: pending, handWritten } = sendPlan(target, strings, known, held);
-  const characters = pending.reduce((n, s) => n + s.length, 0);
-
-  console.log(`target        ${target} → DeepL ${deeplLanguage(target)}`);
-  console.log(`catalogue     ${strings.size} translatable strings`);
-  console.log(`cached        ${strings.size - pending.length}`);
-  console.log(
-    `to send       ${pending.length} strings, ${characters} characters`,
-  );
-  console.log(`stale         ${stale.length} drafts no catalogue sends`);
-  if (handWritten.length > 0) {
-    console.log(
-      `hand-written  ${handWritten.length} strings left: a line holds each`,
-    );
-    for (const s of pending)
-      console.log(`  new           ${JSON.stringify(s)}`);
-    for (const s of handWritten)
-      console.log(`  hand-written  ${JSON.stringify(s)}`);
-  }
-  console.log(`do-not-send   ${DO_NOT_TRANSLATE.length} protected terms`);
+  const plan = sendPlan(target, strings, known, held);
+  const pending = plan.send;
+  for (const line of sendReport(target, strings.size, plan, stale.length))
+    console.log(line);
 
   if (prune) {
     // Nothing stale, nothing written: a locale with no drafts is not given an
