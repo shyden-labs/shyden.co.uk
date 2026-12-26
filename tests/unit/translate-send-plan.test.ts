@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   HAND_WRITTEN_LOCALES,
   sendPlan,
+  sendReport,
 } from '../../src/lib/i18n/translate.ts';
 import { writerOf } from '../../src/lib/i18n/read-back.ts';
 
@@ -71,5 +72,55 @@ describe('a send to a hand-written locale (#874)', () => {
     expect(writerOf('id', 'New copy', 'Salinan baru', { id: cached })).toBe(
       'DeepL',
     );
+  });
+});
+
+describe("the dry run's report (#874 AC3)", () => {
+  const base = {
+    target: 'id' as const,
+    language: 'ID',
+    catalogue: 10,
+    stale: 1,
+    protectedTerms: 4,
+  };
+
+  it('counts a hand-written line as neither cached nor sent, and lists new and hand-written apart', () => {
+    expect(
+      sendReport({
+        ...base,
+        pending: ['Yawelo'],
+        handWritten: ['Start', 'Stop'],
+      }),
+    ).toEqual([
+      'target        id → DeepL ID',
+      'catalogue     10 translatable strings',
+      'cached        7',
+      'to send       1 strings, 6 characters',
+      'stale         1 drafts no catalogue sends',
+      'hand-written  2 strings left: a line holds each',
+      '  new           "Yawelo"',
+      '  hand-written  "Start"',
+      '  hand-written  "Stop"',
+      'do-not-send   4 protected terms',
+    ]);
+  });
+
+  it('prints no hand-written section when nothing is held', () => {
+    expect(
+      sendReport({
+        ...base,
+        target: 'zh',
+        language: 'ZH',
+        pending: ['A', 'BC'],
+        handWritten: [],
+      }),
+    ).toEqual([
+      'target        zh → DeepL ZH',
+      'catalogue     10 translatable strings',
+      'cached        8',
+      'to send       2 strings, 3 characters',
+      'stale         1 drafts no catalogue sends',
+      'do-not-send   4 protected terms',
+    ]);
   });
 });
