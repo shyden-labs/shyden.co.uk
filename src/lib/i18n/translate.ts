@@ -530,6 +530,69 @@ export const needsSending = (
 ): boolean => cached === undefined || !slotsKept(sentence, cached);
 
 /**
+ * Locales a person writes, where DeepL only drafts copy no line holds yet
+ * (#874). Indonesian is hand-written (`tests/unit/locale-fallbacks.test.ts`).
+ */
+export const HAND_WRITTEN_LOCALES: readonly MvpLocale[] = ['id'];
+
+/**
+ * What a send drafts, and what it leaves because a person wrote it (#874).
+ *
+ * A sentence is sent when `needsSending` says so. For a hand-written locale,
+ * a sentence one of its lines already holds (`held`, the English of every
+ * line that differs from English) is never sent: its draft would be cached,
+ * and a draft matching the line would credit DeepL with what a person wrote,
+ * voiding the line's DeepL second reading. Shyden's ruling, 26 Dec 2026:
+ * send only the lines with no translation yet.
+ */
+export function sendPlan(
+  locale: MvpLocale,
+  sentences: ReadonlySet<string>,
+  cached: Readonly<Record<string, string>>,
+  held: ReadonlySet<string>,
+): { send: string[]; handWritten: string[] } {
+  const pending = [...sentences].filter((s) => needsSending(s, cached[s]));
+  if (!HAND_WRITTEN_LOCALES.includes(locale))
+    return { send: pending, handWritten: [] };
+  return {
+    send: pending.filter((s) => !held.has(s)),
+    handWritten: pending.filter((s) => held.has(s)),
+  };
+}
+
+/**
+ * The dry run's report, one line each (#874 AC3). A hand-written line is
+ * neither cached nor sent, so `cached` counts only the sentences a draft
+ * already covers; when a locale holds hand-written lines, the new sentences
+ * and the hand-written ones are listed apart.
+ */
+export function sendReport(
+  target: MvpLocale,
+  catalogue: number,
+  plan: { send: readonly string[]; handWritten: readonly string[] },
+  stale: number,
+): string[] {
+  const { send: pending, handWritten } = plan;
+  const characters = pending.reduce((n, s) => n + s.length, 0);
+  const cached = catalogue - pending.length - handWritten.length;
+  const lines = [
+    `target        ${target} → DeepL ${deeplLanguage(target)}`,
+    `catalogue     ${catalogue} translatable strings`,
+    `cached        ${cached}`,
+    `to send       ${pending.length} strings, ${characters} characters`,
+    `stale         ${stale} drafts no catalogue sends`,
+  ];
+  if (handWritten.length > 0)
+    lines.push(
+      `hand-written  ${handWritten.length} strings left: a line holds each`,
+      ...pending.map((s) => `  new           ${JSON.stringify(s)}`),
+      ...handWritten.map((s) => `  hand-written  ${JSON.stringify(s)}`),
+    );
+  lines.push(`do-not-send   ${DO_NOT_TRANSLATE.length} protected terms`);
+  return lines;
+}
+
+/**
  * A locale's drafts, split by whether the harness still sends their English
  * (#164).
  *
