@@ -12,8 +12,8 @@
     "back": "Privacy"
   },
   {
-    "id": "Terakhir diperbarui 22 November 2026.",
-    "back": "Last updated November 22, 2026."
+    "id": "Terakhir diperbarui 27 Desember 2026.",
+    "back": "Last updated December 27, 2026."
   },
   {
     "id": "Singkatnya",
@@ -92,8 +92,8 @@
     "back": "The support page uses ShyDesk, a support service run by Shyden Labs for all its products. This form asks for an email address, subject, category, and message, and can accept photos and short videos."
   },
   {
-    "id": "Pesan, balasannya, dan alamat email disimpan hingga satu tahun setelah percakapan ditutup. Foto dan video dihapus 30 hari setelah percakapan ditutup. Jika percakapan dibuka kembali, hitungan waktunya berhenti berjalan. Apa pun yang tercakup oleh kewajiban hukum untuk menyimpannya, atau yang dilaporkan kepada pihak berwenang, disimpan selama kewajiban itu berlaku.",
-    "back": "Messages, replies, and email addresses are retained for up to one year after the conversation is closed. Photos and videos are deleted 30 days after the conversation is closed. If the conversation is reopened, the time count stops. Anything covered by a legal obligation to retain, or reported to authorities, is retained for as long as that obligation lasts."
+    "id": "Pesan, balasannya, dan alamat email disimpan hingga satu tahun setelah percakapan ditutup. Foto dan video dihapus 30 hari setelah percakapan ditutup. Jika percakapan dibuka kembali, hitungan waktunya berhenti berjalan. Apa pun yang tercakup oleh kewajiban hukum untuk menyimpannya, atau yang dilaporkan kepada pihak berwenang, disimpan selama kewajiban itu berlaku. Setelah itu, yang tersisa hanya catatan tanpa teksnya: ID tiket, produk, jenis, status, dan tanggal-tanggalnya.",
+    "back": "Messages, replies, and email addresses are retained for up to one year after the conversation is closed. Photos and videos are deleted 30 days after the conversation is closed. If the conversation is reopened, the time count stops. Anything covered by a legal obligation to retain them, or reported to authorities, is retained for as long as that obligation lasts. After that, only the text-free record remains: ticket ID, product, type, status, and dates."
   },
   {
     "id": "Alamat internet Anda diperiksa oleh Cloudflare Turnstile, yang mencegah spam otomatis, dan digunakan untuk menghitung permintaan agar tidak ada yang dapat membanjiri formulir. Hitungan tersebut dihapus dalam waktu sekitar satu jam.",

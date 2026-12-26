@@ -39,10 +39,8 @@ export const PRIVACY_PAGE_CHECKS: readonly PageCheck[] = [
         .locator('main article li')
         .filter({ hasText: line ?? '' });
       await expect.soft(item, `${route} ${theme}`).toHaveCount(1);
+      // Its contrast is the check below's, which reads every line at AA.
       await expect.soft(item, `${route} ${theme}`).toBeVisible();
-      expect
-        .soft(await contrastRatio(item), `${route} ${theme}: AA`)
-        .toBeGreaterThanOrEqual(4.5);
     },
   },
   {
