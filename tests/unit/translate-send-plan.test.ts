@@ -32,6 +32,16 @@ describe('a send to a hand-written locale (#874)', () => {
     ).toEqual({ send: [], handWritten: ['Start', 'Stop'] });
   });
 
+  it('sends again a cached draft that changed a slot, in every locale', () => {
+    const sentence = 'Hello, {name}.';
+    const lost = { [sentence]: 'Halo.' };
+    for (const locale of ['id', 'zh'] as const)
+      expect(sendPlan(locale, new Set([sentence]), lost, new Set())).toEqual({
+        send: [sentence],
+        handWritten: [],
+      });
+  });
+
   it('keeps a machine-seeded locale sending every uncached sentence', () => {
     expect(sendPlan('zh', strings, { Start: '开始' }, held)).toEqual({
       send: ['Stop', 'New copy'],
@@ -50,7 +60,10 @@ describe('a send to a hand-written locale (#874)', () => {
       'New copy': 'Salinan baru',
     };
     const cached = Object.fromEntries(
-      send.map((sentence) => [sentence, deeplWouldDraft[sentence]]),
+      send.flatMap((sentence) => {
+        const draft = deeplWouldDraft[sentence];
+        return draft === undefined ? [] : [[sentence, draft] as const];
+      }),
     );
     expect(writerOf('id', 'Start', 'Mulai', { id: cached })).toBe(
       'no DeepL draft',
