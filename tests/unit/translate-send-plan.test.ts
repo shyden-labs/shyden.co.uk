@@ -27,9 +27,9 @@ describe('a send to a hand-written locale (#874)', () => {
   });
 
   it('still leaves a cached, slot-perfect draft unsent', () => {
-    expect(sendPlan('id', strings, { 'New copy': 'Salinan baru' }, held)).toEqual(
-      { send: [], handWritten: ['Start', 'Stop'] },
-    );
+    expect(
+      sendPlan('id', strings, { 'New copy': 'Salinan baru' }, held),
+    ).toEqual({ send: [], handWritten: ['Start', 'Stop'] });
   });
 
   it('keeps a machine-seeded locale sending every uncached sentence', () => {
