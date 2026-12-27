@@ -1686,7 +1686,9 @@ describe('a failed check against a deployed site uploads what it kept (#1233)', 
           s.with?.path === 'test-results/**/*.png',
       );
       expect(keep, 'an upload of the screenshots alone').toBeGreaterThan(run);
-      expect(itemAt(steps, keep).if).toBe('failure()');
+      // When it runs (on a failure, and on a run cut off at its time limit) is
+      // pinned for every live check by tests/unit/live-check-screenshots.test.ts
+      // (#1495).
       expect(itemAt(steps, keep).with?.['if-no-files-found']).toBe('warn');
     },
   );
