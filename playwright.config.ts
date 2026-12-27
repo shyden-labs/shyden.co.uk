@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { engineProjects } from './tests/engines';
+import { CAPTURE_BUDGET_MS } from './scripts/e2e-budget.mjs';
 import { DESKTOP_RUN_LEAVES_OUT } from './tests/group-tags';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -307,6 +308,8 @@ export default defineConfig({
     ...engineProjects(process.env).map((project) => ({
       ...project,
       testIgnore: [visualOnly],
+      // A capture run's longer limit (#1493): see scripts/e2e-budget.mjs.
+      ...(process.env.EVIDENCE_DIR ? { timeout: CAPTURE_BUDGET_MS } : {}),
     })),
     ...(process.env.VISUAL === '1' ? [VISUAL_PROJECT] : []),
     ...(process.env.VISUAL_MEASURE === '1' ? [VISUAL_MEASURE_PROJECT] : []),

@@ -446,6 +446,23 @@ describe('the printed table', () => {
     expect(table).toMatch(/900/);
   });
 
+  it('names the limit its run used, so a capture run is read against 50 s (#1493)', () => {
+    const table = formatNavTimings(
+      navTimings([
+        {
+          project: 'webkit',
+          file: 'a.spec.ts',
+          test: 'one',
+          durationMs: 900,
+          errored: false,
+        },
+      ]),
+      50000,
+    );
+    expect(table).toContain('The per-test budget is 50000ms');
+    expect(table).not.toContain('30000');
+  });
+
   it('says so plainly when a run recorded no navigations', () => {
     expect(formatNavTimings([])).toMatch(/no navigations/i);
   });
