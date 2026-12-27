@@ -472,12 +472,33 @@ async function wheelTurn(
     Math.round(p.viewWidth * 0.9),
     Math.round(p.viewTop + p.viewHeight / 2),
   );
-  await page.mouse.wheel(
-    0,
-    Math.sign(need) * Math.max(MIN_SWIPE_PX, Math.round(Math.abs(need))),
-  );
+  const dy =
+    Math.sign(need) * Math.max(MIN_SWIPE_PX, Math.round(Math.abs(need)));
+  await page.mouse.wheel(0, dy);
   const first = await watch(MOVE_CEILING_MS);
-  if (first.moved) return null;
+  if (first.moved) {
+    // Then for the whole turn: a frame held part-way reads as rest, and a
+    // second turn sent then lands on top of this one's remainder (#1487,
+    // the same hold #1448 met in scrollOver).
+    let last = before;
+    const whole = await waitUntilMoved(
+      async () => (last = await sample()),
+      before,
+      {
+        gapMs: STILL_GAP_MS,
+        ceilingMs: MOVE_CEILING_MS,
+        clock: ownClock,
+        differs: (now) => travelled(now, before, dy),
+      },
+    );
+    if (!whole.moved) {
+      const t = travel(last, before, dy);
+      throw new TapNotPossibleError(
+        `${String(target)}: the page moved ${t.moved} of ${t.wanted} px the wheel turn asked for within ${MOVE_CEILING_MS} ms`,
+      );
+    }
+    return null;
+  }
   const later = await watch(LATE_WATCH_MS);
   return later.moved
     ? {

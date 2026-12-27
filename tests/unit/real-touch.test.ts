@@ -309,6 +309,30 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     clearOfTheEdges(centreY());
   });
 
+  it('scrollToOn waits out a held frame mid-scroll and sends one turn, never a second on top (#1487)', async () => {
+    // Measured on CI's WebKit (run 51875268818): a 1228 px turn read at rest
+    // part-way, a second turn of 533 px sent on top, and the preview video
+    // ended 533 px past the view's middle, so the press landed off the page.
+    setUp();
+    const { target, sent, centreY } = fakeDesktop(2500, {
+      pausesMidway: { firstPx: 695, holdSamples: 40 },
+    });
+    await settle(scrollToOn(target));
+    expect(wheelsOf(sent)).toHaveLength(1);
+    clearOfTheEdges(centreY());
+  });
+
+  it('scrollToOn fails naming the distance when a turn stops short, never sending another (#1487)', async () => {
+    setUp();
+    const { target, sent } = fakeDesktop(2500, {
+      pausesMidway: { firstPx: 695, holdSamples: 1_000_000 },
+    });
+    await expect(settle(scrollToOn(target))).rejects.toThrow(
+      /moved 695 of 2160 px/,
+    );
+    expect(wheelsOf(sent)).toHaveLength(1);
+  });
+
   it('scrollToOn turns the wheel the other way for an element above the view', async () => {
     setUp();
     const { target, sent, centreY } = fakeDesktop(200, { startY: 2000 });

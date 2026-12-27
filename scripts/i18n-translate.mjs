@@ -18,6 +18,12 @@
  * `--prune` drops them with no key and no request, which is how a locale that
  * still has sentences to send is tidied without spending quota on them.
  *
+ * A HAND-WRITTEN LOCALE IS SENT ONLY ITS NEW COPY (#874). Indonesian is
+ * written by a person; a sentence one of its lines already holds is never
+ * sent, because a cached draft matching that line would credit DeepL with it
+ * and void its DeepL second reading. The dry run lists both: the new
+ * sentences it would send, and the hand-written ones it leaves.
+ *
  * Committed output, never a build step (#21's acceptance criteria). Nothing
  * here runs in CI: a deploy must not depend on a third-party API being up,
  * and `tests/unit/translate.test.ts` fails if any other npm script reaches
@@ -35,19 +41,19 @@ import { argv, env, exit } from 'node:process';
 import { die, messageOf } from './errors.mjs';
 
 import {
-  DO_NOT_TRANSLATE,
   betterDraft,
   buildRequestBody,
   deeplEndpoint,
-  deeplLanguage,
-  needsSending,
   pruneDrafts,
   slotsKept,
   translatableSentences,
   deeplDrafts,
   deeplKeyFrom,
+  sendPlan,
+  sendReport,
   TRANSLATABLE_LOCALES,
 } from '../src/lib/i18n/translate.ts';
+import { backTranslationUnits } from '../src/lib/i18n/back-translate.ts';
 
 const CACHE = 'src/lib/i18n/.translations.json';
 /** DeepL accepts up to 50 texts per request. */
@@ -198,18 +204,14 @@ export async function main() {
   /**
    * Never drafted, or cached with a draft whose slots changed: a cached draft
    * `assembleMessage` would refuse is sent again rather than trusted (#136).
+   * A hand-written locale's lines are left out (#874): `held` is the English
+   * of every line of the target that a person or DeepL already translated.
    */
-  const pending = [...strings].filter((s) => needsSending(s, known[s]));
-  const characters = pending.reduce((n, s) => n + s.length, 0);
-
-  console.log(`target        ${target} → DeepL ${deeplLanguage(target)}`);
-  console.log(`catalogue     ${strings.size} translatable strings`);
-  console.log(`cached        ${strings.size - pending.length}`);
-  console.log(
-    `to send       ${pending.length} strings, ${characters} characters`,
-  );
-  console.log(`stale         ${stale.length} drafts no catalogue sends`);
-  console.log(`do-not-send   ${DO_NOT_TRANSLATE.length} protected terms`);
+  const held = new Set(backTranslationUnits(target).map((u) => u.english));
+  const plan = sendPlan(target, strings, known, held);
+  const pending = plan.send;
+  for (const line of sendReport(target, strings.size, plan, stale.length))
+    console.log(line);
 
   if (prune) {
     // Nothing stale, nothing written: a locale with no drafts is not given an
