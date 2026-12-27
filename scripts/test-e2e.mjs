@@ -55,6 +55,7 @@ import {
   shardOf,
 } from './e2e-shards.mjs';
 import { plannedRun, unitsOfListing } from './e2e-shard-plan.mjs';
+import { TEST_BUDGET_MS, testBudget } from './e2e-budget.mjs';
 
 /** `playwright test --list` closes with e.g. `Total: 2094 tests in 18 files`. */
 const LIST_FOOTER = /^Total:\s+(\d+)\s+tests?\b/m;
@@ -664,7 +665,7 @@ export function main({
     // matter most — and appended to the GitHub job summary when there is one,
     // so a few runs accumulate evidence with no artifact upload and no new
     // action to SHA-pin.
-    const table = formatTimings(projectTimings(parsed));
+    const table = formatTimings(projectTimings(parsed), testBudget(env));
     if (table) {
       console.error(
         `\n${RULE}\n  E2E DURATIONS BY PROJECT\n${RULE}\n${table}\n`,
@@ -688,7 +689,7 @@ export function main({
       // independent observer — so a reporter that never wrote a file cannot
       // pass by reporting nothing about itself.
     }
-    const navTable = formatNavTimings(navTimings(navigations));
+    const navTable = formatNavTimings(navTimings(navigations), testBudget(env));
     console.error(
       `\n${RULE}\n  NAVIGATION DURATIONS BY PROJECT\n${RULE}\n${navTable}\n`,
     );
@@ -734,15 +735,7 @@ export function main({
   }
 }
 
-/**
- * Playwright's default per-test budget, which this repo does not override.
- *
- * `playwright.config.ts` sets no `timeout` and no `navigationTimeout`, so the
- * "Test timeout of 30000ms exceeded" in #44 was the WHOLE TEST's budget rather
- * than a stalled navigation — `page.goto` was simply where the clock ran out.
- * Every number below is read against this.
- */
-export const TEST_BUDGET_MS = 30000;
+export { TEST_BUDGET_MS } from './e2e-budget.mjs';
 
 /**
  *  Nearest-rank percentile over an ASCENDING array.
@@ -861,8 +854,9 @@ export function projectTimings(report) {
  *  The distribution as a markdown table, for a terminal or a job summary.
  *
  *  @param {any[]} rows
+ *  @param {number} [budget] the limit this run used (scripts/e2e-budget.mjs)
  */
-export function formatTimings(rows) {
+export function formatTimings(rows, budget = TEST_BUDGET_MS) {
   if (!rows.length) return '';
   return [
     '| project | tests | p50 | p90 | max | slowest |',
@@ -873,9 +867,9 @@ export function formatTimings(rows) {
         `${r.slowest.map((/** @type {{ title: string, ms: number }} */ t) => `${t.title} (${t.ms}ms)`).join('; ')} |`,
     ),
     '',
-    `Durations in ms. Playwright's default per-test budget is ${TEST_BUDGET_MS}ms ` +
-      'and this repo sets no override, so a max approaching it is #44 rather ' +
-      'than a merely slow page.',
+    `Durations in ms. The per-test budget in this run is ${budget}ms ` +
+      '(scripts/e2e-budget.mjs), so a max approaching it is #44 rather than ' +
+      'a merely slow page.',
   ].join('\n');
 }
 
@@ -938,8 +932,9 @@ export function navTimings(records) {
  * report"; on a collector, nothing to report is the failure mode.
  *
  *  @param {any[]} rows
+ *  @param {number} [budget] the limit this run used (scripts/e2e-budget.mjs)
  */
-export function formatNavTimings(rows) {
+export function formatNavTimings(rows, budget = TEST_BUDGET_MS) {
   if (!rows.length)
     return 'No navigations were recorded — see the collector verdict below.';
   return [
@@ -952,7 +947,7 @@ export function formatNavTimings(rows) {
         `${r.slowest.map((/** @type {{ test: string, durationMs: number }} */ n) => `${n.test} (${n.durationMs}ms)`).join('; ')} |`,
     ),
     '',
-    `Durations in ms, per \`page.goto\`. The per-test budget is ${TEST_BUDGET_MS}ms ` +
+    `Durations in ms, per \`page.goto\`. The per-test budget is ${budget}ms ` +
       'and a navigation is only part of a test, so a max approaching it is a ' +
       'stalled navigation — #44 — rather than a test that is merely long.',
   ].join('\n');

@@ -1,10 +1,7 @@
 import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import {
-  projectTimings,
-  formatTimings,
-} from '../../scripts/test-e2e.mjs';
+import { projectTimings, formatTimings } from '../../scripts/test-e2e.mjs';
 import {
   CAPTURE_BUDGET_MS,
   TEST_BUDGET_MS,
@@ -189,7 +186,8 @@ describe('the budget every table is measured against is the real one', () => {
    * against it: "a max approaching it is #44 rather than a merely slow page".
    * What makes that true is Playwright's default per-test timeout, which holds
    * only while `playwright.config.ts` overrides neither `timeout` nor
-   * `navigationTimeout`. That was documented in three comments and asserted
+   * `navigationTimeout` for an ordinary run. A capture run has a longer limit
+   * (#1493), set from `scripts/e2e-budget.mjs`, which the tables print for it. That was documented in three comments and asserted
    * nowhere — so an override would leave both tables measuring against a
    * number the run no longer uses, and every conclusion drawn from them wrong
    * with nothing going red.
