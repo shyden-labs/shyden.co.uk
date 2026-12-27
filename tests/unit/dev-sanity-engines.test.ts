@@ -22,6 +22,15 @@ describe('the dev sanity suite runs on every engine (#1032)', () => {
   });
 });
 
+describe('the dev sanity suite names each test as it runs (#1450)', () => {
+  it('reports with list, as the prod check does', () => {
+    // CI's default reporter, dot, names a failure only in its closing summary.
+    // Run 52136414540 hit the job's 8-minute limit before that summary, so 12
+    // failures on the dev Worker were left as letters with no names.
+    expect(devConfig.reporter).toEqual([['list']]);
+  });
+});
+
 describe('supportTestAddress (#1032)', () => {
   it('plus-addresses the support test mailbox with the engine and the run', () => {
     expect(supportTestAddress('firefox', 1_763_800_000_000)).toBe(
