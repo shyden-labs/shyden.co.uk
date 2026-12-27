@@ -4,8 +4,12 @@ import { readFileSync } from 'node:fs';
 import {
   projectTimings,
   formatTimings,
-  TEST_BUDGET_MS,
 } from '../../scripts/test-e2e.mjs';
+import {
+  CAPTURE_BUDGET_MS,
+  TEST_BUDGET_MS,
+  testBudget,
+} from '../../scripts/e2e-budget.mjs';
 import { withoutTsComments } from './source-text';
 import { commentsIn, parseSource } from './ast';
 import { searched } from '../source-files';
@@ -154,6 +158,29 @@ describe('per-project e2e timings', () => {
     // without it makes the reader look it up and guess.
     expect(table).toContain('30000');
   });
+
+  it('names the limit its run used, so a capture run is read against 50 s (#1493)', () => {
+    const table = formatTimings(
+      projectTimings(
+        report([{ project: 'webkit', title: 'x', durations: [1234] }]),
+      ),
+      50000,
+    );
+    expect(table).toContain('per-test budget in this run is 50000ms');
+    expect(table).not.toContain('30000');
+  });
+});
+
+describe('each run has one limit, from one home (#1493)', () => {
+  it("an ordinary run keeps Playwright's 30 s", () => {
+    expect(testBudget({})).toBe(30000);
+    expect(testBudget({ EVIDENCE_DIR: '' })).toBe(30000);
+  });
+
+  it('a capture run, with EVIDENCE_DIR set, has 50 s', () => {
+    expect(testBudget({ EVIDENCE_DIR: '/tmp/evidence' })).toBe(50000);
+    expect(CAPTURE_BUDGET_MS).toBe(50000);
+  });
 });
 
 describe('the budget every table is measured against is the real one', () => {
@@ -176,12 +203,19 @@ describe('the budget every table is measured against is the real one', () => {
   const config = () =>
     withoutTsComments(readFileSync('playwright.config.ts', 'utf8'));
 
-  it('overrides no timeout of any kind, so the defaults are what run', () => {
+  it("sets no timeout but the capture run's, from the one home the tables read", () => {
     // Deliberately every `*timeout:` setting, not just `timeout` and
     // `navigationTimeout`: `actionTimeout` and an `expect` timeout would move
     // these numbers just as silently, and the claim being protected is that
-    // NOTHING in this config overrides a default the tables assume.
-    expect(config()).not.toMatch(/[a-z]*timeout\s*:/i);
+    // NOTHING in this config sets a limit the tables do not name. The one
+    // exception is the capture runs' whole-test limit (#1493, Shyden's choice),
+    // and it is `CAPTURE_BUDGET_MS`, which the tables print for those runs.
+    expect(config().match(/[a-z]*timeout\s*:\s*[\w.]+/gi)).toEqual([
+      'timeout: CAPTURE_BUDGET_MS',
+    ]);
+    expect(config()).toMatch(
+      /import \{ CAPTURE_BUDGET_MS \} from '\.\/scripts\/e2e-budget\.mjs'/,
+    );
   });
 
   it("measures against Playwright's documented default", () => {
@@ -193,7 +227,8 @@ describe('the budget every table is measured against is the real one', () => {
     // assertion vacuous: if the stripper stopped stripping, the guard would go
     // on passing while reading something other than what it claims to. The
     // config discusses `timeout` at length and configures none, so the word
-    // must be present in the PROSE and gone once stripped.
+    // must be present in the PROSE, and once stripped only the capture
+    // runs' one setting is left (#1493).
     //
     // Sliced out of the comments rather than read off the raw file (#183): an
     // unanchored `/\btimeout\b/i` over raw text is satisfied by a `timeout:`
@@ -206,6 +241,6 @@ describe('the budget every table is measured against is the real one', () => {
       .map((comment) => raw.slice(comment.pos, comment.end))
       .join('\n');
     expect(prose).toMatch(/\btimeout\b/i);
-    expect(withoutTsComments(raw)).not.toMatch(/\btimeout\b/i);
+    expect(withoutTsComments(raw).match(/\btimeout\b/gi)).toEqual(['timeout']);
   });
 });
