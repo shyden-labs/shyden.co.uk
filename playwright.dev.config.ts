@@ -60,6 +60,10 @@ export default defineConfig({
   testDir: './tests/dev',
   // A stray `test.only` fails the run in CI rather than narrowing it (#390).
   forbidOnly: !!process.env.CI,
+  // Each test is named as it runs, as the prod check's are (#1450): CI's
+  // default, dot, names a failure only in a closing summary, which a job cut
+  // off at its time limit never prints.
+  reporter: [['list']],
   ...(build && { webServer: build.webServer, grepInvert: build.grepInvert }),
   use: {
     baseURL,
