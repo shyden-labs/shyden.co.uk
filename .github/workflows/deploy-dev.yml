@@ -294,7 +294,8 @@ jobs:
         # Screenshots alone: error-context.md carries the error, and a failed
         # API call's error lists the headers it sent, credentials among them.
         # GitHub masks a secret in this log, never inside an artifact.
-        if: failure()
+        # A job stopped at its time limit ends cancelled, not failed (#1495).
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dev-sanity-failure-${{ github.run_id }}-${{ github.run_attempt }}
