@@ -12,8 +12,8 @@
     "back": "Privacy"
   },
   {
-    "id": "Terakhir diperbarui 27 Desember 2026.",
-    "back": "Last updated December 27, 2026."
+    "id": "Terakhir diperbarui 28 Desember 2026.",
+    "back": "Last updated December 28, 2026."
   },
   {
     "id": "Singkatnya",
@@ -108,8 +108,8 @@
     "back": "Anyone who has that private link can read the entire conversation and reply to it, so don't share the link with anyone else."
   },
   {
-    "id": "Situs dan ShyDesk berjalan di Cloudflare, yang menyimpan laporan, hitungan, dan percakapan dukungan. Data ShyDesk disimpan di wilayah Asia-Pasifik Cloudflare. Cloudflare menangani setiap permintaan ke keduanya dan menyimpan catatannya sendiri tentang permintaan tersebut, berdasarkan kebijakan privasi Cloudflare. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan selama 3 hari.",
-    "back": "Both the site and ShyDesk run on Cloudflare, which stores reports, counts, and support conversations. ShyDesk data is stored in Cloudflare's Asia-Pacific region. Cloudflare handles each request to both sites and keeps its own logs of those requests, in accordance with Cloudflare's privacy policy. ShyDesk's own request logs, which include your internet address, browser, and approximate location, are retained for three days."
+    "id": "Situs dan ShyDesk berjalan di Cloudflare, yang menyimpan laporan, hitungan, dan percakapan dukungan. Data ShyDesk disimpan di wilayah Asia-Pasifik Cloudflare. Cloudflare menangani setiap permintaan ke keduanya dan menyimpan catatannya sendiri tentang permintaan tersebut, berdasarkan kebijakan privasi Cloudflare. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan paling lama 7 hari.",
+    "back": "Both the site and ShyDesk run on Cloudflare, which stores reports, counts, and support conversations. ShyDesk data is stored in Cloudflare's Asia-Pacific region. Cloudflare handles each request to both sites and keeps its own logs of those requests, in accordance with Cloudflare's privacy policy. ShyDesk's own request logs, which include your internet address, browser, and approximate location, are retained for a maximum of 7 days."
   },
   {
     "id": "Beberapa pilihan disimpan di peramban Anda, di perangkat Anda, dan tidak pernah dikirim ke mana pun: tema terang atau gelap, dan pada Pembuat Kelompok Kelas, apakah petunjuknya terbuka dan apakah suara aktif. Menghapus data situs ini di peramban Anda akan menghapus pilihan tersebut.",
