@@ -235,8 +235,17 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
  * the content layer, the dev server and the version strings changed.
  * Re-read on 7.5.2 (2026-12-19, #1419): compared whole again; dist/assets
  * and dist/core/config are 7.5.1's byte for byte, on internal-helpers 0.14.0.
+ * Re-read on 7.5.3 (2026-12-29, Dependabot #1497, #1510): build/remote.js is
+ * 7.5.2's byte for byte and still the only importer. generate.js only adds
+ * deleteUnreferencedImages, which removes emitted files nothing referenced
+ * and loads nothing remote; internal.js names its static-image condition
+ * generatesStaticImage, unchanged, and records an image it does not generate
+ * as referenced; config.js only resolves the root through realpath. The
+ * image domains/remotePatterns schema is unchanged. internal-helpers moved to
+ * 0.14.1: remote.js (isRemoteAllowed) is 0.14.0's byte for byte; only
+ * collections.d.ts and the version changed.
  */
-const ASTRO_READ = '7.5.2';
+const ASTRO_READ = '7.5.3';
 
 describe('the path into http-cache-semantics is the one #457 read', () => {
   it('only astro depends on http-cache-semantics', () => {
