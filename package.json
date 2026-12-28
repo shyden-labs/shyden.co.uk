@@ -73,7 +73,7 @@
     "@scarf/scarf@1.4.0": false,
     "esbuild@0.28.2": false,
     "fsevents@2.3.3": true,
-    "workerd@1.20261216.1": false
+    "workerd@1.20261217.1": false
   },
   "scarfSettings": {
     "enabled": false
