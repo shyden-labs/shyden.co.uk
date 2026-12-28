@@ -85,9 +85,13 @@ export type SampleCache = ((name: string) => AudioBuffer | null) & {
 
 /**
  * A recording by name, if it is decoded RIGHT NOW, else null, so a call
- * never waits. A miss starts that recording's decode, once, so a later note
- * finds it ready. A failed fetch or a browser that cannot decode AAC leaves
- * it null for good: deal-audio then plays its tone. Never throws.
+ * never waits. `warm()` starts every recording's decode as soon as sound is
+ * wanted, so the first deal of a visit finds them ready (#1502: decoding on
+ * first use landed too late for that note, and the first deal played its
+ * stand-in tones). A miss before then starts that recording's decode too.
+ * Each recording is decoded once, however often it is warmed or asked for.
+ * A failed fetch or a browser that cannot decode AAC leaves it null for
+ * good: deal-audio then plays its tone. Never throws.
  */
 export function createSampleCache(deps: {
   urls: Readonly<Record<string, string>>;
@@ -96,25 +100,29 @@ export function createSampleCache(deps: {
 }): SampleCache {
   const decoded = new Map<string, AudioBuffer>();
   const attempted = new Set<string>();
+  const startDecode = (name: string): void => {
+    const url = deps.urls[name];
+    if (!url || attempted.has(name)) return;
+    attempted.add(name);
+    void (async () => {
+      try {
+        const bytes = await deps.bytes(url);
+        if (!bytes) return;
+        // decodeAudioData detaches what it is given: hand it a copy.
+        decoded.set(name, await deps.decode(bytes.slice(0)));
+      } catch {
+        // No AAC, or a broken file: this name stays on its tone.
+      }
+    })();
+  };
   const sample = (name: string): AudioBuffer | null => {
     const ready = decoded.get(name);
     if (ready) return ready;
-    const url = deps.urls[name];
-    if (url && !attempted.has(name)) {
-      attempted.add(name);
-      void (async () => {
-        try {
-          const bytes = await deps.bytes(url);
-          if (!bytes) return;
-          // decodeAudioData detaches what it is given: hand it a copy.
-          decoded.set(name, await deps.decode(bytes.slice(0)));
-        } catch {
-          // No AAC, or a broken file: this name stays on its tone.
-        }
-      })();
-    }
+    startDecode(name);
     return null;
   };
-  // Stub for #1502's red tests: decodes nothing yet.
-  return Object.assign(sample, { warm: (): void => undefined });
+  const warm = (): void => {
+    for (const name of Object.keys(deps.urls)) startDecode(name);
+  };
+  return Object.assign(sample, { warm });
 }
