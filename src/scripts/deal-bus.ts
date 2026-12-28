@@ -78,6 +78,11 @@ export function createDealBus(
   };
 }
 
+/** A recording by name, and `warm()` to decode them all ahead of use. */
+export type SampleCache = ((name: string) => AudioBuffer | null) & {
+  warm: () => void;
+};
+
 /**
  * A recording by name, if it is decoded RIGHT NOW, else null, so a call
  * never waits. A miss starts that recording's decode, once, so a later note
@@ -88,10 +93,10 @@ export function createSampleCache(deps: {
   urls: Readonly<Record<string, string>>;
   bytes: (url: string) => Promise<ArrayBuffer | null>;
   decode: (bytes: ArrayBuffer) => Promise<AudioBuffer>;
-}): (name: string) => AudioBuffer | null {
+}): SampleCache {
   const decoded = new Map<string, AudioBuffer>();
   const attempted = new Set<string>();
-  return (name) => {
+  const sample = (name: string): AudioBuffer | null => {
     const ready = decoded.get(name);
     if (ready) return ready;
     const url = deps.urls[name];
@@ -110,4 +115,6 @@ export function createSampleCache(deps: {
     }
     return null;
   };
+  // Stub for #1502's red tests: decodes nothing yet.
+  return Object.assign(sample, { warm: (): void => undefined });
 }
