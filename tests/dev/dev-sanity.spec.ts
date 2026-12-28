@@ -32,6 +32,9 @@ import { eachWidth } from '../each-width';
 // those, the raw fetch that must reach the deployed gate.
 const BASE = process.env.WEB_BASE_URL ?? 'https://dev.shyden.co.uk';
 
+/** The ticket page dev ShyDesk is configured to link to for this product. */
+const DEV_TICKET_SITE = 'https://dev.shyden.co.uk';
+
 test('dev homepage loads behind the DEV pass', async ({ page }) => {
   const res = await page.goto('/');
   expect(res?.status()).toBe(200);
@@ -263,7 +266,15 @@ test(
       .getByRole('link', { name: 'Private link', exact: true })
       .getAttribute('href');
     expect(link).toMatch(/\/support\/ticket\/?#t=/);
-    await page.goto(new URL(link ?? '', page.url()).toString());
+    // Dev ShyDesk builds the link from its configured ticket page for this
+    // product, never from the page's origin (OWASP: a link built from a
+    // request's host can be poisoned), so it names dev.shyden.co.uk even when
+    // this check runs on the dev Worker's own address. The ticket is opened at
+    // that path on the site under test, which is dev.shyden.co.uk itself once
+    // the front door moves it onto the Worker (#1450, shyden-labs/shydesk#403).
+    const ticket = new URL(link ?? '', page.url());
+    expect(ticket.origin).toBe(DEV_TICKET_SITE);
+    await page.goto(`${ticket.pathname}${ticket.search}${ticket.hash}`);
     await expect(page.locator('shydesk-support').getByText(words)).toBeVisible({
       timeout: 30_000,
     });
