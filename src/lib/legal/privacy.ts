@@ -38,7 +38,7 @@ export const PRIVACY_EN: LegalDocument = {
   title: 'Privacy — Shyden',
   description: 'What shyden.co.uk keeps about visitors, why, and for how long.',
   heading: 'Privacy',
-  updated: 'Last updated 27 December 2026.',
+  updated: 'Last updated 28 December 2026.',
   lead: [
     {
       kind: 'p',
@@ -141,7 +141,7 @@ export const PRIVACY_EN: LegalDocument = {
               text: "Cloudflare's privacy policy",
               href: 'https://www.cloudflare.com/privacypolicy/',
             },
-            ". ShyDesk's own request records, which include your internet address, your browser and an approximate location, are kept for 3 days.",
+            ". ShyDesk's own request records, which include your internet address, your browser and an approximate location, are kept for up to 7 days.",
           ],
         },
       ],
@@ -224,7 +224,7 @@ export const PRIVACY_ID: LegalDocument = {
   description:
     'Apa yang disimpan shyden.co.uk tentang pengunjung, mengapa, dan berapa lama.',
   heading: 'Privasi',
-  updated: 'Terakhir diperbarui 27 Desember 2026.',
+  updated: 'Terakhir diperbarui 28 Desember 2026.',
   lead: [
     {
       kind: 'p',
@@ -327,7 +327,7 @@ export const PRIVACY_ID: LegalDocument = {
               text: 'kebijakan privasi Cloudflare',
               href: 'https://www.cloudflare.com/privacypolicy/',
             },
-            '. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan selama 3 hari.',
+            '. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan paling lama 7 hari.',
           ],
         },
       ],
