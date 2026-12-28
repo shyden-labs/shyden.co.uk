@@ -149,21 +149,23 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
     ).toEqual([]);
   });
 
-  it('keeps http-cache-semantics pinned to 4.2.0, so a refresh cannot read as a fix', () => {
-    // 4.3.0 sits outside the advisory's <= 4.2.0 range with the same
-    // max-stale code, so pulling it would mark alert 13 fixed over an
-    // unchanged bug. A real fix, if one ships, lifts this pin in its own ticket.
+  it('keeps http-cache-semantics pinned to 4.3.0, which still ships the ungated max-stale branch', () => {
+    // 4.2.0 was held so a refresh could not mark alert 13 fixed over the
+    // unchanged max-stale code (#457). GitHub withdrew that alert, and 4.3.0
+    // is the real fix for GHSA-f27v-pv5m-c5g6 (Vary wildcard, high, alert 43),
+    // so the pin moves to it (#1506). Its max-stale branch is still ungated,
+    // so the config guard above still stands.
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
       overrides?: Record<string, string>;
     };
     const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
       packages: Record<string, { version?: string }>;
     };
-    expect(manifest.overrides?.['http-cache-semantics'], '#457').toBe('4.2.0');
+    expect(manifest.overrides?.['http-cache-semantics'], '#1506').toBe('4.3.0');
     expect(
       lock.packages['node_modules/http-cache-semantics']?.version,
-      '#457',
-    ).toBe('4.2.0');
+      '#1506',
+    ).toBe('4.3.0');
     expect(maxStaleBranch(readFileSync(CACHE, 'utf8'))).toBe('ungated');
   });
 });
