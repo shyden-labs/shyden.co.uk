@@ -34,13 +34,15 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
 <style is:global>
   /*
    * The piece's space is reserved before its script runs, so nothing below
-   * it moves when it changes from loading to its message (#1504). 3em is
-   * ShyDesk's measured height for its status lines (shydesk#463,
-   * docs/embedding.md "Reserve its space"; web.dev, Optimize CLS).
+   * it moves when it changes from loading to its message (#1504; web.dev,
+   * Optimize CLS; shydesk docs/embedding.md "Reserve its space"). 3.2em is
+   * two lines at the piece's 1.6 line-height (25.6px at 16px): the message
+   * takes two lines at 320px in id, vi and th, 51px on CI run 52398544178,
+   * so ShyDesk's 3em, measured at a 1.5 line-height, is 3px short here.
    */
   shydesk-support {
     display: block;
-    min-height: 3em;
+    min-height: 3.2em;
     --shydesk-font: var(--font-body);
     --shydesk-text: var(--ink);
     --shydesk-background: var(--surface);
