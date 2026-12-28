@@ -3,7 +3,7 @@ import { PRIVACY_EN, PRIVACY_ID } from '../../src/lib/legal/privacy';
 import { typeInto } from '../real-typing';
 import { chooseOption } from '../real-select';
 import { supportTestAddress } from './support-address';
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { makeGroups } from '../make-groups';
 import {
   LOCALES,
@@ -24,6 +24,11 @@ import { expectNotFoundServed } from '../not-found-served';
 import { atLeast44Soft, expectNoScrollSoft } from '../viewport';
 import { contrastRatio } from '../e2e/helpers';
 import { eachWidth } from '../each-width';
+import {
+  PIECE_BANDS,
+  readyPieceHeights,
+  recordPieceHeights,
+} from '../piece-heights';
 
 // Runs against the REAL deployed dev site behind the DEV pass (#1262 AC2).
 // baseURL + the pass header are supplied by playwright.dev.config.ts (env-driven).
@@ -225,7 +230,8 @@ test(
     // wait no room. Measured on Chromium in deploy-dev run 44885513312: sent
     // at 30.4 s, thread shown at 32.9 s. Each stage's time is printed per
     // engine, so a slower engine names the stage it spent.
-    test.setTimeout(90_000);
+    // The ticket's heights add eight more visits (#1511).
+    test.setTimeout(180_000);
     const started = Date.now();
     const engine = testInfo.project.name;
     const stage = (name: string) =>
@@ -233,6 +239,7 @@ test(
         `[support journey ${engine}] ${name} at ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
       );
     const words = `Support page check ${engine} ${started}`;
+    await recordPieceHeights(page);
     await page.goto('/support');
     const form = page.locator('shydesk-support');
     await typeInto(
@@ -263,11 +270,15 @@ test(
       .getByRole('link', { name: 'Private link', exact: true })
       .getAttribute('href');
     expect(link).toMatch(/\/support\/ticket\/?#t=/);
-    await page.goto(new URL(link ?? '', page.url()).toString());
+    const thread = new URL(link ?? '', page.url()).toString();
+    await page.goto(thread);
     await expect(page.locator('shydesk-support').getByText(words)).toBeVisible({
       timeout: 30_000,
     });
     stage('thread shown');
+    // The ticket page's piece holds one height to its ready thread (#1511).
+    await expectOneHeightToReady(page, thread, engine, 'the ticket page');
+    stage('ticket heights read');
   },
 );
 
@@ -277,6 +288,40 @@ test(
 // by the English, so a reworded label is not a failure here; each must differ
 // from its English, so a list of English cannot pass. The words are held back
 // until the loading line is read, because on a fast line it is gone first.
+
+/**
+ * The piece holds ONE height from its first paint to its ready form (#1511),
+ * at the narrowest width of each band and in both themes, so nothing below it
+ * moves when the form appears. Each height list is printed with its engine,
+ * page, width and theme: those prints are AC1's measurements, the figures
+ * `ShydeskPiece.astro` reserves.
+ */
+const expectOneHeightToReady = async (
+  page: Page,
+  path: string,
+  engine: string,
+  // What the prints and failures call the page: a ticket's address holds
+  // its private token, which a public CI log must never show.
+  label = path,
+): Promise<void> => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await eachWidth(page, PIECE_BANDS, async (took) => {
+      // A blank page first, so a ticket's address, which differs from the
+      // page already open only after its #, still opens a new document.
+      await page.goto('about:blank');
+      await page.goto(path);
+      const heights = await readyPieceHeights(page);
+      process.stdout.write(
+        `[piece heights ${engine}] ${label} at ${took.width}px, ${colorScheme}: ${JSON.stringify(heights)}\n`,
+      );
+      expect
+        .soft(heights, `${label} at ${took.width}px, ${colorScheme}`)
+        .toHaveLength(1);
+    });
+  }
+};
+
 const FORM_FIELDS = ['Subject', 'Message', 'Photos and videos'];
 
 /**
@@ -302,8 +347,9 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
           'dev ShyDesk accepts https://dev.shyden.co.uk alone as an origin, so a preview of the build cannot draw its form',
       },
     },
-    async ({ page }) => {
-      test.setTimeout(60_000);
+    async ({ page }, testInfo) => {
+      test.setTimeout(180_000);
+      await recordPieceHeights(page);
       let release = () => {};
       const loadingRead = new Promise<void>((done) => (release = done));
       await page.route(/\/embed-text\//, async (route) => {
@@ -346,6 +392,11 @@ for (const locale of LOCALES.filter((l) => l !== 'en'))
           `the Send button, named in ${locale}`,
         )
         .toBeEnabled({ timeout: 20_000 });
+      await expectOneHeightToReady(
+        page,
+        localisePath('/support', locale),
+        testInfo.project.name,
+      );
     },
   );
 
@@ -364,8 +415,9 @@ test(
         'dev ShyDesk accepts https://dev.shyden.co.uk alone as an origin, so a preview of the build cannot draw its form',
     },
   },
-  async ({ page }) => {
-    test.setTimeout(60_000);
+  async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await recordPieceHeights(page);
     const form = page.locator('shydesk-support');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
@@ -417,6 +469,7 @@ test(
             .toBeGreaterThanOrEqual(4.5);
       });
     }
+    await expectOneHeightToReady(page, '/support', testInfo.project.name);
   },
 );
 
