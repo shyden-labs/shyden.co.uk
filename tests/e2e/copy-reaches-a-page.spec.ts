@@ -1,3 +1,4 @@
+import { BUILT_SITE } from '../built-site';
 import { test, expect } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +33,7 @@ import { dissolvedIn } from '../dissolved-company';
  * string reaches a page"; it could only measure mention. See #99.
  *
  * Here rather than in `tests/unit/`, for one reason: `playwright.config.ts`
- * runs `npm run build` before every run, so `dist/` is guaranteed FRESH. A
+ * runs `npm run build` before every run, so the built site (`BUILT_SITE`) is guaranteed FRESH. A
  * unit test would read whatever build happened to be on disk, and a check that
  * passes against a stale artefact is the same defect wearing different
  * clothes.
@@ -71,12 +72,12 @@ interface Corpus {
 let corpus: Corpus | undefined;
 
 /**
- * The whole of `dist/`, read when a test first asks and kept for the rest.
+ * The whole of the built site (`BUILT_SITE`), read when a test first asks and kept for the rest.
  *
  * Not one locale's directory: that was the first version and it was wrong. `src/pages/404.astro` is deliberately bilingual --
  * Cloudflare Pages serves that one file for ANY unknown path, so answering in
  * both languages is the only thing correct regardless of how the host
- * resolves a miss. Grouping by directory filed `dist/404.html` under English
+ * resolves a miss. Grouping by directory filed the built 404 page under English
  * alone, so the Indonesian copy inside it was invisible while checking `id`,
  * and the guard invented a defect that did not exist. The claim being tested
  * is "every string reaches A PAGE"; scoping the search per directory quietly
@@ -86,13 +87,13 @@ let corpus: Corpus | undefined;
  * COLLECTS, and `scripts/test-e2e.mjs` lists the suite before its web server
  * has built anything, so a module-scope walk made listing the suite depend on
  * a build already being there: on a fresh checkout every filtered run passed
- * its tests and then exited 1 on `ENOENT: scandir 'dist'`.
+ * its tests and then exited 1 on `ENOENT: scandir of the built site`.
  * Kept once read because five locale tests share one corpus.
  */
 const builtCorpus = (): Corpus => {
   if (corpus) return corpus;
-  const raw = filesUnder('dist', (path) => /\.html$/.test(path)).map((path) =>
-    readFileSync(path, 'utf8'),
+  const raw = filesUnder(BUILT_SITE, (path) => /\.html$/.test(path)).map(
+    (path) => readFileSync(path, 'utf8'),
   );
   corpus = {
     pages: raw.length,
@@ -111,7 +112,7 @@ const builtCorpus = (): Corpus => {
   return corpus;
 };
 
-const PAGE_404 = 'dist/404.html';
+const PAGE_404 = `${BUILT_SITE}/404.html`;
 
 /**
  * The 404's own text, type-aheads removed: each translated block carries a
@@ -331,14 +332,14 @@ test.describe('every site string reaches a built page', () => {
 /**
  * #370. Shyden Ltd is dissolved (operator, 2026-09-27), so no built page may
  * name it: not in visible text, not in a `<title>`, not in a meta tag. Read
- * from the raw HTML, which holds all three, and derived from `dist/` rather
+ * from the raw HTML, which holds all three, and derived from the built site (`BUILT_SITE`) rather
  * than listed, so a page added later is covered the day it is built.
  */
 test.describe('no built page names the dissolved company (#370)', () => {
   // Decoded first: raw HTML serves the old registration line as
   // `England &amp; Wales`, and the forms are written as a reader sees them.
   const read = () =>
-    filesUnder('dist', (path) => /\.html$/.test(path)).map((path) => {
+    filesUnder(BUILT_SITE, (path) => /\.html$/.test(path)).map((path) => {
       const html = readFileSync(path, 'utf8');
       return { path, html, text: renderedText(html) };
     });
@@ -373,11 +374,13 @@ test.describe('no built page names the dissolved company (#370)', () => {
     // walk that comes back one short, or with one extra, fails by name.
     expect(pages.map(({ path }) => path).sort()).toEqual(
       [
-        ...deployedRoutes().map(({ path }) => join('dist', path, 'index.html')),
-        ...docsPaths().map((path) => join('dist', path, 'index.html')),
-        ...ticketPaths().map((path) => join('dist', path, 'index.html')),
-        ...privacyPaths().map((path) => join('dist', path, 'index.html')),
-        join('dist', '404.html'),
+        ...deployedRoutes().map(({ path }) =>
+          join(BUILT_SITE, path, 'index.html'),
+        ),
+        ...docsPaths().map((path) => join(BUILT_SITE, path, 'index.html')),
+        ...ticketPaths().map((path) => join(BUILT_SITE, path, 'index.html')),
+        ...privacyPaths().map((path) => join(BUILT_SITE, path, 'index.html')),
+        join(BUILT_SITE, '404.html'),
       ].sort(),
     );
   });

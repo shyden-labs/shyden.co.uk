@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
 import type { JSONReport } from '@playwright/test/reporter';
 import {
   repoFolder,
@@ -14,22 +15,45 @@ import {
  * (`tests/e2e` for the desktop browsers, `tests` for the phone), so each id
  * is made relative to the repository (playwright-devices' `repoFolder`,
  * shyden-labs/playwright-devices#85): one test, one id, in every listing.
- * It starts a process, so only the integration suite calls it.
+ * A project whose `testDir` is outside its config's folder is listed through
+ * `..` (the dev config's private-docs projects, #1419), so the path is then
+ * written plainly.
+ * It starts a process, so only the integration suite calls it. `env` is added
+ * to this process's own.
  */
-export function listedTargets(config: string): Map<string, TargetTests> {
+export function listedTargets(
+  config: string,
+  env: Record<string, string> = {},
+): Map<string, TargetTests> {
   const run = spawnSync(
     'npx',
     ['playwright', 'test', '-c', config, '--list', '--reporter=json'],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, ...env },
+    },
   );
   if (run.status !== 0)
     throw new Error(
       `playwright --list -c ${config} exited ${run.status}:\n${run.stderr}${run.stdout.slice(0, 2000)}`,
     );
   const report = JSON.parse(run.stdout) as JSONReport;
-  return testsByTarget(
+  const targets = testsByTarget(
     report,
     '',
     repoFolder(process.cwd(), report.config.rootDir),
   );
+  return new Map(
+    [...targets].map(([name, { tests }]) => [
+      name,
+      { tests: tests.map((test) => ({ ...test, id: plainId(test.id) })) },
+    ]),
+  );
+}
+
+/** A test's id with its file's path free of `..`. */
+function plainId(id: string): string {
+  const [file = '', ...titles] = id.split(' › ');
+  return [posix.normalize(file), ...titles].join(' › ');
 }

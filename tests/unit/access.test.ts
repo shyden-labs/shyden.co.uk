@@ -5,8 +5,8 @@ import {
   forgetAccessKeys,
   privatePath,
   verifyAccessJwt,
-} from '../../functions/_lib/access.js';
-import { onRequest } from '../../functions/_middleware.js';
+} from '../../src/lib/edge/access.js';
+import { runGate } from '../../src/lib/edge/gate.ts';
 
 /**
  * #781. Production's private paths need a Cloudflare Access sign-in, and the
@@ -102,6 +102,15 @@ describe('privatePath: which paths production keeps for signed-in people', () =>
     '/api/report/%68ealth',
     '//api/report//health',
     '/API/Report/Health',
+    // Encoded more than once (#1419 security review): a later decoder must
+    // never meet a private path the gate read as public.
+    '/api/report/%2568ealth',
+    '/api/docs/%2570rivate/',
+    '/api/report/%252568ealth',
+    '/api/docs/%25252570rivate/',
+    '/api/report/%25%32%35%36%38ealth',
+    // Still changing after five decodes: private, whatever it would become.
+    '/x%252525252525252541',
   ])('%s is private', (path) => {
     expect(privatePath(path)).toBe(true);
   });
@@ -244,7 +253,7 @@ describe('the middleware on production', () => {
     headers: Record<string, string> = {},
     env: Record<string, string> = ENV,
   ) =>
-    onRequest({
+    runGate({
       request: new Request(`https://shyden.co.uk${path}`, { headers }),
       env,
       next,

@@ -6,7 +6,7 @@
  * docs/superpowers/specs/2026-08-08-real-device-test-harness-design.md,
  * section 7 ("Parallelism"), for the shape this implements:
  *
- *   build once -> serve dist on 0.0.0.0:4321 -> desktop   (3 engines)    N workers
+ *   build once -> serve the build on 0.0.0.0:4321 -> desktop   (3 engines)    N workers
  *                                                (in a Linux container, #1027)
  *                                             -> android   (real Chrome)  1 worker
  *                                             -> ios       (real Safari)  1 session
@@ -51,6 +51,7 @@
  *  - Cleanup (preview server, adb tunnels)
  *    always runs, via `finally` and a signal handler -- see `cleanup()`.
  */
+import { BUILT_SITE } from '../tests/built-site.ts';
 import { itemAt } from '../src/lib/item-at.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { desktopContainerArgv, desktopImage } from './desktop-container.mjs';
@@ -795,7 +796,7 @@ async function startDashboard() {
  * Refuses unless `url` answers with exactly the bytes of `builtFile`. This
  * checked for a `/_astro/` reference once, which every build carries, so an
  * older build left serving on the port passed as this run's (#390). `astro
- * preview` serves `dist/` verbatim (measured: 58,854 characters, equal).
+ * preview` serves the built pages verbatim (measured: 58,854 characters, equal).
  *
  * @param {string} url
  * @param {string} builtFile
@@ -2007,7 +2008,7 @@ async function main() {
     // measure the wrong bytes.
     await confirmServesBuild(
       `http://localhost:${PORT}/classroom-groups`,
-      path.join(ROOT, 'dist', 'classroom-groups', 'index.html'),
+      path.join(ROOT, BUILT_SITE, 'classroom-groups', 'index.html'),
     );
     process.stdout.write(
       '==> Confirmed: the shared server serves the page this run just built, byte for byte.\n',

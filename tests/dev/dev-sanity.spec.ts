@@ -32,6 +32,9 @@ import { eachWidth } from '../each-width';
 // those, the raw fetch that must reach the deployed gate.
 const BASE = process.env.WEB_BASE_URL ?? 'https://dev.shyden.co.uk';
 
+/** The ticket page dev ShyDesk is configured to link to for this product. */
+const DEV_TICKET_SITE = 'https://dev.shyden.co.uk';
+
 test('dev homepage loads behind the DEV pass', async ({ page }) => {
   const res = await page.goto('/');
   expect(res?.status()).toBe(200);
@@ -101,7 +104,7 @@ test.describe('every locale the site claims to serve is deployed', () => {
         await expect(page.locator('h1')).not.toHaveText(englishHeading);
       }
 
-      // #102. `dev-verified` proved the marker was BUILT and that wrangler did
+      // #102. `dev-verified` proved the marker was BUILT and that the deploy did
       // not error -- not that the deployed site serves it. Asserted on THIS
       // page load rather than in a loop of its own, so full locale x page
       // coverage costs no extra navigation.
@@ -129,7 +132,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the functions suite proves functions/_middleware.js serves this robots.txt before the merge (#394); only the deployed site proves dev.shyden.co.uk itself serves it',
+        'the functions suite proves src/lib/edge/gate.ts serves this robots.txt before the merge (#394); only the deployed site proves dev.shyden.co.uk itself serves it',
     },
   },
   async ({ request }) => {
@@ -263,7 +266,15 @@ test(
       .getByRole('link', { name: 'Private link', exact: true })
       .getAttribute('href');
     expect(link).toMatch(/\/support\/ticket\/?#t=/);
-    await page.goto(new URL(link ?? '', page.url()).toString());
+    // Dev ShyDesk builds the link from its configured ticket page for this
+    // product, never from the page's origin (OWASP: a link built from a
+    // request's host can be poisoned), so it names dev.shyden.co.uk even when
+    // this check runs on the dev Worker's own address. The ticket is opened at
+    // that path on the site under test, which is dev.shyden.co.uk itself once
+    // the front door moves it onto the Worker (#1450, shyden-labs/shydesk#403).
+    const ticket = new URL(link ?? '', page.url());
+    expect(ticket.origin).toBe(DEV_TICKET_SITE);
+    await page.goto(`${ticket.pathname}${ticket.search}${ticket.hash}`);
     await expect(page.locator('shydesk-support').getByText(words)).toBeVisible({
       timeout: 30_000,
     });
@@ -427,7 +438,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the functions suite proves the DEV pass gate, functions/_middleware.js, before the merge (#394, #1262); only the deployed site proves dev.shyden.co.uk itself is gated',
+        'the functions suite proves the DEV pass gate, src/lib/edge/gate.ts, before the merge (#394, #1262); only the deployed site proves dev.shyden.co.uk itself is gated',
     },
   },
   async () => {
@@ -460,7 +471,7 @@ for (const [from, to] of LEGACY_REDIRECTS)
       annotation: {
         type: 'deployed-only',
         description:
-          'the functions suite proves the redirect, functions/_middleware.js, before the merge (#394); only the deployed site proves dev.shyden.co.uk itself answers it',
+          'the functions suite proves the redirect, src/lib/edge/gate.ts, before the merge (#394); only the deployed site proves dev.shyden.co.uk itself answers it',
       },
     },
     async () => {
@@ -565,7 +576,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the report endpoint is a Pages Function with a D1 binding, and a preview of dist/ runs no Pages Function',
+        'the report endpoint needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ request }) => {
@@ -580,7 +591,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'the report endpoint is a Pages Function with a D1 binding, and a preview of dist/ runs no Pages Function',
+        'the report endpoint needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ page }) => {
@@ -616,7 +627,7 @@ test(
     annotation: {
       type: 'deployed-only',
       description:
-        'POST /api/report is a Pages Function, and a preview of dist/ runs no Pages Function',
+        'POST /api/report needs its migrated D1 database, which only the deployed site holds; a preview of the build has an empty local one',
     },
   },
   async ({ page }) => {

@@ -1,9 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { onRequest } from '../../functions/_middleware.js';
-import {
-  DEV_DOOR_HOST,
-  EMBED_AUDIENCES,
-} from '../../functions/_lib/dev-door.ts';
+import { runGate } from '../../src/lib/edge/gate.ts';
+import { DEV_DOOR_HOST, EMBED_AUDIENCES } from '../../src/lib/edge/dev-door.ts';
 import { PASS_COOKIE, SIGNIN_ORIGIN } from '../../scripts/dev-pass/door.ts';
 import { mintPass, type SigningKey } from '../../scripts/dev-pass/pass.ts';
 
@@ -48,7 +45,7 @@ async function ask(audience: string) {
     Math.floor(Date.now() / 1000),
   );
   const next = vi.fn(async () => new Response('page'));
-  const response = await onRequest({
+  const response = await runGate({
     request: new Request(
       `https://${DEV_DOOR_HOST}/__devpass/embed?${new URLSearchParams({ for: audience }).toString()}`,
       {

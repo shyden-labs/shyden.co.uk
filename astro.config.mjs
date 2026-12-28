@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import cloudflare from '@astrojs/cloudflare';
 
 // Task 3: `site` set for canonical/OG URL resolution.
 // Task 7: sitemap integration generates sitemap-index.xml at build time.
@@ -49,5 +50,11 @@ export default defineConfig({
       },
     }),
   ],
+  // The site runs as a Cloudflare Worker (#1419; Shyden, 2026-12-18): the
+  // adapter builds it, with `src/worker.ts` as its entry (cloudflare.config.ts).
+  // Images are optimised at build time, as before, so no Images binding; and
+  // no sessions, so no session KV binding.
+  adapter: cloudflare({ imageService: 'compile' }),
+  session: false,
   devToolbar: { enabled: false },
 });

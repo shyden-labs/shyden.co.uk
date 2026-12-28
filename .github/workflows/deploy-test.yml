@@ -4,7 +4,7 @@ name: Deploy to test (on a release tag)
 # .github/workflows/deploy-test.yml at b2f491c). Pushing a `vX.Y.Z` tag on a
 # `develop` commit (or a `main` one, for a Dependabot security release)
 # deploys that commit to TEST, test.shyden.co.uk, with no approval: TEST is
-# built exactly as production is, into its own Pages project
+# built exactly as production is, into its own Worker
 # (`shyden-site-test`) with its own reports database (`shyden-reports-test`),
 # both in the non-prod Cloudflare account (#981). A real browser then checks
 # TEST, and only then does the tag become a GitHub pre-release holding both
@@ -74,20 +74,17 @@ jobs:
         with:
           cache: npm
       - run: npm ci --ignore-scripts
+      # Production's defaults, in the test mode: the build records its mode,
+      # and with it the Worker and database cloudflare.config.ts gives test.
       - name: Build (prod defaults, exactly as production builds)
-        run: npm run build
+        run: npm run build -- --mode test
       - name: Guard — fail if a [[placeholder]] leaked into shipped text
-        run: node scripts/placeholders.mjs dist
-      - name: The test project runs the Workers date the functions suite tests
+        run: node scripts/placeholders.mjs .cloudflare/output/v1/workers/default/assets
+      - name: Deploy the build to the test Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/pages-runtime.mjs shyden-site-test
-      - name: Deploy dist/ to Cloudflare Pages (test project)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node_modules/.bin/wrangler pages deploy dist --project-name shyden-site-test --branch main
+        run: node_modules/.bin/cf deploy --prebuilt --mode test
 
   # The after-deploy smoke (global rule 2026-11-30): production's own smoke
   # and browser checks, pointed at TEST. TEST has no gate, so no credential.

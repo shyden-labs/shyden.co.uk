@@ -1,4 +1,5 @@
 import type { PlaywrightTestConfig } from '@playwright/test';
+import { BASE_URL as FUNCTIONS_BASE_URL } from './functions/local.mjs';
 
 /**
  * The deployed-site suites, run against a pull request's own build (#335).
@@ -68,3 +69,44 @@ export function onBuild(
     baseURL,
   };
 }
+
+/**
+ * The dev config's fragment (#1419): the dev build is gated by the Worker,
+ * so it is built and served as the functions suite serves it
+ * (`tests/functions/serve.mjs`: `astro build --mode dev`, its local reports
+ * database migrated, and a throwaway pass key the config's pass is signed
+ * with), with `buildEnv` added to the build's environment as `onBuild` adds
+ * it. `undefined` with the switch off.
+ */
+export function onDevBuild(
+  buildEnv: Record<string, string>,
+): OnBuild | undefined {
+  if (process.env.SANITY_ON_BUILD !== '1') return undefined;
+  return {
+    webServer: {
+      command: 'node tests/functions/serve.mjs',
+      url: `${FUNCTIONS_BASE_URL}/`,
+      env: buildEnv,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    },
+    grepInvert: /@deployed-only/,
+    baseURL: FUNCTIONS_BASE_URL,
+  };
+}
+
+/**
+ * The private API docs' page checks (#1419, Shyden's ruling 2026-12-19): the
+ * production Worker refuses `/api/docs/private/` without a Cloudflare Access
+ * sign-in, so the e2e suite's checks of that page run in the dev sanity run on
+ * a build (`onDevBuild`), on the build that
+ * serves it as dev serves it. `playwright.config.ts` leaves them out, and
+ * `playwright.dev.config.ts` runs them, by this one pattern, in one project
+ * per engine, named here.
+ */
+export const privateDocsProject = (engine: string): string =>
+  `${engine} private docs`;
+
+/** The tests {@link privateDocsProject} runs, by title. */
+export const PRIVATE_DOCS_TITLE = /\/api\/docs\/private\//;

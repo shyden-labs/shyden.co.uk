@@ -1,3 +1,4 @@
+import { BUILT_SITE } from '../built-site';
 import { itemAt } from '../../src/lib/item-at.ts';
 import { test, expect } from './fixtures';
 import { LOCALE_METADATA } from '../../src/lib/i18n/metadata';
@@ -35,12 +36,14 @@ test.describe('the sitemap', () => {
     // the sitemap left out would have been invisible to all of them (#390
     // F126). The 404, the API docs (#781) and the support ticket page, a
     // private link (#1032), are the pages deliberately left out. Read here,
-    // not at module scope: the web server rebuilds dist/ after this file loads.
-    const built = filesUnder('dist', (path) => /\.html$/.test(path))
-      .filter((path) => path !== 'dist/404.html')
-      .filter((path) => !path.startsWith('dist/api/docs/'))
-      .filter((path) => !path.startsWith('dist/support/ticket/'))
-      .map((path) => path.replace(/^dist/, '').replace(/\/?index\.html$/, ''));
+    // not at module scope: the web server rebuilds the built site  after this file loads.
+    const built = filesUnder(BUILT_SITE, (path) => /\.html$/.test(path))
+      .filter((path) => path !== `${BUILT_SITE}/404.html`)
+      .filter((path) => !path.startsWith(`${BUILT_SITE}/api/docs/`))
+      .filter((path) => !path.startsWith(`${BUILT_SITE}/support/ticket/`))
+      .map((path) =>
+        path.slice(BUILT_SITE.length).replace(/\/?index\.html$/, ''),
+      );
     expect(locs.sort()).toEqual(built.sort());
 
     // And every page in every locale is among them: a hand-written list of
@@ -110,14 +113,14 @@ test.describe('each API spec is served only inside its own page (#781)', () => {
   // the page the middleware gates. A spec imported by a script would land in
   // a public /_astro/ chunk instead, so every built file is read.
   for (const [spec, page] of [
-    ['openapi/report.yaml', 'dist/api/docs/index.html'],
-    ['openapi/report-health.yaml', 'dist/api/docs/private/index.html'],
+    ['openapi/report.yaml', `${BUILT_SITE}/api/docs/index.html`],
+    ['openapi/report-health.yaml', `${BUILT_SITE}/api/docs/private/index.html`],
   ] as const)
     test(`${spec} appears in ${page} and nowhere else`, () => {
       const said = (
         parse(readFileSync(spec, 'utf8')) as { info: { description: string } }
       ).info.description.slice(0, 40);
-      const built = filesUnder('dist', () => true);
+      const built = filesUnder(BUILT_SITE, () => true);
       const holding = built.filter((path) =>
         readFileSync(path, 'latin1').includes(said),
       );

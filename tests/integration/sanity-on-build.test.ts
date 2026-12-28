@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { relative } from 'node:path';
+import { ENGINES } from '../engines';
+import { privateDocsProject } from '../sanity-on-build';
 import { searched, specFilesUnder } from '../source-files';
 
 /**
@@ -23,8 +25,20 @@ import { searched, specFilesUnder } from '../source-files';
  */
 
 const CONFIGS = [
-  { config: 'playwright.dev.config.ts', testDir: 'tests/dev' },
-  { config: 'playwright.prod.config.ts', testDir: 'tests/prod' },
+  {
+    config: 'playwright.dev.config.ts',
+    testDir: 'tests/dev',
+    // The dev build is gated, so it is served with a throwaway pass key
+    // (#1419): this script builds the tree and previews it.
+    serves: ['node tests/functions/serve.mjs'],
+    url: /^http:\/\/127\.0\.0\.1:\d+/,
+  },
+  {
+    config: 'playwright.prod.config.ts',
+    testDir: 'tests/prod',
+    serves: ['npm run build', 'npm run preview'],
+    url: /^http:\/\/localhost:\d+/,
+  },
 ] as const;
 
 type SanityConfig = (typeof CONFIGS)[number]['config'];
@@ -152,7 +166,7 @@ const deployedOnlyTests = (): ListedTest[] =>
 
 describe.each(CONFIGS)(
   '$config with SANITY_ON_BUILD=1',
-  ({ config, testDir }) => {
+  ({ config, testDir, serves, url }) => {
     it('builds this tree and previews it, where a deploy run has no server', () => {
       expect(listing(config, false).webServer).toBeNull();
 
@@ -161,9 +175,8 @@ describe.each(CONFIGS)(
         server,
         'the switch must give the config a webServer',
       ).not.toBeNull();
-      expect(server?.command).toContain('npm run build');
-      expect(server?.command).toContain('npm run preview');
-      expect(server?.url).toMatch(/^http:\/\/localhost:\d+/);
+      for (const command of serves) expect(server?.command).toContain(command);
+      expect(server?.url).toMatch(url);
     });
 
     it(`runs at least one test from every spec file in ${testDir}`, () => {
@@ -206,8 +219,16 @@ describe('tests tagged @deployed-only', () => {
 
   it('are left out of the on-build run, and nothing else is', () => {
     const tagged = deployedOnlyTests();
+    // The private docs' page checks come from the e2e suite and join the
+    // on-build run alone, so they are counted apart (#1419);
+    // `group-tags.test.ts` holds which tests they are.
+    const privateDocs = new Set(
+      ENGINES.map(({ name }) => privateDocsProject(name)),
+    );
     const onBuild = new Set(
-      CONFIGS.flatMap(({ config }) => listing(config, true).tests).map(idOf),
+      CONFIGS.flatMap(({ config }) => listing(config, true).tests)
+        .filter(({ project }) => !privateDocs.has(project))
+        .map(idOf),
     );
     const leaked = tagged.map(idOf).filter((id) => onBuild.has(id));
 

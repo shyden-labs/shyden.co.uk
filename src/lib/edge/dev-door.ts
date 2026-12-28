@@ -1,8 +1,8 @@
 // dev.shyden.co.uk's door (#1262 AC2, shyden-labs/repo-template#207): every non-prod
 // host of this site is served only to a valid DEV pass. The rules are the shared
 // `handleDevDoor`; this file holds this door's own values and wires it to Pages.
-import { handleDevDoor } from '../../scripts/dev-pass/door.ts';
-import type { PublicKeys } from '../../scripts/dev-pass/pass.ts';
+import { handleDevDoor } from '../../../scripts/dev-pass/door.ts';
+import type { PublicKeys } from '../../../scripts/dev-pass/pass.ts';
 
 /** The door every pass for this site names as `aud`, on the dev host and its preview aliases alike. */
 export const DEV_DOOR_HOST = 'dev.shyden.co.uk';
@@ -39,7 +39,7 @@ export function passKeys(setting: string | undefined): PublicKeys {
 
 /**
  * The shared door adds a secret for a separate origin. Here the origin is this same
- * Pages Function's `next()`, which nothing outside can reach, so the header only
+ * gate's `next()`, which nothing outside can reach, so the header only
  * records that the door ran.
  */
 const CHECKED_HEADER = 'X-Dev-Door-Checked';

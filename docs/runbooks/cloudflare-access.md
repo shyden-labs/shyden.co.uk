@@ -9,7 +9,7 @@ Two layers hold the gate, and both must be in place:
 
 1. **Cloudflare Access**, in front of the site, asks for the sign-in and adds a
    signed token (`Cf-Access-Jwt-Assertion`) to each request it lets through.
-2. **The site** (`functions/_middleware.js`, `functions/_lib/access.js`)
+2. **The site** (`src/lib/edge/gate.ts`, `src/lib/edge/access.js`)
    checks that token itself on every private path, and answers 403 with no body
    without it. A path Access forgot to cover still refuses, and so does every
    private path until the two settings below exist: the gate fails closed.

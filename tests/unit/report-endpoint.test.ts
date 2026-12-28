@@ -19,7 +19,6 @@ import {
   storedOn,
   tableWith,
 } from '../report-fakes';
-import { codeWithoutComments } from './source-text';
 import {
   FORM,
   HEALTH,
@@ -514,29 +513,6 @@ describe('the health check', () => {
     expect(schemaMatches([])).toBe(false);
     // Same count, one name changed: a length check alone would pass it.
     expect(schemaMatches([...REPORT_COLUMNS.slice(1), 'status'])).toBe(false);
-  });
-});
-
-describe('the Pages Functions are plumbing only', () => {
-  it.each([
-    ['functions/api/report/index.js', 'handleReport'],
-    ['functions/api/report/health.js', 'reportHealth'],
-  ])('%s hands the request to %s', (file, handler) => {
-    const code = codeWithoutComments(file, readFileSync(file, 'utf8'));
-    expect(code).toMatch(
-      new RegExp(
-        `import \\{ ${handler} \\} from '\\.\\./\\.\\./\\.\\./src/lib/report'`,
-      ),
-    );
-    // The title promises the hand-off, so the export's whole body is
-    // pinned: an `onRequest` that imported the handler and answered
-    // anything else passed the bare `export const onRequest` match (#390).
-    expect(code).toMatch(
-      new RegExp(
-        `^export const onRequest = \\(\\{ request, env \\}\\) =>\\s+${handler}\\(request, env\\);$`,
-        'm',
-      ),
-    );
   });
 });
 

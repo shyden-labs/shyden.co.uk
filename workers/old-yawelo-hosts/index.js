@@ -4,7 +4,7 @@
  * 2026-11-18). Each old host answers 308 to the same path and query on its
  * new host: permanent, and a POST keeps its method and body (Shyden,
  * 2026-11-18, one code for every host). Deployed by hand:
- * `npx wrangler deploy` from this folder.
+ * `npx cf deploy` from this folder (cloudflare.config.ts, #1419).
  */
 
 /** Old host → its new origin. @type {Readonly<Record<string, string>>} */

@@ -1,26 +1,27 @@
 #!/usr/bin/env node
 /**
- * Build, reset the local D1, apply the real migration, then serve dist/ with
- * the real Functions (#97). Playwright's webServer runs this for every run,
- * never reusing a server, so each run and each mutation meets a fresh build
- * and a fresh database. The first test proves the binding and the migration.
+ * Build the site in the dev mode, reset the local D1, apply every migration,
+ * then serve the build with the real Worker on workerd through `astro
+ * preview` (#97; moved to `cf` in #1419: Astro's Cloudflare adapter, "Local
+ * preview"). Playwright's webServer runs this for every run, never reusing a
+ * server, so each run and each mutation meets a fresh build and a fresh
+ * database. The first test proves the binding and the migration.
  */
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
-import { nonEmpty } from '../../scripts/errors.mjs';
-import { testedCompatibilityDate } from '../../scripts/pages-runtime.mjs';
+import { LOCAL_SETTINGS_ENV } from '../../cloudflare.config.ts';
 import {
-  DATABASE_ID,
+  MODE,
   TEST_PASS_KEYS_ENV,
   PERSIST,
   PORT,
   SECRET,
-  d1,
+  migrate,
 } from './local.mjs';
 
 // This script is measured for coverage, and nothing it starts is (#913): the
-// build loads src/ through Vite (#914's), and wrangler is not our code. Node
-// fixed this process's coverage folder at startup, so only the children,
+// build loads src/ through Vite (#914's), and the preview is not our code.
+// Node fixed this process's coverage folder at startup, so only the children,
 // which inherit this environment, lose it. First, before any process starts
 // (`web-server-coverage.ts` holds it there).
 delete process.env.NODE_V8_COVERAGE;
@@ -38,67 +39,69 @@ function testPassKeys() {
 /**
  * @param {string} command
  * @param {string[]} args
+ * @param {Record<string, string>} [env] added to this process's own
  */
-const step = (command, args) => {
-  const run = spawnSync(command, args, { stdio: 'inherit' });
+const step = (command, args, env = {}) => {
+  const run = spawnSync(command, args, {
+    stdio: 'inherit',
+    env: { ...process.env, ...env },
+  });
   if (run.status !== 0) {
     console.error(`${command} ${args.join(' ')} exited ${run.status}`);
     process.exit(run.status ?? 1);
   }
 };
 
+/**
+ * The Worker's local settings and secrets, where the Cloudflare Vite plugin
+ * reads them (Astro's Cloudflare adapter docs: `.dev.vars` in the project
+ * root). Written for this run and removed when it ends; a file already there
+ * is someone's own, so the run stops rather than overwrite it.
+ */
+const DEV_VARS = '.dev.vars';
+if (existsSync(DEV_VARS)) {
+  console.error(
+    `${DEV_VARS} already exists: move it aside, the functions suite writes its own`,
+  );
+  process.exit(1);
+}
+const removeDevVars = () => rmSync(DEV_VARS, { force: true });
+/** The settings only this suite gives the Worker; the build declares them. */
+const LOCAL_SETTINGS = {
+  DEV_PASS_KEYS: testPassKeys(),
+  // #872: the limits on, at their defaults, so every report below runs
+  // the counting batch on real D1.
+  REPORT_LIMITS: 'on',
+};
+writeFileSync(
+  DEV_VARS,
+  Object.entries({ ...LOCAL_SETTINGS, REPORT_COUNTER_SECRET: SECRET })
+    .map(([name, value]) => `${name}=${value}\n`)
+    .join(''),
+);
+process.on('exit', removeDevVars);
+
 rmSync(PERSIST, { recursive: true, force: true });
-step('npm', ['run', 'build']);
-// Every migration, in order, read from the directory: a new one is applied
-// the day it is added (#872). nonEmpty fails the run on an empty read.
-for (const file of nonEmpty(
-  readdirSync('migrations')
-    .filter((name) => name.endsWith('.sql'))
-    .sort(),
-  'migrations',
-))
-  d1(['--file', `migrations/${file}`]);
+step('npx', ['astro', 'build', '--mode', MODE], {
+  [LOCAL_SETTINGS_ENV]: Object.keys(LOCAL_SETTINGS).join(','),
+});
+migrate();
 
 const server = spawn(
-  'npx',
-  [
-    'wrangler',
-    'pages',
-    'dev',
-    'dist',
-    '--ip',
-    '127.0.0.1',
-    '--port',
-    String(PORT),
-    '--compatibility-date',
-    // The date's one home is ./wrangler.toml, which each deploy also sets
-    // both Pages projects to (#907).
-    testedCompatibilityDate(),
-    '--d1',
-    `REPORTS=${DATABASE_ID}`,
-    '--persist-to',
-    PERSIST,
-    '--binding',
-    `DEV_PASS_KEYS=${testPassKeys()}`,
-    // #872: the limits on, at their defaults, so every report below runs
-    // the counting batch on real D1.
-    '--binding',
-    'REPORT_LIMITS=on',
-    '--binding',
-    `REPORT_COUNTER_SECRET=${SECRET}`,
-  ],
+  // `npm run preview` keeps it in the foreground, where Playwright owns it:
+  // Astro moves a preview it thinks an agent started to the background.
+  'npm',
+  ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(PORT)],
   {
     stdio: 'inherit',
-    // `pages dev` otherwise loads .env.local unasked, which on a developer's
-    // machine hands its secrets (the DeepL key) to the code under test.
-    // Naming an --env-file does not stop that; this switch does (measured,
-    // #97 Task 10: the startup banner then listed the gate's setting alone).
+    // The preview otherwise loads .env and .env.local unasked, which on a
+    // developer's machine hands its secrets (the DeepL key) to the code under
+    // test. The suite's values come from .dev.vars alone.
     //
-    // The tests reach D1 through this server's own D1 object, on miniflare's
-    // local explorer (`query` in local.mjs, #737). wrangler turns it on by
-    // default; saying so here keeps it on if that default changes. Were
-    // wrangler to drop the explorer, the first query would fail in the
-    // server's own words, never quietly fall back to a second process.
+    // The tests reach D1 through this server's own D1 object, on the local
+    // explorer (`query` in local.mjs, #737). Saying so here keeps it on if
+    // that default changes; were it dropped, the first query would fail in
+    // the server's own words, never quietly fall back to a second process.
     env: {
       ...process.env,
       CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',

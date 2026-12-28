@@ -1,13 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nonEmpty } from '../source-files';
@@ -56,14 +49,14 @@ describe('the deploy pipeline runs what it claims to', () => {
   // A step's script as the runner runs it: bash with -eo pipefail and no
   // profile, given only the env named here and a RUNNER_TEMP of its own.
   // `https_proxy` points at a closed port, so a script that reaches for the
-  // network fails on the spot rather than calling Cloudflare. Given
-  // `cloudflare`, a stand-in `curl` ahead on PATH answers the Pages API with
-  // it instead: the deployments list for a URL naming them, the project for
-  // any other (#406).
+  // network fails on the spot rather than calling Cloudflare. And
+  // `cloudflareApi`, the base URL of a stand-in Cloudflare API (see
+  // `standIn` below), is handed to the script as CLOUDFLARE_API_BASE, which
+  // scripts/worker-deployments.mjs reads in place of the real one (#1419).
   const runStep = (
     step: RollbackStep,
     env: Record<string, string>,
-    cloudflare?: { project: unknown; deployments: unknown },
+    cloudflareApi?: string,
   ) => {
     const script = String(step.run ?? '');
     expect(script, `${step.name} runs no script`).not.toBe('');
@@ -73,36 +66,6 @@ describe('the deploy pipeline runs what it claims to', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rollback-step-'));
     const outputs = join(dir, 'outputs');
     writeFileSync(outputs, '');
-    const bin = join(dir, 'bin');
-    // Apart from RUNNER_TEMP's own files: the step writes its answers to
-    // `$RUNNER_TEMP/project.json`, and a shell redirect empties that file
-    // before the stand-in could read a canned copy kept at the same path.
-    const api = join(dir, 'api');
-    if (cloudflare !== undefined) {
-      mkdirSync(bin);
-      mkdirSync(api);
-      writeFileSync(
-        join(api, 'project.json'),
-        JSON.stringify(cloudflare.project),
-      );
-      writeFileSync(
-        join(api, 'deployments.json'),
-        JSON.stringify(cloudflare.deployments),
-      );
-      writeFileSync(
-        join(bin, 'curl'),
-        [
-          '#!/bin/bash',
-          'for arg; do url=$arg; done',
-          'case "$url" in',
-          `  */deployments*) cat '${join(api, 'deployments.json')}' ;;`,
-          `  *) cat '${join(api, 'project.json')}' ;;`,
-          'esac',
-          '',
-        ].join('\n'),
-      );
-      chmodSync(join(bin, 'curl'), 0o755);
-    }
     try {
       const run = spawnSync(
         'bash',
@@ -111,9 +74,11 @@ describe('the deploy pipeline runs what it claims to', () => {
           encoding: 'utf8',
           timeout: 10_000,
           env: {
-            PATH: `${cloudflare === undefined ? '' : `${bin}:`}${process.env.PATH ?? ''}`,
+            PATH: process.env.PATH ?? '',
             https_proxy: 'http://127.0.0.1:9',
             HTTPS_PROXY: 'http://127.0.0.1:9',
+            // Unreachable unless a stand-in is given: a closed port.
+            CLOUDFLARE_API_BASE: cloudflareApi ?? 'http://127.0.0.1:9',
             GITHUB_OUTPUT: outputs,
             RUNNER_TEMP: dir,
             ...env,
@@ -129,6 +94,31 @@ describe('the deploy pipeline runs what it claims to', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   };
+
+  // A stand-in Cloudflare API in a process of its own, since a step runs
+  // synchronously: it answers every request with `answer`, and prints its
+  // port when it listens.
+  const standIn = async (answer: unknown) => {
+    const body = JSON.stringify(JSON.stringify(answer));
+    const child = spawn(process.execPath, [
+      '-e',
+      `const http = require('node:http');
+       const server = http.createServer((_, response) => {
+         response.writeHead(200, { 'content-type': 'application/json' });
+         response.end(${body});
+       });
+       server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
+    ]);
+    const port = await new Promise<string>((resolve, reject) => {
+      child.stdout.once('data', (chunk) => resolve(String(chunk).trim()));
+      child.once('error', reject);
+    });
+    return {
+      base: `http://127.0.0.1:${port}`,
+      [Symbol.dispose]: () => child.kill(),
+    };
+  };
+
   const CLOUDFLARE_ENV = {
     CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
     CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
@@ -161,77 +151,69 @@ describe('the deploy pipeline runs what it claims to', () => {
     expect(unset.log).toMatch(/^::error::CLOUDFLARE_ACCOUNT_ID: absent\. /m);
   });
 
-  it('the find step passes on a deployment id and refuses anything that could reshape the call (#241)', () => {
-    const find = rollbackStep('Find the deployment to roll back to');
+  it('the find step passes on a version id and refuses anything that could reshape the call (#241, #1419)', async () => {
+    const find = rollbackStep('Find the version to roll back to');
     expect(find.id).toBe('find');
     expect(find.env).toEqual({
       ...CLOUDFLARE_ENV,
-      TARGET_ID: '${{ inputs.deployment_id }}',
+      TARGET_ID: '${{ inputs.version_id }}',
       DRY_RUN: '${{ inputs.dry_run }}',
     });
+    // The script checks the account's shape, so these runs give a real one.
     const credentials = {
       CLOUDFLARE_API_TOKEN: TOKEN,
-      CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
+      CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
     };
-    const id = '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c';
-    // Live is the newest; the one before it failed its build, and a preview
-    // sits between: the target is the successful production one before them.
-    const deployment = (
-      deploymentId: string,
-      createdOn: string,
-      environment = 'production',
-      status = 'success',
-    ) => ({
-      id: deploymentId,
-      environment,
-      created_on: createdOn,
-      latest_stage: { status },
+    const LIVE = '6f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c';
+    const BAD = '1f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c';
+    const GOOD = '2f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c';
+    const NAMED = '3f1c2a3b-0d4e-4f5a-9b6c-7d8e9f0a1b2c';
+    const at = (id: string) => ({
+      strategy: 'percentage',
+      versions: [{ version_id: id, percentage: 100 }],
     });
-    const cloudflare = {
-      project: { result: { canonical_deployment: { id: 'live-4' } } },
-      deployments: {
-        result: [
-          deployment('live-4', '2026-10-13T04:00:00Z'),
-          deployment('preview-3', '2026-10-13T03:00:00Z', 'preview'),
-          deployment(
-            'failed-2',
-            '2026-10-13T02:00:00Z',
-            'production',
-            'failure',
-          ),
-          deployment('good-1', '2026-10-13T01:00:00Z'),
-        ],
-      },
-    };
+    // Newest first: LIVE is a rollback to an earlier deploy of itself, past
+    // the bad build, so the version before LIVE's first deploy is GOOD.
+    using cloudflare = await standIn({
+      success: true,
+      result: { deployments: [at(LIVE), at(BAD), at(LIVE), at(GOOD)] },
+    });
     const real = { ...credentials, DRY_RUN: 'false' };
     const dry = { ...credentials, DRY_RUN: 'true' };
-    // The fast fallback: a named deployment on a real run reads nothing, so
-    // it goes through with Cloudflare's API shut off entirely.
-    const named = runStep(find, { ...real, TARGET_ID: id });
+    // The fast fallback: a named version on a real run reads nothing, so it
+    // goes through with Cloudflare's API shut off entirely.
+    const named = runStep(find, { ...real, TARGET_ID: NAMED });
     expect(named.status, named.log).toBe(0);
-    expect(named.outputs).toBe(`target=${id}\n`);
-    // A dry run reads, as the proof that the token reaches the project: shut
+    expect(named.outputs).toBe(`target=${NAMED}\n`);
+    // A dry run reads, as the proof that the token reaches shyden-site: shut
     // off it fails, and given the API it passes.
-    const dryShut = runStep(find, { ...dry, TARGET_ID: id });
+    const dryShut = runStep(find, { ...dry, TARGET_ID: NAMED });
     expect(dryShut.status).not.toBe(0);
     expect(dryShut.outputs).toBe('');
-    const dryRead = runStep(find, { ...dry, TARGET_ID: id }, cloudflare);
+    const dryRead = runStep(
+      find,
+      { ...dry, TARGET_ID: NAMED },
+      cloudflare.base,
+    );
     expect(dryRead.status, dryRead.log).toBe(0);
-    expect(dryRead.outputs).toBe(`target=${id}\n`);
-    // Read, a requested id that is already live is refused by name.
-    const live = runStep(find, { ...dry, TARGET_ID: 'live-4' }, cloudflare);
+    expect(dryRead.outputs).toBe(`target=${NAMED}\n`);
+    // Read, a requested version that is already live is refused by name.
+    const live = runStep(find, { ...dry, TARGET_ID: LIVE }, cloudflare.base);
     expect(live.status).not.toBe(0);
     expect(live.log).toMatch(
-      /^✗ deployment_id live-4 is the live deployment \(canonical live-4\): rolling back to it would change nothing\.$/m,
+      new RegExp(
+        `^::error::version_id ${LIVE} is the live version: rolling back to it would change nothing\\.$`,
+        'm',
+      ),
     );
     expect(live.outputs).toBe('');
-    // No id: the newest successful production deployment before the live one.
-    const chosen = runStep(find, { ...real, TARGET_ID: '' }, cloudflare);
+    // No id: the version deployed before the live one first was.
+    const chosen = runStep(find, { ...real, TARGET_ID: '' }, cloudflare.base);
     expect(chosen.status, chosen.log).toBe(0);
-    expect(chosen.outputs).toBe('target=good-1\n');
-    // A path that climbs out of the project, a second output line, a space:
+    expect(chosen.outputs).toBe(`target=${GOOD}\n`);
+    // A path that climbs out of the Worker, a second output line, a space:
     // refused by shape on the fast path, with nothing read.
-    for (const bad of ['../../dns_records', `${id}\ntarget=other`, 'a b']) {
+    for (const bad of ['../../dns_records', `${NAMED}\ntarget=other`, 'a b']) {
       const run = runStep(find, { ...real, TARGET_ID: bad });
       expect(run.status, JSON.stringify(bad)).not.toBe(0);
       expect(run.outputs, JSON.stringify(bad)).toBe('');
@@ -254,7 +236,7 @@ describe('the deploy pipeline runs what it claims to', () => {
       TARGET: '',
     });
     expect(run.status).not.toBe(0);
-    // Stopped by its own guard, not by curl failing to reach the proxy.
-    expect(run.log).toMatch(/^::error::No deployment to roll back to: /m);
+    // Stopped by its own guard, not by the script failing to reach Cloudflare.
+    expect(run.log).toMatch(/^::error::No version to roll back to: /m);
   });
 });

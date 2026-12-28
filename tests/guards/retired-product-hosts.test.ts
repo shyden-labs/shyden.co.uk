@@ -18,7 +18,6 @@ const text = (path: string) => TEXT.test(path);
 
 const FILES = [
   ...filesUnder('src', text),
-  ...filesUnder('functions', text),
   ...filesUnder('public', text),
   ...filesUnder('scripts', text),
   ...filesUnder('.github/workflows', text),

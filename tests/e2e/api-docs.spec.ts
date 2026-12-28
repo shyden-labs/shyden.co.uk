@@ -24,8 +24,8 @@ const WIDTHS = [320, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 /**
  * Opens every operation and its Try it out, then sends each, as a visitor
- * exploring would. A preview of dist/ runs no Pages Function, so the API's
- * answer is a stand-in: the response view is what is measured, not the API.
+ * exploring would. The e2e suite's preview has no migrated database, so the
+ * API's answer is a stand-in: the response view is what is measured, not the API.
  */
 const openEverything = async (page: Page, path: string) => {
   await page.route(

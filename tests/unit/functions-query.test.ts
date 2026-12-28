@@ -56,11 +56,11 @@ describe('query: the functions tests reach D1 through the dev server (#737)', ()
     });
     expect(server.sent).toEqual([
       {
-        url: `${BASE_URL}/cdn-cgi/local/explorer/api/d1/database/00000000-0000-4000-8000-000000000097/raw`,
+        url: `${BASE_URL}/cdn-cgi/local/explorer/api/d1/database/a39e3310-fb92-4147-8239-71feb613ab18/raw`,
         body: { sql: 'SELECT note FROM reports WHERE note = ?', params: ['n'] },
       },
     ]);
-    expect(DATABASE_ID).toBe('00000000-0000-4000-8000-000000000097');
+    expect(DATABASE_ID).toBe('a39e3310-fb92-4147-8239-71feb613ab18');
   });
 
   it('returns each row as an object keyed by its columns', async () => {
