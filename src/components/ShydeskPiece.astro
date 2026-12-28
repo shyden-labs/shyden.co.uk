@@ -32,8 +32,15 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
 <script is:inline src={embedScriptUrl(origin)} defer></script>
 
 <style is:global>
+  /*
+   * The piece's space is reserved before its script runs, so nothing below
+   * it moves when it changes from loading to its message (#1504). 3em is
+   * ShyDesk's measured height for its status lines (shydesk#463,
+   * docs/embedding.md "Reserve its space"; web.dev, Optimize CLS).
+   */
   shydesk-support {
     display: block;
+    min-height: 3em;
     --shydesk-font: var(--font-body);
     --shydesk-text: var(--ink);
     --shydesk-background: var(--surface);
