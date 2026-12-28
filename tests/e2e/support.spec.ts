@@ -6,6 +6,7 @@ import {
   localisePath,
 } from '../../src/lib/i18n/index';
 import { SHYDESK_LIVE } from '../../src/lib/shydesk';
+import { eachWidth } from '../each-width';
 
 /**
  * The support page and the ticket page (#1032) carry ShyDesk's support piece
@@ -79,15 +80,19 @@ for (const locale of LOCALES) {
     expect.soft(await script.getAttribute('defer')).not.toBeNull();
     expect.soft(await script.getAttribute('type')).toBeNull();
     // The piece holds one height from its first paint to its settled state,
-    // so nothing below it moves (#1504), at the desktop width and at 320px.
-    await test.step('the piece keeps one height at the desktop width', async () => {
-      expect.soft(await settledPieceHeights(page)).toHaveLength(1);
-    });
-    await test.step('the piece keeps one height at 320px', async () => {
-      await page.setViewportSize({ width: 320, height: 900 });
-      await page.reload();
-      expect.soft(await settledPieceHeights(page)).toHaveLength(1);
-    });
+    // so nothing below it moves (#1504), at a laptop width and at 320px. Each
+    // width is a step of this one test; a real phone walks it once, at its own.
+    await eachWidth(
+      page,
+      [
+        { width: 1280, height: 800 },
+        { width: 320, height: 900 },
+      ],
+      async () => {
+        await page.goto(path);
+        expect.soft(await settledPieceHeights(page)).toHaveLength(1);
+      },
+    );
   });
 }
 
