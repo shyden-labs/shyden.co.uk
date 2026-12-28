@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
   LOCALES,
@@ -15,12 +16,51 @@ import { SHYDESK_LIVE } from '../../src/lib/shydesk';
  * shadow DOM from ShyDesk's host; a real message through it is dev-sanity's
  * job, against dev ShyDesk.
  */
+/**
+ * Every height the piece takes from the moment it is parsed (#1504). ShyDesk
+ * draws a one-line loading notice, then its message or the form, and each
+ * change of height moves everything below it: a tap aimed at the footer's
+ * report form landed on the page instead, in Firefox at 320px, CI run
+ * 52363957239. Recorded by a ResizeObserver from before the first paint, so
+ * the change from nothing to the notice counts too.
+ */
+const recordPieceHeights = (page: Page) =>
+  page.addInitScript(() => {
+    const heights: number[] = [];
+    (window as Window & { __pieceHeights?: number[] }).__pieceHeights = heights;
+    const watch = (piece: Element) =>
+      new ResizeObserver(() => {
+        const height = Math.round(piece.getBoundingClientRect().height);
+        if (heights.at(-1) !== height) heights.push(height);
+      }).observe(piece);
+    new MutationObserver((records, observer) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element && node.localName === 'shydesk-support') {
+            watch(node);
+            observer.disconnect();
+          }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+/** The heights once the piece has left its loading notice. */
+const settledPieceHeights = async (page: Page): Promise<number[]> => {
+  const piece = page.locator('shydesk-support');
+  await expect(piece).toHaveAttribute('data-state', /./);
+  await expect(piece).not.toHaveAttribute('data-state', 'loading');
+  return page.evaluate(
+    () =>
+      (window as Window & { __pieceHeights?: number[] }).__pieceHeights ?? [],
+  );
+};
+
 for (const locale of LOCALES) {
   const path = localisePath('/support', locale);
   test(`${path}: the heading, the line and ShyDesk's contact form, loaded from live ShyDesk`, async ({
     page,
   }) => {
     const strings = getSiteStrings(locale).support;
+    await recordPieceHeights(page);
     await page.goto(path);
     await expect
       .soft(page.getByRole('heading', { level: 1 }))
@@ -38,6 +78,16 @@ for (const locale of LOCALES) {
       .toHaveAttribute('src', `${SHYDESK_LIVE}/embed.js`);
     expect.soft(await script.getAttribute('defer')).not.toBeNull();
     expect.soft(await script.getAttribute('type')).toBeNull();
+    // The piece holds one height from its first paint to its settled state,
+    // so nothing below it moves (#1504), at the desktop width and at 320px.
+    await test.step('the piece keeps one height at the desktop width', async () => {
+      expect.soft(await settledPieceHeights(page)).toHaveLength(1);
+    });
+    await test.step('the piece keeps one height at 320px', async () => {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.reload();
+      expect.soft(await settledPieceHeights(page)).toHaveLength(1);
+    });
   });
 }
 
