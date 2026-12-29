@@ -381,13 +381,27 @@ const expectOneHeightToReady = async (
       process.stdout.write(
         `[content height ${engine}] ${label} at ${took.width}px, ${colorScheme}: piece ${pieceHeight.toFixed(2)}, content ${contentHeight.toFixed(2)}, leaves ${leafHeight.toFixed(2)}\n`,
       );
-      if (fitsContent)
+      if (fitsContent) {
+        // Both ways (#1514): the reserve must hold the ready content, and
+        // leave no strip under it. The engines draw the same ticket up to
+        // 0.80px apart (deploy-dev run 52561555450: 762.36, 761.63 and
+        // 761.56px at 320 and 375; 736.77, 736.03 and 735.97px at 768 and
+        // 1280, Chromium, Firefox and WebKit), and the reserve is the
+        // tallest rounded up to a whole pixel, so the shortest leaves up to
+        // 1.44px: under 2px is no strip.
+        expect
+          .soft(
+            contentHeight - pieceHeight,
+            `${at}: the ready content fits inside the reserve`,
+          )
+          .toBeLessThanOrEqual(0.5);
         expect
           .soft(
             pieceHeight - contentHeight,
             `${at}: the reserve leaves no empty strip under the ready content`,
           )
-          .toBeLessThan(1);
+          .toBeLessThan(2);
+      }
     });
   }
 };
