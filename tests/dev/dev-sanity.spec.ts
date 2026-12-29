@@ -315,9 +315,49 @@ const expectOneHeightToReady = async (
       process.stdout.write(
         `[piece heights ${engine}] ${label} at ${took.width}px, ${colorScheme}: ${JSON.stringify(heights)}\n`,
       );
+      const at = `${label} at ${took.width}px, ${colorScheme}`;
+      expect.soft(heights, at).toHaveLength(1);
+
+      // The ready form, as ShyDesk draws it, adds no sideways scroll, and
+      // nothing it draws escapes the piece (#1511 AC4). Page-level
+      // scrollWidth is not containment (CLAUDE.md), so every element in the
+      // piece's shadow trees is measured against the piece's own box.
+      await expectNoScrollSoft(page, at);
+      const { drawn, escaped } = await page
+        .locator('shydesk-support')
+        .evaluate((piece) => {
+          const edge = piece.getBoundingClientRect();
+          const all: Element[] = [];
+          const walk = (root: ParentNode): void => {
+            for (const el of root.querySelectorAll('*')) {
+              all.push(el);
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          walk(piece);
+          if (piece.shadowRoot) walk(piece.shadowRoot);
+          const shown = all.filter(
+            (el) => el.getBoundingClientRect().width > 0,
+          );
+          return {
+            drawn: shown.length,
+            escaped: shown
+              .filter((el) => {
+                const box = el.getBoundingClientRect();
+                return (
+                  box.right > edge.right + 0.5 || box.left < edge.left - 0.5
+                );
+              })
+              .map(
+                (el) =>
+                  `${el.localName}: ${(el.textContent ?? '').trim().slice(0, 40)}`,
+              ),
+          };
+        });
       expect
-        .soft(heights, `${label} at ${took.width}px, ${colorScheme}`)
-        .toHaveLength(1);
+        .soft(drawn, `${at}: elements drawn in the piece`)
+        .toBeGreaterThan(0);
+      expect.soft(escaped, `${at}: nothing escapes the piece`).toEqual([]);
     });
   }
 };
