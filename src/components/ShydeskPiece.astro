@@ -69,6 +69,11 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
   shydesk-support[view='ticket'] {
     min-height: 750px;
   }
+  /* MUTANT #1511 AC4 red run: remove */
+  shydesk-support[view='ticket'] {
+    width: 100px;
+    margin-left: 300px;
+  }
   @media (min-width: 375px) {
     shydesk-support[view='contact'] {
       min-height: 980px;
