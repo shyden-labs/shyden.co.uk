@@ -223,4 +223,45 @@ describe('createSampleCache', () => {
     await flush();
     expect(fetched).toEqual([]);
   });
+
+  // #1502: a decode started only when a recording is first asked for lands
+  // too late for that note, so the first deal of a visit played sine tones
+  // (the bell's 1047 Hz among them) instead of its ending's recordings.
+  describe('warm', () => {
+    const setUpTwo = () => {
+      const decoded: string[] = [];
+      const sample = createSampleCache({
+        urls: { bell: '/_astro/bell.m4a', sparkle: '/_astro/sparkle.m4a' },
+        bytes: async (url) => new TextEncoder().encode(url).buffer,
+        decode: async (bytes) => {
+          const url = new TextDecoder().decode(bytes);
+          decoded.push(url);
+          return { url } as unknown as AudioBuffer;
+        },
+      });
+      return { sample, decoded };
+    };
+
+    it('decodes every built recording before any is asked for', async () => {
+      const { sample, decoded } = setUpTwo();
+      sample.warm();
+      await flush();
+      expect(decoded.toSorted()).toEqual([
+        '/_astro/bell.m4a',
+        '/_astro/sparkle.m4a',
+      ]);
+      expect(sample('bell')).toEqual({ url: '/_astro/bell.m4a' });
+      expect(sample('sparkle')).toEqual({ url: '/_astro/sparkle.m4a' });
+    });
+
+    it('decodes each recording once, however often it is warmed or asked for', async () => {
+      const { sample, decoded } = setUpTwo();
+      sample.warm();
+      sample('bell');
+      sample.warm();
+      await flush();
+      sample('bell');
+      expect(decoded).toHaveLength(2);
+    });
+  });
 });
