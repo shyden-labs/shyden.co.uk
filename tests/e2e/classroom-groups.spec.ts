@@ -532,6 +532,63 @@ test.describe('classroom group creator', () => {
     expect(await audioContextCount(page)).toBe(1);
   });
 
+  // #1502: the recordings were fetched on load but decoded only when a note
+  // first asked for one, so the first deal of a visit played the sine
+  // stand-ins instead (measured on dev: 33 on the first deal, 16 of them in
+  // the ending, the bell's 1047 Hz among them; 0 on the second). Playwright
+  // cannot hear the tone, so this counts what the browser was told to play:
+  // every oscillator's type, read when it is started. The ending's final
+  // chord is the only triangle wave, so its start says the ending has been
+  // scheduled. A browser that cannot decode AAC plays the stand-ins on both
+  // deals alike, which is the designed fallback, so the first deal is held
+  // to the second's count rather than to zero.
+  test('with sound on, the first deal plays no more stand-in tones than the second', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as Window & { __cgStarts?: string[] };
+      w.__cgStarts = [];
+      const proto = BaseAudioContext.prototype;
+      const create = proto.createOscillator;
+      proto.createOscillator = function (this: BaseAudioContext) {
+        const osc = create.call(this);
+        const start = osc.start.bind(osc);
+        osc.start = (when?: number) => {
+          w.__cgStarts?.push(osc.type);
+          start(when);
+        };
+        return osc;
+      };
+    });
+    const takeStarts = () =>
+      page.evaluate(() => {
+        const w = window as Window & { __cgStarts?: string[] };
+        const starts = w.__cgStarts ?? [];
+        w.__cgStarts = [];
+        return starts;
+      });
+    const dealToTheEnding = async (): Promise<number> => {
+      await tapOn(page.locator('#cg-go'));
+      await expect(page.locator('#cg-results .student.dealt')).toHaveCount(4);
+      const starts: string[] = [];
+      await expect
+        .poll(async () => {
+          starts.push(...(await takeStarts()));
+          return starts.includes('triangle');
+        })
+        .toBe(true);
+      return starts.filter((type) => type === 'sine').length;
+    };
+
+    await page.goto('/classroom-groups');
+    await fill(page, { count: '4', size: '2', speed: 'fast' });
+    const first = await dealToTheEnding();
+    const second = await dealToTheEnding();
+    expect(first, `stand-in tones: first deal ${first}, second ${second}`).toBe(
+      second,
+    );
+  });
+
   // #1339: the deal's 22 CC0 recordings at src/assets/sfx/ (provenance and
   // licence in that directory's own CREDITS.md), imported through Vite in
   // classroom-groups.ts's own "sound" section. The tests below, and the
