@@ -7,6 +7,7 @@ import {
 } from '../../src/lib/i18n/index';
 import { SHYDESK_LIVE } from '../../src/lib/shydesk';
 import { eachWidth } from '../each-width';
+import { THEMES } from '../palette';
 
 /**
  * The support page and the ticket page (#1032) carry ShyDesk's support piece
@@ -55,46 +56,54 @@ const settledPieceHeights = async (page: Page): Promise<number[]> => {
   );
 };
 
-for (const locale of LOCALES) {
-  const path = localisePath('/support', locale);
-  test(`${path}: the heading, the line and ShyDesk's contact form, loaded from live ShyDesk`, async ({
-    page,
-  }) => {
-    const strings = getSiteStrings(locale).support;
-    await recordPieceHeights(page);
-    await page.goto(path);
-    await expect
-      .soft(page.getByRole('heading', { level: 1 }))
-      .toHaveText(strings.heading);
-    await expect.soft(page.getByText(strings.intro)).toBeVisible();
-    const piece = page.locator('shydesk-support');
-    await expect.soft(piece).toHaveCount(1);
-    await expect.soft(piece).toHaveAttribute('product', 'shyden-co-uk');
-    await expect.soft(piece).toHaveAttribute('view', 'contact');
-    await expect.soft(piece).toHaveAttribute('lang', locale);
-    const script = page.locator('script[src$="/embed.js"]');
-    await expect.soft(script).toHaveCount(1);
-    await expect
-      .soft(script)
-      .toHaveAttribute('src', `${SHYDESK_LIVE}/embed.js`);
-    expect.soft(await script.getAttribute('defer')).not.toBeNull();
-    expect.soft(await script.getAttribute('type')).toBeNull();
-    // The piece holds one height from its first paint to its settled state,
-    // so nothing below it moves (#1504), at a laptop width and at 320px. Each
-    // width is a step of this one test; a real phone walks it once, at its own.
-    await eachWidth(
+for (const locale of LOCALES)
+  for (const theme of THEMES) {
+    const path = localisePath('/support', locale);
+    test(`${path} in the ${theme} theme: the heading, the line and ShyDesk's contact form, loaded from live ShyDesk`, async ({
       page,
-      [
-        { width: 1280, height: 800 },
-        { width: 320, height: 900 },
-      ],
-      async () => {
-        await page.goto(path);
-        expect.soft(await settledPieceHeights(page)).toHaveLength(1);
-      },
-    );
-  });
-}
+    }) => {
+      const strings = getSiteStrings(locale).support;
+      await page.emulateMedia({ colorScheme: theme });
+      await recordPieceHeights(page);
+      await page.goto(path);
+      await expect
+        .soft(page.getByRole('heading', { level: 1 }))
+        .toHaveText(strings.heading);
+      await expect.soft(page.getByText(strings.intro)).toBeVisible();
+      const piece = page.locator('shydesk-support');
+      await expect.soft(piece).toHaveCount(1);
+      await expect.soft(piece).toHaveAttribute('product', 'shyden-co-uk');
+      await expect.soft(piece).toHaveAttribute('view', 'contact');
+      await expect.soft(piece).toHaveAttribute('lang', locale);
+      const script = page.locator('script[src$="/embed.js"]');
+      await expect.soft(script).toHaveCount(1);
+      await expect
+        .soft(script)
+        .toHaveAttribute('src', `${SHYDESK_LIVE}/embed.js`);
+      expect.soft(await script.getAttribute('defer')).not.toBeNull();
+      expect.soft(await script.getAttribute('type')).toBeNull();
+      // The piece holds one height from its first paint to its settled state,
+      // so nothing below it moves (#1504), at a laptop width and at 320px, in
+      // each theme, and the page never scrolls sideways. Each width is a step of
+      // this one test; a real phone walks it once, at its own.
+      await eachWidth(
+        page,
+        [
+          { width: 1280, height: 800 },
+          { width: 320, height: 900 },
+        ],
+        async () => {
+          await page.goto(path);
+          expect.soft(await settledPieceHeights(page)).toHaveLength(1);
+          const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+          }));
+          expect.soft(scrollWidth).toBeLessThanOrEqual(clientWidth);
+        },
+      );
+    });
+  }
 
 test("/support/ticket/: English, not indexed, out of the sitemap, with ShyDesk's ticket view", async ({
   page,
