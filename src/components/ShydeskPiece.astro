@@ -57,17 +57,21 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
    * loading line, so the space held is the ready form's (#1511). Each figure
    * is the tallest settled height measured at the band's narrowest width, in
    * Chromium, Firefox and WebKit, all five locales, light and dark (deploy-dev
-   * run 52418067266, and the ticket view's after shyden-labs/shydesk#471 made
-   * its ready height its final one: deploy-dev run 52435882868, 746px at 320
-   * and 375, 721px at 768 and 1280; recorded on #1511), rounded up to the next 10px. The
+   * run 52418067266; recorded on #1511), rounded up to the next 10px. The
    * form only gets shorter as the width grows, so the narrowest width of a
    * band is its tallest. Bands are ShyDesk's: 320, 375, 768 and 1280px.
+   *
+   * The ticket view's reserve fits its ready content to the pixel (#1514):
+   * ShyDesk v0.2.0's ready ticket is 762.36px at 320 and 375 and 736.77px at
+   * 768 and 1280 in Chromium, the tallest engine (Firefox and WebKit up to
+   * 0.80px shorter; light and dark alike; deploy-dev run 52561555450),
+   * rounded up to a whole pixel.
    */
   shydesk-support[view='contact'] {
     min-height: 1010px;
   }
   shydesk-support[view='ticket'] {
-    min-height: 750px;
+    min-height: 763px;
   }
   @media (min-width: 375px) {
     shydesk-support[view='contact'] {
@@ -79,7 +83,7 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
       min-height: 850px;
     }
     shydesk-support[view='ticket'] {
-      min-height: 730px;
+      min-height: 737px;
     }
   }
   @media (min-width: 1280px) {
