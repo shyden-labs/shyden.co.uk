@@ -90,3 +90,29 @@ test("/support/ticket/: English, not indexed, out of the sitemap, with ShyDesk's
   expect.soft(sitemap).toContain('/support');
   expect.soft(sitemap).not.toContain('/support/ticket');
 });
+
+// The recorder behind every piece-height check (#1511 AC6) watches a piece
+// that arrives inside an added subtree, not only one added by itself. A
+// recorder that missed it read `[]` on a deploy (run 52536194281), which a
+// length check can only report as a wrong count.
+test('the piece-height recorder sees a piece that arrives inside an added subtree', async ({
+  page,
+}) => {
+  await recordPieceHeights(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML =
+      '<shydesk-support data-state="ready" style="display:block;height:40px"></shydesk-support>';
+    document.body.append(wrapper);
+  });
+  // Two frames: a ResizeObserver delivers in the rendering update after the
+  // first, so a watched piece has reported by the second.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  expect(await settledPieceHeights(page)).toEqual([40]);
+});
