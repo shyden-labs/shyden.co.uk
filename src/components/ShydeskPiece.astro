@@ -70,7 +70,7 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
     min-height: 750px;
   }
   /* MUTANT #1511 AC4 red run: remove */
-  shydesk-support[view='ticket'] {
+  shydesk-support[view='ticket'][data-state='ready'] {
     width: 100px;
     margin-left: 300px;
   }
