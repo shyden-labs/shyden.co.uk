@@ -243,16 +243,21 @@ test(
     await page.goto('/support');
     const form = page.locator('shydesk-support');
     await typeInto(
-      form.getByLabel('Email'),
+      form.getByLabel('Email', { exact: true }),
       supportTestAddress(engine, started),
     );
-    await typeInto(form.getByLabel('Subject'), 'Support page check');
-    await chooseOption(form.getByLabel('Category'), 'question');
-    await typeInto(form.getByLabel('Message'), words);
+    await typeInto(
+      form.getByLabel('Subject', { exact: true }),
+      'Support page check',
+    );
+    // Category's label wraps its <select>, so its accessible name carries the
+    // chosen option ("Category Question"): an exact label never matches it.
+    await chooseOption(selectNamed(form, 'Category'), 'question');
+    await typeInto(form.getByLabel('Message', { exact: true }), words);
     page.on('filechooser', () => {});
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      tapOn(form.getByLabel('Photos and videos')),
+      tapOn(form.getByLabel('Photos and videos', { exact: true })),
     ]);
     await chooser.setFiles({
       name: 'support-photo.png',
