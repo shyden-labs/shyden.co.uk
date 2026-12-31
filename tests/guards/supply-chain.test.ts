@@ -605,17 +605,17 @@ describe('atLeast reads a plain release against a floor', () => {
 });
 
 /**
- * Every copy of ws the lockfile installs is 8.23.0 or later (#1392).
+ * Every copy of ws the lockfile installs is 8.23.4 or later (#1392, #1527).
  *
  * GHSA-37g9-w4hg-h9qr (high): ws below 8.23.0 answers pings with pongs it
- * never bounds, so a peer can exhaust its memory. miniflare (under wrangler)
- * pins ws EXACTLY at 8.21.0, and the newest miniflare, 5.20261129.0-beta,
- * still did on 2026-12-02, so `package.json`'s `overrides` holds it at
- * 8.23.1. Derived like sharp's check above: every `node_modules/ws` at any
- * depth.
+ * never bounds, so a peer can exhaust its memory. GHSA-rx28-c24h-x234 and
+ * GHSA-w7p6-25gg-jppr (both high) cover ws 8.0.0 to 8.23.3 (npm audit,
+ * 2026-12-31). miniflare (under wrangler) pins an older ws exactly, so
+ * `package.json`'s `overrides` holds it at 8.23.4. Derived like sharp's check
+ * above: every `node_modules/ws` at any depth.
  */
-describe('no installed ws carries GHSA-37g9-w4hg-h9qr', () => {
-  it('locks every ws at 8.23.0 or later', () => {
+describe('no installed ws carries a known high advisory', () => {
+  it('locks every ws at 8.23.4 or later', () => {
     const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
       packages?: Record<string, { version?: string }>;
     };
@@ -624,11 +624,11 @@ describe('no installed ws carries GHSA-37g9-w4hg-h9qr', () => {
         path === 'node_modules/ws' || path.endsWith('/node_modules/ws'),
     );
     const vulnerable = copies
-      .filter(([, { version }]) => !atLeast(version ?? '', '8.23.0'))
+      .filter(([, { version }]) => !atLeast(version ?? '', '8.23.4'))
       .map(([path, { version }]) => `${path} = ${version}`);
     expect(
       searched(vulnerable, { of: copies, what: 'locked copies of ws' }),
-      'a ws below 8.23.0 has the unbounded pong of GHSA-37g9-w4hg-h9qr (#1392)',
+      'a ws below 8.23.4 carries GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr (#1527)',
     ).toEqual([]);
   });
 });
