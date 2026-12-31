@@ -250,10 +250,9 @@ test(
       form.getByLabel('Subject', { exact: true }),
       'Support page check',
     );
-    await chooseOption(
-      form.getByLabel('Category', { exact: true }),
-      'question',
-    );
+    // Category's label wraps its <select>, so its accessible name carries the
+    // chosen option ("Category Question"): an exact label never matches it.
+    await chooseOption(selectNamed(form, 'Category'), 'question');
     await typeInto(form.getByLabel('Message', { exact: true }), words);
     page.on('filechooser', () => {});
     const [chooser] = await Promise.all([
