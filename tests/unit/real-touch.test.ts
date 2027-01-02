@@ -10,6 +10,7 @@ vi.mock('../../scripts/adb.mjs', () => ({
 }));
 import {
   backOn,
+  beyond,
   landingVerdict,
   mustMove,
   planSwipe,
@@ -17,6 +18,7 @@ import {
   scrollOver,
   scrollToOn,
   SPARE_SWIPES,
+  STILL_PX,
   wheelMustMove,
   swipeCeiling,
   tapOn,
@@ -42,6 +44,28 @@ const at = (y: number, extra: Partial<Prepared> = {}): Prepared => ({
   hit: null,
   keyboard: false,
   ...extra,
+});
+
+describe('beyond (#1531)', () => {
+  // scrollOver accepts a turn that lands within STILL_PX of what it asked
+  // (travelled), so a check that the page got past an edge asks past it by
+  // more than that: every landing the helper accepts is then beyond the edge.
+  it.each([0, 1, 93.4, 133, 600])(
+    'every accepted landing of a turn down past %s px is past it',
+    (edge) => {
+      expect(beyond(edge) - STILL_PX).toBeGreaterThan(edge);
+    },
+  );
+  it.each([-1, -93.4, -3803])(
+    'every accepted landing of a turn up past %s px is past it',
+    (edge) => {
+      expect(beyond(edge) + STILL_PX).toBeLessThan(edge);
+    },
+  );
+  it('asks whole pixels, as a wheel turn does', () => {
+    expect(Number.isInteger(beyond(93.4))).toBe(true);
+    expect(Number.isInteger(beyond(-93.4))).toBe(true);
+  });
 });
 
 describe('wheelMustMove (#1004)', () => {
