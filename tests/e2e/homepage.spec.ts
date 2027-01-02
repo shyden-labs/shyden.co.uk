@@ -1,5 +1,6 @@
 import { tabTo } from '../tab-to';
 import {
+  beyond,
   scrollOver,
   scrollToOn,
   setCheckedOn,
@@ -269,12 +270,13 @@ test.describe('homepage content', () => {
 
     // AC1 of #599: the band scrolls away with the page.
     // Scrolled the way a visitor does, the real wheel or a finger over the
-    // band, one pixel past its bottom edge (#1004).
+    // band, past its bottom edge by more than the helper's tolerance (#1004,
+    // #1531).
     const clip = page.locator('.marquee-clip');
     await scrollToOn(clip);
     const before = await clip.boundingBox();
     if (before === null) throw new Error('band missing');
-    await scrollOver(clip, Math.ceil(before.y + before.height) + 1);
+    await scrollOver(clip, beyond(before.y + before.height));
     const bottom = await clip.evaluate(
       (el) => el.getBoundingClientRect().bottom,
     );

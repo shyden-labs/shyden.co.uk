@@ -1,6 +1,6 @@
 import { GROUP_ONLY } from '../group-tags';
 import { tabTo } from '../tab-to';
-import { scrollOver, tapOn } from '../real-touch';
+import { beyond, scrollOver, tapOn } from '../real-touch';
 import { openBoard } from '../board-settled';
 import { test, expect } from './fixtures';
 import { recorded, shoot } from './evidence';
@@ -103,9 +103,10 @@ for (const theme of THEMES) {
         await shoot(page, `${theme}: the roster`, page.locator('#cg-roster'));
 
         // Back to the top the way a visitor goes, the real wheel or a finger
-        // over the heading, by at least the whole distance scrolled (#1004).
+        // over the heading, past the whole distance scrolled by more than the
+        // helper's tolerance (#1004, #1531).
         const scrolled = await page.evaluate(() => window.scrollY);
-        await scrollOver(page.locator('h1').first(), -Math.ceil(scrolled));
+        await scrollOver(page.locator('h1').first(), beyond(-scrolled));
         expect(
           await page.evaluate(() => window.scrollY),
           'the page is back at its top',
