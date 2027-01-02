@@ -30,7 +30,19 @@ const MIN_SWIPE_PX = 40;
 /** The tap point must sit this share of the view clear of its top and bottom. */
 const EDGE_SHARE = 0.1;
 /** A drag that moves the point less than this has stopped moving it. */
-const STILL_PX = 4;
+export const STILL_PX = 4;
+
+/**
+ * The wheel or finger distance that takes the page past an edge `px` away:
+ * scrollOver accepts a turn that lands within STILL_PX of what it asked, and
+ * WebKit landed 1.4 px short of a turn asked 1 px past the homepage band, so
+ * the band stayed 0.42 px on screen (#1531). Asking one whole pixel more than
+ * that tolerance puts every accepted landing past the edge.
+ */
+export function beyond(px: number): number {
+  const reach = Math.ceil(Math.abs(px)) + STILL_PX + 1;
+  return px < 0 ? -reach : reach;
+}
 /** Touch moves per drag, and the pause before the finger lifts (no fling). */
 const DRAG_STEPS = 10;
 const DRAG_HOLD_MS = 120;
