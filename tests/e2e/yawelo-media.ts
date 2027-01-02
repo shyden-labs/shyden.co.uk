@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import type { BrowserContext, Route } from '@playwright/test';
 
@@ -28,10 +29,11 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 const answer = async (route: Route): Promise<void> => {
   const match = MEDIA.exec(route.request().url());
   if (!match) return route.fulfill({ status: 404 });
-  const [, name, extension] = match;
+  const name = itemAt(match, 1);
+  const extension = itemAt(match, 2);
   await route.fulfill({
     status: 200,
-    contentType: CONTENT_TYPES[extension],
+    contentType: itemAt(CONTENT_TYPES, extension),
     body: readFileSync(`tests/e2e/stand-ins/${name}`),
   });
 };

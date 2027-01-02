@@ -32,6 +32,7 @@
  * a teacher typed as `D'Arcy {n} #` renders as exactly that.
  */
 
+import { itemAt } from '../item-at.ts';
 export type MessageValue =
   string | number | readonly string[] | readonly number[];
 
@@ -166,32 +167,41 @@ class Parser {
       if (this.template[this.index] === '}') break;
       if (this.index >= this.template.length)
         this.fail('unterminated slot', open);
-      const keyAt = this.index;
-      const key =
-        (kind === 'plural'
-          ? (this.match(EXACT_KEY) ?? this.match(NAME))
-          : this.match(SELECT_KEY)) ?? this.fail('expected a branch key');
-      if (
-        kind === 'plural' &&
-        !key.startsWith('=') &&
-        !PLURAL_CATEGORIES.has(key)
-      )
-        this.fail(`"${key}" is not a CLDR plural category`, keyAt);
-      if (branches.has(key)) this.fail(`branch "${key}" is given twice`, keyAt);
-      this.skipSpace();
-      if (this.template[this.index] !== '{')
-        this.fail(`branch "${key}" has no body`, keyAt);
-      this.index += 1;
-      const body = this.parts(kind === 'plural');
-      if (this.template[this.index] !== '}')
-        this.fail(`branch "${key}" is unterminated`, keyAt);
-      this.index += 1;
+      const [key, body] = this.branch(kind, branches);
       branches.set(key, body);
     }
     this.index += 1;
     if (!branches.has('other'))
       this.fail(`${kind} needs an "other" branch`, open);
     return { kind, name, branches };
+  }
+
+  /** One `key {body}` of a plural or a select, refused when `taken` holds it. */
+  private branch(
+    kind: 'plural' | 'select',
+    taken: ReadonlyMap<string, unknown>,
+  ): [string, readonly MessagePart[]] {
+    const keyAt = this.index;
+    const key =
+      (kind === 'plural'
+        ? (this.match(EXACT_KEY) ?? this.match(NAME))
+        : this.match(SELECT_KEY)) ?? this.fail('expected a branch key');
+    if (
+      kind === 'plural' &&
+      !key.startsWith('=') &&
+      !PLURAL_CATEGORIES.has(key)
+    )
+      this.fail(`"${key}" is not a CLDR plural category`, keyAt);
+    if (taken.has(key)) this.fail(`branch "${key}" is given twice`, keyAt);
+    this.skipSpace();
+    if (this.template[this.index] !== '{')
+      this.fail(`branch "${key}" has no body`, keyAt);
+    this.index += 1;
+    const body = this.parts(kind === 'plural');
+    if (this.template[this.index] !== '}')
+      this.fail(`branch "${key}" is unterminated`, keyAt);
+    this.index += 1;
+    return [key, body];
   }
 
   private match(pattern: RegExp): string | undefined {
@@ -267,7 +277,7 @@ const LIST_JOINS: Readonly<
 };
 
 function joinList(items: readonly string[], locale: string): string {
-  const join = LIST_JOINS[locale.split('-')[0].toLowerCase()];
+  const join = LIST_JOINS[itemAt(locale.split('-'), 0).toLowerCase()];
   if (join === undefined) throw new Error(`no list join for ${locale}`);
   if (items.length <= 1) return items.join('');
   if (items.length === 2) return items.join(join.two);
@@ -281,7 +291,7 @@ const isList = (
 function valueOf(params: MessageParams, name: string): MessageValue {
   if (!Object.hasOwn(params, name))
     throw new Error(`no value was given for {${name}}`);
-  return params[name];
+  return itemAt(params, name);
 }
 
 function countOf(value: MessageValue, name: string): number {

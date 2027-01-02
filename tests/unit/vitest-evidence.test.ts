@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { playwrightShapeOfVitest } from '../../scripts/vitest-evidence.mjs';
 import {
@@ -115,7 +116,7 @@ describe('playwrightShapeOfVitest: a Vitest run read as a Playwright report', ()
 
   it('reads a failed test as failed', () => {
     expect(
-      read(vitestReport([assertion({ status: 'failed' })]))[0].status,
+      itemAt(read(vitestReport([assertion({ status: 'failed' })])), 0).status,
     ).toBe('failed');
   });
 
@@ -154,8 +155,10 @@ describe('playwrightShapeOfVitest: a Vitest run read as a Playwright report', ()
 
   it('rounds a test duration to the whole milliseconds Playwright reports', () => {
     expect(
-      read(vitestReport([assertion({ duration: 1559.7103330000027 })]))[0]
-        .duration,
+      itemAt(
+        read(vitestReport([assertion({ duration: 1559.7103330000027 })])),
+        0,
+      ).duration,
     ).toBe(1560);
   });
 

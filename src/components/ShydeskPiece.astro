@@ -32,8 +32,17 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
 <script is:inline src={embedScriptUrl(origin)} defer></script>
 
 <style is:global>
+  /*
+   * The piece's space is reserved before its script runs, so nothing below
+   * it moves when it changes from loading to its message (#1504; web.dev,
+   * Optimize CLS; shydesk docs/embedding.md "Reserve its space"). 3.2em is
+   * two lines at the piece's 1.6 line-height (25.6px at 16px): the message
+   * takes two lines at 320px in id, vi and th, 51px on CI run 52398544178,
+   * so ShyDesk's 3em, measured at a 1.5 line-height, is 3px short here.
+   */
   shydesk-support {
     display: block;
+    min-height: 3.2em;
     --shydesk-font: var(--font-body);
     --shydesk-text: var(--ink);
     --shydesk-background: var(--surface);
@@ -41,5 +50,45 @@ const origin = shydeskOrigin(import.meta.env.PUBLIC_SHYDESK_URL);
     --shydesk-accent-text: var(--on-accent);
     --shydesk-border: var(--border-strong);
     --shydesk-error: var(--danger);
+  }
+
+  /*
+   * Once ShyDesk is ready it draws its form, which is far taller than its
+   * loading line, so the space held is the ready form's (#1511). Each figure
+   * is the tallest settled height measured at the band's narrowest width, in
+   * Chromium, Firefox and WebKit, all five locales, light and dark (deploy-dev
+   * run 52418067266; recorded on #1511), rounded up to the next 10px. The
+   * form only gets shorter as the width grows, so the narrowest width of a
+   * band is its tallest. Bands are ShyDesk's: 320, 375, 768 and 1280px.
+   *
+   * The ticket view's reserve fits its ready content to the pixel (#1514):
+   * ShyDesk v0.2.0's ready ticket is 762.36px at 320 and 375 and 736.77px at
+   * 768 and 1280 in Chromium, the tallest engine (Firefox and WebKit up to
+   * 0.80px shorter; light and dark alike; deploy-dev run 52561555450),
+   * rounded up to a whole pixel.
+   */
+  shydesk-support[view='contact'] {
+    min-height: 1010px;
+  }
+  shydesk-support[view='ticket'] {
+    min-height: 763px;
+  }
+  @media (min-width: 375px) {
+    shydesk-support[view='contact'] {
+      min-height: 980px;
+    }
+  }
+  @media (min-width: 768px) {
+    shydesk-support[view='contact'] {
+      min-height: 850px;
+    }
+    shydesk-support[view='ticket'] {
+      min-height: 737px;
+    }
+  }
+  @media (min-width: 1280px) {
+    shydesk-support[view='contact'] {
+      min-height: 830px;
+    }
   }
 </style>

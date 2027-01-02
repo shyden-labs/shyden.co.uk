@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { itemAt } from '../src/lib/item-at.ts';
 import { posix } from 'node:path';
 import ts from 'typescript';
 import { isCallback } from './playwright-declarations';
@@ -93,7 +94,7 @@ const parse = (source: string): ts.SourceFile =>
   ts.createSourceFile('checks.ts', source, ts.ScriptTarget.Latest, true);
 
 /** `a.b.c` as `['a', 'b', 'c']`; null when the chain does not start at a bare name. */
-function calleeChain(callee: ts.Expression): string[] | null {
+function calleeChain(callee: ts.Expression): [string, ...string[]] | null {
   const names: string[] = [];
   let node = callee;
   while (ts.isPropertyAccessExpression(node)) {
@@ -107,7 +108,8 @@ function calleeChain(callee: ts.Expression): string[] | null {
 function isAssertion(chain: readonly string[]): boolean {
   if (chain[0] === 'expect')
     return (
-      chain.length === 1 || (chain.length === 2 && EXPECT_MEMBERS.has(chain[1]))
+      chain.length === 1 ||
+      (chain.length === 2 && EXPECT_MEMBERS.has(itemAt(chain, 1)))
     );
   return chain[0] === 'assert' && chain.length <= 2;
 }
@@ -181,10 +183,13 @@ interface ModuleFacts {
   /** Each name bound by a relative import or re-export, to where it comes from. */
   readonly imports: Map<
     string,
-    { specifier: string; module?: string; name: string }
+    { specifier: string; module: string | undefined; name: string }
   >;
   /** Each namespace import of a relative module. */
-  readonly namespaces: Map<string, { specifier: string; module?: string }>;
+  readonly namespaces: Map<
+    string,
+    { specifier: string; module: string | undefined }
+  >;
   /** `export { local as exported }`, by exported name. */
   readonly aliases: Map<string, string>;
 }
@@ -209,9 +214,12 @@ function factsOf(
   const functions = new Map<string, ts.Node>();
   const imports = new Map<
     string,
-    { specifier: string; module?: string; name: string }
+    { specifier: string; module: string | undefined; name: string }
   >();
-  const namespaces = new Map<string, { specifier: string; module?: string }>();
+  const namespaces = new Map<
+    string,
+    { specifier: string; module: string | undefined }
+  >();
   const aliases = new Map<string, string>();
   for (const statement of parse(source).statements) {
     if (ts.isFunctionDeclaration(statement) && statement.name)
@@ -319,7 +327,7 @@ class CheckingFunctions {
     const facts = this.factsOf(path);
     if (!chain || !facts) return null;
     if (chain.length === 1) {
-      const [name] = chain;
+      const name = itemAt(chain, 0);
       if (
         facts.functions.has(name) ||
         facts.imports.has(name) ||
@@ -332,7 +340,7 @@ class CheckingFunctions {
       chain.length === 2 ? facts.namespaces.get(chain[0]) : undefined;
     if (namespace)
       return namespace.module
-        ? this.checks(namespace.module, chain[1])
+        ? this.checks(namespace.module, itemAt(chain, 1))
         : undefined;
     return null;
   }
@@ -456,7 +464,9 @@ export function indirectChecksOf(
       count(`(?<![\\w$.])${escapeRegex(name)}${CALL_OPEN}`) -
       count(`\\bfunction\\s+${escapeRegex(name)}${CALL_OPEN}`);
   for (const dotted of checkingNamespaced) {
-    const [namespace, member] = dotted.split('.');
+    const parts = dotted.split('.');
+    const namespace = itemAt(parts, 0);
+    const member = itemAt(parts, 1);
     textWhole += count(
       `(?<![\\w$.])${escapeRegex(namespace)}\\s*\\.\\s*${escapeRegex(member)}${CALL_OPEN}`,
     );

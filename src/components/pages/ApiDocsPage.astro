@@ -38,15 +38,21 @@ const spec = JSON.stringify(parse(specText));
     {/* Apache-2.0 asks for its licence and the NOTICE beside the code we serve. */}
     <h2>Swagger UI {swaggerVersion}</h2>
     <details>
-      <summary>Notice</summary>
+      <summary>
+        <span>Notice</span>
+      </summary>
       <pre data-third-party-notice>{notice}</pre>
     </details>
     <details>
-      <summary>Apache License 2.0</summary>
+      <summary>
+        <span>Apache License 2.0</span>
+      </summary>
       <pre data-third-party-notice>{licence}</pre>
     </details>
     <details>
-      <summary>Licences of the code it bundles</summary>
+      <summary>
+        <span>Licences of the code it bundles</span>
+      </summary>
       <pre data-third-party-notice>{bundledLicences}</pre>
     </details>
   </section>

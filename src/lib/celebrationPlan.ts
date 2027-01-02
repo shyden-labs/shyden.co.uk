@@ -55,9 +55,9 @@ export function celebrationPlan(
   reduceMotion: boolean,
   rng: () => number,
 ): CelebrationStage[] {
-  const [first, second, third] = FANFARE_STAGES_S.map((s) =>
-    round(REVEAL_AT_S + s),
-  );
+  const first = round(REVEAL_AT_S + FANFARE_STAGES_S[0]);
+  const second = round(REVEAL_AT_S + FANFARE_STAGES_S[1]);
+  const third = round(REVEAL_AT_S + FANFARE_STAGES_S[2]);
   if (reduceMotion) {
     const still = { cannons: [], fireworks: [], twinkles: 0 };
     return [

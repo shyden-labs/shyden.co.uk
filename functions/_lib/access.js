@@ -12,6 +12,7 @@
  */
 
 /** The private API docs (#781) and the report health check (#782). */
+import { itemAt } from '../../src/lib/item-at.ts';
 const PRIVATE_PREFIXES = ['/api/docs/private', '/api/report/health'];
 const KEYS_KEPT_SECONDS = 600;
 const BASE64URL = /^[A-Za-z0-9_-]*$/;
@@ -75,8 +76,8 @@ export async function verifyAccessJwt(token, { teamDomain, aud, now, keys }) {
   const parts = token.split('.');
   if (parts.length !== 3) return false;
   try {
-    const header = jsonPart(parts[0]);
-    const claims = jsonPart(parts[1]);
+    const header = jsonPart(itemAt(parts, 0));
+    const claims = jsonPart(itemAt(parts, 1));
     if (header.alg !== 'RS256' || typeof header.kid !== 'string') return false;
     const jwk = keys.keys.find((key) => key.kid === header.kid);
     if (!jwk) return false;
@@ -90,7 +91,7 @@ export async function verifyAccessJwt(token, { teamDomain, aud, now, keys }) {
     const signed = await crypto.subtle.verify(
       'RSASSA-PKCS1-v1_5',
       key,
-      base64urlBytes(parts[2]),
+      base64urlBytes(itemAt(parts, 2)),
       new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
     );
     if (!signed) return false;

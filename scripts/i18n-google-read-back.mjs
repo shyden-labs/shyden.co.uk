@@ -43,6 +43,7 @@
  * smallest first. The decisions live in `src/lib/i18n/read-back.ts`; this
  * file is wiring: read, fetch, write.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -191,7 +192,7 @@ async function readBack(key) {
         body: JSON.stringify(
           googleBody(
             batch.map(({ text }) => googleHtml(text)),
-            googleSource(batch[0].locale),
+            googleSource(itemAt(batch, 0).locale),
           ),
         ),
       });
@@ -209,14 +210,19 @@ async function readBack(key) {
     // Counted before it gets here: a reply that fails its checks was still
     // billed.
     async (batch, body) => {
-      const { locale } = batch[0];
+      const { locale } = itemAt(batch, 0);
       googleTexts(body, batch.length).forEach((reading, at) => {
         // Saved unjudged: the coverage test fails until it has a verdict.
-        store.readings[locale][batch[at].text] = {
+        store.readings[locale][itemAt(batch, at).text] = {
           english: fromGoogleHtml(reading),
-          writers: writersOf(locale, batch[at].text, units[locale], drafts),
+          writers: writersOf(
+            locale,
+            itemAt(batch, at).text,
+            units[locale],
+            drafts,
+          ),
         };
-        readNow.add(`${locale}\n${batch[at].text}`);
+        readNow.add(`${locale}\n${itemAt(batch, at).text}`);
       });
       // The pending list only shrinks: a key leaves it once its text is read.
       store.pending[locale] = store.pending[locale].filter((pendingKey) =>
@@ -235,7 +241,10 @@ async function readBack(key) {
     units[locale]
       .filter((unit) => readNow.has(`${locale}\n${unit.translation}`))
       .map((unit) => {
-        const reading = store.readings[locale][unit.translation].english;
+        const reading = itemAt(
+          store.readings[locale],
+          unit.translation,
+        ).english;
         return {
           locale,
           key: unit.key,

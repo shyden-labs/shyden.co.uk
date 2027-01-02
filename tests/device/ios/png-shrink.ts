@@ -69,10 +69,12 @@ export function decodePng(png: Buffer): Image {
   // The row above the first is all zeros, as the format says. Each row picks
   // its filter once, so the per-byte loop holds no filter test: a branch per
   // byte made coverage instrumentation slow a 1200x630 decode ninefold and
-  // ran a unit test past 1 s on CI (#1245).
+  // ran a unit test past 1 s on CI (#1245). Plain
+  // indexing for the same reason, the rows being whole by the check above: a
+  // checked read (`itemAt`, `readUInt8`) took two to three times as long.
   const zeros = Buffer.alloc(stride);
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
+    const filter = raw.readUInt8(y * (stride + 1));
     const line = y * (stride + 1) + 1;
     const row = y * stride;
     const up = y > 0 ? pixels.subarray(row - stride, row) : zeros;
@@ -97,20 +99,26 @@ function unfilterRow(
   if (filter === 0) {
     into.copy(out);
   } else if (filter === 1) {
-    for (let i = 0; i < first; i++) out[i] = into[i];
+    for (let i = 0; i < first; i++) out[i] = into[i] ?? 0;
     for (let i = channels; i < n; i++)
-      out[i] = (into[i] + out[i - channels]) & 0xff;
+      out[i] = ((into[i] ?? 0) + (out[i - channels] ?? 0)) & 0xff;
   } else if (filter === 2) {
-    for (let i = 0; i < n; i++) out[i] = (into[i] + up[i]) & 0xff;
+    for (let i = 0; i < n; i++) out[i] = ((into[i] ?? 0) + (up[i] ?? 0)) & 0xff;
   } else if (filter === 3) {
-    for (let i = 0; i < first; i++) out[i] = (into[i] + (up[i] >> 1)) & 0xff;
-    for (let i = channels; i < n; i++)
-      out[i] = (into[i] + ((out[i - channels] + up[i]) >> 1)) & 0xff;
-  } else if (filter === 4) {
-    for (let i = 0; i < first; i++) out[i] = (into[i] + up[i]) & 0xff;
+    for (let i = 0; i < first; i++)
+      out[i] = ((into[i] ?? 0) + ((up[i] ?? 0) >> 1)) & 0xff;
     for (let i = channels; i < n; i++)
       out[i] =
-        (into[i] + paeth(out[i - channels], up[i], up[i - channels])) & 0xff;
+        ((into[i] ?? 0) + (((out[i - channels] ?? 0) + (up[i] ?? 0)) >> 1)) &
+        0xff;
+  } else if (filter === 4) {
+    for (let i = 0; i < first; i++)
+      out[i] = ((into[i] ?? 0) + (up[i] ?? 0)) & 0xff;
+    for (let i = channels; i < n; i++)
+      out[i] =
+        ((into[i] ?? 0) +
+          paeth(out[i - channels] ?? 0, up[i] ?? 0, up[i - channels] ?? 0)) &
+        0xff;
   } else {
     throw new Error(`corrupt PNG: row ${y} has filter ${filter}`);
   }
@@ -158,7 +166,7 @@ function boxShrink(image: Image, width: number, height: number): Image {
         let sum = 0;
         for (let sy = top; sy < bottom; sy++)
           for (let sx = left; sx < right; sx++)
-            sum += pixels[(sy * image.width + sx) * channels + k];
+            sum += pixels[(sy * image.width + sx) * channels + k] ?? 0;
         out[(y * width + x) * channels + k] = Math.round(sum / count);
       }
     }

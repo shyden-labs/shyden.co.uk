@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { ANDROID_RUN_FILES } from '../../scripts/phone-files.mjs';
 import { join } from 'node:path';
 import { adb } from '../../scripts/adb.mjs';
@@ -77,7 +78,7 @@ export function dump(): UiNode[] {
 
 /** A node the screen really shows: a dump can still hold the screens behind this one. */
 function shown(nodes: readonly UiNode[], query: NodeQuery): UiNode | undefined {
-  const screen = nodes[0].bounds;
+  const screen = itemAt(nodes, 0).bounds;
   return nodes.find(
     (node) =>
       findNode([node], query) !== undefined &&
@@ -118,7 +119,7 @@ async function scrollToAndTap(query: NodeQuery, why: string): Promise<void> {
       await sleep(SETTLE_MS);
       return;
     }
-    const { right, bottom } = nodes[0].bounds;
+    const { right, bottom } = itemAt(nodes, 0).bounds;
     adb([
       'shell',
       'input',

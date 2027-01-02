@@ -149,21 +149,23 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
     ).toEqual([]);
   });
 
-  it('keeps http-cache-semantics pinned to 4.2.0, so a refresh cannot read as a fix', () => {
-    // 4.3.0 sits outside the advisory's <= 4.2.0 range with the same
-    // max-stale code, so pulling it would mark alert 13 fixed over an
-    // unchanged bug. A real fix, if one ships, lifts this pin in its own ticket.
+  it('keeps http-cache-semantics pinned to 4.3.0, which still ships the ungated max-stale branch', () => {
+    // 4.2.0 was held so a refresh could not mark alert 13 fixed over the
+    // unchanged max-stale code (#457). GitHub withdrew that alert, and 4.3.0
+    // is the real fix for GHSA-f27v-pv5m-c5g6 (Vary wildcard, high, alert 43),
+    // so the pin moves to it (#1506). Its max-stale branch is still ungated,
+    // so the config guard above still stands.
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
       overrides?: Record<string, string>;
     };
     const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
       packages: Record<string, { version?: string }>;
     };
-    expect(manifest.overrides?.['http-cache-semantics'], '#457').toBe('4.2.0');
+    expect(manifest.overrides?.['http-cache-semantics'], '#1506').toBe('4.3.0');
     expect(
       lock.packages['node_modules/http-cache-semantics']?.version,
-      '#457',
-    ).toBe('4.2.0');
+      '#1506',
+    ).toBe('4.3.0');
     expect(maxStaleBranch(readFileSync(CACHE, 'utf8'))).toBe('ungated');
   });
 });
@@ -227,8 +229,23 @@ describe('the build fetches no remote image while the cache is unfixed (#457)', 
  * experimental collection flags, the image domains/remotePatterns schema
  * unchanged. internal-helpers moved to 0.14.0: in remote.js only the
  * default-port lookup now lower-cases the protocol.
+ * Re-read on 7.5.1 (2026-12-19, Dependabot #1446): the whole package was
+ * compared with 7.5.0. Everything under dist/assets and dist/core/config is
+ * byte for byte the same, on the same internal-helpers 0.14.0; only the CLI,
+ * the content layer, the dev server and the version strings changed.
+ * Re-read on 7.5.2 (2026-12-19, #1419): compared whole again; dist/assets
+ * and dist/core/config are 7.5.1's byte for byte, on internal-helpers 0.14.0.
+ * Re-read on 7.5.3 (2026-12-29, Dependabot #1497, #1510): build/remote.js is
+ * 7.5.2's byte for byte and still the only importer. generate.js only adds
+ * deleteUnreferencedImages, which removes emitted files nothing referenced
+ * and loads nothing remote; internal.js names its static-image condition
+ * generatesStaticImage, unchanged, and records an image it does not generate
+ * as referenced; config.js only resolves the root through realpath. The
+ * image domains/remotePatterns schema is unchanged. internal-helpers moved to
+ * 0.14.1: remote.js (isRemoteAllowed) is 0.14.0's byte for byte; only
+ * collections.d.ts and the version changed.
  */
-const ASTRO_READ = '7.5.0';
+const ASTRO_READ = '7.5.3';
 
 describe('the path into http-cache-semantics is the one #457 read', () => {
   it('only astro depends on http-cache-semantics', () => {

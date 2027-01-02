@@ -8,6 +8,7 @@
  * motion the plan holds the glow alone, and the canvas is never drawn on.
  * The canvas takes no pointer, so a tap or a key under it always lands.
  */
+import { itemAt } from '../lib/item-at.ts';
 import {
   celebrationPlan,
   CELEBRATION_END_S,
@@ -92,7 +93,7 @@ export function startCelebration(
           y: volley.y * height,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          colour: palette[i % palette.length],
+          colour: itemAt(palette, i % palette.length),
           life: 1,
           rotation: rng() * 6,
           spin: (rng() - 0.5) * 0.4,
@@ -103,7 +104,7 @@ export function startCelebration(
       }
     }
     for (const burst of stage.fireworks) {
-      const colour = palette[Math.floor(rng() * palette.length)];
+      const colour = itemAt(palette, Math.floor(rng() * palette.length));
       for (let i = 0; i < burst.count; i++) {
         const angle = (i / burst.count) * Math.PI * 2;
         const speed = 4 + rng() * 6;

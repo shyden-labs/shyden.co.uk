@@ -1,4 +1,5 @@
 import { GROUP_ONLY } from '../group-tags';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { tabKey } from '../tab-key';
 import { tabTo } from '../tab-to';
 import { tapOn } from '../real-touch';
@@ -112,7 +113,7 @@ test(
     // The last block: were the ids shared, each label would name the FIRST
     // element with its id, so the first block would pass by accident and the
     // last cannot.
-    const locale = BETA[BETA.length - 1];
+    const locale = itemAt(BETA, BETA.length - 1);
     const t = getSiteStrings(locale).report;
     const details = block(page, locale);
     await tabTo(details.locator('summary'));

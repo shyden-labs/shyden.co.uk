@@ -4,6 +4,7 @@
  * calls that fetch the dump and send the tap live with the caller.
  */
 
+import { itemAt } from '../../src/lib/item-at.ts';
 export interface Bounds {
   left: number;
   top: number;
@@ -30,11 +31,13 @@ const ENTITIES: Record<string, string> = {
 };
 
 const decode = (value: string): string =>
-  value.replace(/&(amp|lt|gt|quot|apos);/g, (entity) => ENTITIES[entity]);
+  value.replace(/&(amp|lt|gt|quot|apos);/g, (entity) =>
+    itemAt(ENTITIES, entity),
+  );
 
 function attribute(tag: string, name: string): string {
   const match = new RegExp(`\\s${name}="([^"]*)"`).exec(tag);
-  return match ? decode(match[1]) : '';
+  return match ? decode(itemAt(match, 1)) : '';
 }
 
 /** Every node of the dump, in document order. Throws, naming why, when there are none. */
@@ -111,6 +114,7 @@ export function radioBefore(nodes: readonly UiNode[], label: string): UiNode {
   const at = nodes.findIndex((node) => node.text === label);
   if (at < 0) throw new Error(`"${label}" is not on the screen`);
   for (let i = at - 1; i >= 0; i--)
-    if (nodes[i].className.endsWith('RadioButton')) return nodes[i];
+    if (itemAt(nodes, i).className.endsWith('RadioButton'))
+      return itemAt(nodes, i);
   throw new Error(`no radio button comes before "${label}"`);
 }

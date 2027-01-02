@@ -9,6 +9,7 @@
  * exactly the same result — the animation is a presentation of the answer, never
  * the means of producing it.
  */
+import { itemAt } from '../lib/item-at.ts';
 import {
   anonymousStudent,
   buildGroups,
@@ -433,7 +434,6 @@ if (form) {
   /** Each recording the deal plays (SFX_MANIFEST), by name, to its built
    *  URL. A name with no built file is left out, and plays its tone. */
   const sfxAssetUrls = sfxUrlsByName(SFX_MANIFEST, builtSfxUrls);
-  const allSfxAssetUrls: readonly string[] = Object.values(sfxAssetUrls);
 
   /** Resolved bytes per URL, or `null` once a fetch has failed -- fetched at
    *  most once per URL regardless of how many times ensureBytesLoading is
@@ -452,6 +452,39 @@ if (form) {
     return pending;
   };
 
+  let variationRng: (() => number) | null = null;
+
+  /** Seeded once, from `Math.random()`: fine here, in the wiring; the pure
+   *  modules take it as a parameter so their tests can seed it. */
+  const ensureVariationRng = (): (() => number) => {
+    variationRng ??= createPrng(Math.floor(Math.random() * 0xffffffff));
+    return variationRng;
+  };
+
+  const audioBus = createDealBus(
+    () => new (window.AudioContext ?? (window as any).webkitAudioContext)(),
+    ensureVariationRng(),
+  );
+
+  /** The recordings are decoded ahead of the first deal (#1502), before any
+   *  tap has let an AudioContext start, so they decode through an offline
+   *  context, which needs no tap and draws no autoplay warning. A decoded
+   *  buffer plays in any context. Where there is no OfflineAudioContext,
+   *  the deal's own context decodes them. */
+  let decodeCtx: BaseAudioContext | null = null;
+  const ensureDecodeCtx = (): BaseAudioContext => {
+    decodeCtx ??=
+      typeof OfflineAudioContext === 'function'
+        ? new OfflineAudioContext(1, 1, 48_000)
+        : audioBus.ensure().ctx;
+    return decodeCtx;
+  };
+  const sample = createSampleCache({
+    urls: sfxAssetUrls,
+    bytes: ensureBytesLoading,
+    decode: (bytes) => ensureDecodeCtx().decodeAudioData(bytes),
+  });
+
   /**
    * "Sound is known to be wanted", per the brief, is two triggers:
    *
@@ -467,9 +500,12 @@ if (form) {
    * #1339), so motion no longer changes either trigger. Both call sites are
    * further down (the on-load one at the end of "── settings", the toggle-on
    * one inside soundToggle's own `change` listener).
+   *
+   * Each trigger fetches every recording AND decodes it (#1502), so the
+   * first deal of a visit plays recordings, not its stand-in tones.
    */
   const prefetchSoundAssets = (): void => {
-    for (const url of allSfxAssetUrls) void ensureBytesLoading(url);
+    sample.warm();
   };
 
   // ── settings ────────────────────────────────────────────────────────────
@@ -1274,18 +1310,18 @@ if (form) {
       rosterProblemEl.textContent = '';
     } else {
       rosterProblemEl.hidden = false;
-      const message = problems[0].message;
+      const message = itemAt(problems, 0).message;
       if (rosterProblemEl.textContent !== message) {
         rosterProblemEl.textContent = message;
       }
     }
 
-    if (warnings.length === 0) {
+    const [message] = warnings;
+    if (message === undefined) {
       rosterWarningEl.hidden = true;
       rosterWarningEl.textContent = '';
     } else {
       rosterWarningEl.hidden = false;
-      const message = warnings[0];
       if (rosterWarningEl.textContent !== message) {
         rosterWarningEl.textContent = message;
       }
@@ -1606,29 +1642,11 @@ if (form) {
   // ── sound (#1339: real recorded notes, a timpani roll, the Jackpot) ─────
   // What plays, and when, is pure data in src/lib/dealSound.ts; how it plays,
   // and how it stops, is src/scripts/deal-audio.ts; the one AudioContext,
-  // made lazily on the first effect, its bus and the recordings decoded on
-  // first use are src/scripts/deal-bus.ts. This section only wires them to
-  // the page, with the bytes the prefetch above already holds. A recording
+  // made lazily on the first effect, its bus and the recordings decoded
+  // ahead of use are src/scripts/deal-bus.ts, made with the prefetch above.
+  // This section only wires them to the page. A recording
   // not ready, a failed fetch or no AAC all fall back the same way: a plain
   // tone at the same pitch, never noise.
-  let variationRng: (() => number) | null = null;
-
-  /** Seeded once, from `Math.random()`: fine here, in the wiring; the pure
-   *  modules take it as a parameter so their tests can seed it. */
-  const ensureVariationRng = (): (() => number) => {
-    variationRng ??= createPrng(Math.floor(Math.random() * 0xffffffff));
-    return variationRng;
-  };
-
-  const audioBus = createDealBus(
-    () => new (window.AudioContext ?? (window as any).webkitAudioContext)(),
-    ensureVariationRng(),
-  );
-  const sample = createSampleCache({
-    urls: sfxAssetUrls,
-    bytes: ensureBytesLoading,
-    decode: (bytes) => audioBus.ensure().ctx.decodeAudioData(bytes),
-  });
 
   const dealAudio = createDealAudio({
     ctx: () => audioBus.ensure().ctx,
@@ -1914,7 +1932,7 @@ if (form) {
       // Asked to finish: land the rest in one frame, then fall out of the
       // loop to the same completion path a full deal takes.
       if (dealSkip) break;
-      cards[i].classList.add('dealt');
+      itemAt(cards, i).classList.add('dealt');
       sfx.land(i, cards.length);
       await new Promise((r) => setTimeout(r, step));
     }

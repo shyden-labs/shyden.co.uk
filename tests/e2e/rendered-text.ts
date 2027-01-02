@@ -174,7 +174,7 @@ export const visualJoins = (page: Page) =>
       for (let i = 0; i < kids.length - 1; i++) {
         const left = kids[i];
         const right = kids[i + 1];
-        if (!left.text.trim() || !right.text.trim()) continue;
+        if (!left?.text.trim() || !right?.text.trim()) continue;
         // A space on either side of the join means the join is fine.
         if (/\s$/.test(left.text) || /^\s/.test(right.text)) continue;
 

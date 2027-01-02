@@ -13,6 +13,7 @@
  *
  * Recipe and measurements: `.superpowers/sdd/838/wda-recipe.md`.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { execFile, spawn as nodeSpawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
@@ -57,7 +58,7 @@ const AUTOMATION_TIMEOUT = /Timed out while enabling automation mode/;
 /** @param {string} line @returns {string | null} */
 export function parseReadyLine(line) {
   const match = READY.exec(line);
-  return match === null ? null : match[1];
+  return match === null ? null : itemAt(match, 1);
 }
 
 /** @param {string} file @param {string[]} args @param {{ timeoutMs: number }} options @returns {Promise<string>} */

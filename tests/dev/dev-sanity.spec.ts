@@ -3,7 +3,7 @@ import { PRIVACY_EN, PRIVACY_ID } from '../../src/lib/legal/privacy';
 import { typeInto } from '../real-typing';
 import { chooseOption } from '../real-select';
 import { supportTestAddress } from './support-address';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { makeGroups } from '../make-groups';
 import {
   LOCALES,
@@ -24,6 +24,11 @@ import { expectNotFoundServed } from '../not-found-served';
 import { atLeast44Soft, expectNoScrollSoft } from '../viewport';
 import { contrastRatio } from '../e2e/helpers';
 import { eachWidth } from '../each-width';
+import {
+  PIECE_BANDS,
+  readyPieceHeights,
+  recordPieceHeights,
+} from '../piece-heights';
 
 // Runs against the REAL deployed dev site behind the DEV pass (#1262 AC2).
 // baseURL + the pass header are supplied by playwright.dev.config.ts (env-driven).
@@ -225,7 +230,8 @@ test(
     // wait no room. Measured on Chromium in deploy-dev run 44885513312: sent
     // at 30.4 s, thread shown at 32.9 s. Each stage's time is printed per
     // engine, so a slower engine names the stage it spent.
-    test.setTimeout(90_000);
+    // The ticket's heights add eight more visits (#1511).
+    test.setTimeout(180_000);
     const started = Date.now();
     const engine = testInfo.project.name;
     const stage = (name: string) =>
@@ -233,19 +239,25 @@ test(
         `[support journey ${engine}] ${name} at ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
       );
     const words = `Support page check ${engine} ${started}`;
+    await recordPieceHeights(page);
     await page.goto('/support');
     const form = page.locator('shydesk-support');
     await typeInto(
-      form.getByLabel('Email'),
+      form.getByLabel('Email', { exact: true }),
       supportTestAddress(engine, started),
     );
-    await typeInto(form.getByLabel('Subject'), 'Support page check');
-    await chooseOption(form.getByLabel('Category'), 'question');
-    await typeInto(form.getByLabel('Message'), words);
+    await typeInto(
+      form.getByLabel('Subject', { exact: true }),
+      'Support page check',
+    );
+    // Category's label wraps its <select>, so its accessible name carries the
+    // chosen option ("Category Question"): an exact label never matches it.
+    await chooseOption(selectNamed(form, 'Category'), 'question');
+    await typeInto(form.getByLabel('Message', { exact: true }), words);
     page.on('filechooser', () => {});
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      tapOn(form.getByLabel('Photos and videos')),
+      tapOn(form.getByLabel('Photos and videos', { exact: true })),
     ]);
     await chooser.setFiles({
       name: 'support-photo.png',
@@ -263,13 +275,219 @@ test(
       .getByRole('link', { name: 'Private link', exact: true })
       .getAttribute('href');
     expect(link).toMatch(/\/support\/ticket\/?#t=/);
-    await page.goto(new URL(link ?? '', page.url()).toString());
+    const thread = new URL(link ?? '', page.url()).toString();
+    await page.goto(thread);
     await expect(page.locator('shydesk-support').getByText(words)).toBeVisible({
       timeout: 30_000,
     });
     stage('thread shown');
+    // The ticket page's piece holds one height to its ready thread (#1511).
+    await expectOneHeightToReady(page, thread, engine, 'the ticket page', {
+      fitsContent: true,
+    });
+    stage('ticket heights read');
   },
 );
+
+// The form speaks the page's language (#1301): the page hands ShyDesk's piece
+// its locale, and the piece draws itself in ShyDesk's own words for it
+// (shyden-labs/shydesk#309). The expected words are the list ShyDesk serves, keyed
+// by the English, so a reworded label is not a failure here; each must differ
+// from its English, so a list of English cannot pass. The words are held back
+// until the loading line is read, because on a fast line it is gone first.
+
+/**
+ * The piece holds ONE height from its first paint to its ready form (#1511),
+ * at the narrowest width of each band and in both themes, so nothing below it
+ * moves when the form appears. Each height list is printed with its engine,
+ * page, width and theme: those prints are AC1's measurements, the figures
+ * `ShydeskPiece.astro` reserves.
+ */
+const expectOneHeightToReady = async (
+  page: Page,
+  path: string,
+  engine: string,
+  // What the prints and failures call the page: a ticket's address holds
+  // its private token, which a public CI log must never show.
+  label = path,
+  // The ticket page's reserve is fitted to its ready content (#1514): the
+  // piece's own height is the reserve, so only the content's shows a gap.
+  { fitsContent = false }: { fitsContent?: boolean } = {},
+): Promise<void> => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await eachWidth(page, PIECE_BANDS, async (took) => {
+      // A blank page first, so a ticket's address, which differs from the
+      // page already open only after its #, still opens a new document.
+      await page.goto('about:blank');
+      await page.goto(path);
+      const heights = await readyPieceHeights(page);
+      process.stdout.write(
+        `[piece heights ${engine}] ${label} at ${took.width}px, ${colorScheme}: ${JSON.stringify(heights)}\n`,
+      );
+      const at = `${label} at ${took.width}px, ${colorScheme}`;
+      expect.soft(heights, at).toHaveLength(1);
+
+      // The ready form, as ShyDesk draws it, adds no sideways scroll, and
+      // nothing it draws escapes the piece (#1511 AC4). Page-level
+      // scrollWidth is not containment (CLAUDE.md), so every element in the
+      // piece's shadow trees is measured against the piece's own box.
+      await expectNoScrollSoft(page, at);
+      const { drawn, escaped, pieceHeight, contentHeight, leafHeight } =
+        await page.locator('shydesk-support').evaluate((piece) => {
+          const edge = piece.getBoundingClientRect();
+          const style = getComputedStyle(piece);
+          const below =
+            Number.parseFloat(style.paddingBottom) +
+            Number.parseFloat(style.borderBottomWidth);
+          const all: Element[] = [];
+          const walk = (root: ParentNode): void => {
+            for (const el of root.querySelectorAll('*')) {
+              all.push(el);
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          walk(piece);
+          if (piece.shadowRoot) walk(piece.shadowRoot);
+          const shown = all.filter(
+            (el) => el.getBoundingClientRect().width > 0,
+          );
+          // The content's height: from the piece's top to the lowest drawn
+          // element, plus the piece's own padding and border below it. The
+          // leaves' figure is printed beside it, so a wrapper stretched to
+          // the reserve cannot pass for content (#1514).
+          const reach = (els: Element[]): number =>
+            Math.max(
+              0,
+              ...els.map((el) => el.getBoundingClientRect().bottom - edge.top),
+            ) + below;
+          return {
+            pieceHeight: edge.height,
+            contentHeight: reach(shown),
+            leafHeight: reach(shown.filter((el) => el.childElementCount === 0)),
+            drawn: shown.length,
+            escaped: shown
+              .filter((el) => {
+                const box = el.getBoundingClientRect();
+                return (
+                  box.right > edge.right + 0.5 || box.left < edge.left - 0.5
+                );
+              })
+              .map(
+                (el) =>
+                  `${el.localName}: ${(el.textContent ?? '').trim().slice(0, 40)}`,
+              ),
+          };
+        });
+      expect
+        .soft(drawn, `${at}: elements drawn in the piece`)
+        .toBeGreaterThan(0);
+      expect.soft(escaped, `${at}: nothing escapes the piece`).toEqual([]);
+      process.stdout.write(
+        `[content height ${engine}] ${label} at ${took.width}px, ${colorScheme}: piece ${pieceHeight.toFixed(2)}, content ${contentHeight.toFixed(2)}, leaves ${leafHeight.toFixed(2)}\n`,
+      );
+      if (fitsContent) {
+        // Both ways (#1514): the reserve must hold the ready content, and
+        // leave no strip under it. The engines draw the same ticket up to
+        // 0.80px apart (deploy-dev run 52561555450: 762.36, 761.63 and
+        // 761.56px at 320 and 375; 736.77, 736.03 and 735.97px at 768 and
+        // 1280, Chromium, Firefox and WebKit), and the reserve is the
+        // tallest rounded up to a whole pixel, so the shortest leaves up to
+        // 1.44px: under 2px is no strip.
+        expect
+          .soft(
+            contentHeight - pieceHeight,
+            `${at}: the ready content fits inside the reserve`,
+          )
+          .toBeLessThanOrEqual(0.5);
+        expect
+          .soft(
+            pieceHeight - contentHeight,
+            `${at}: the reserve leaves no empty strip under the ready content`,
+          )
+          .toBeLessThan(2);
+      }
+    });
+  }
+};
+
+const FORM_FIELDS = ['Subject', 'Message', 'Photos and videos'];
+
+/**
+ * A select whose label wraps it, found by how its name starts: the label's
+ * text holds every option, and the select's own name ends with the chosen one
+ * (ShyDesk measured it on five browsers, shyden-labs/shydesk#363).
+ */
+const selectNamed = (form: Locator, name: string): Locator =>
+  form.getByRole('combobox', {
+    name: new RegExp(
+      `^${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+    ),
+  });
+
+for (const locale of LOCALES.filter((l) => l !== 'en'))
+  test(
+    `the support form on dev speaks ${locale}`,
+    {
+      tag: '@deployed-only',
+      annotation: {
+        type: 'deployed-only',
+        description:
+          'dev ShyDesk accepts https://dev.shyden.co.uk alone as an origin, so a preview of the build cannot draw its form',
+      },
+    },
+    async ({ page }, testInfo) => {
+      test.setTimeout(180_000);
+      await recordPieceHeights(page);
+      let release = () => {};
+      const loadingRead = new Promise<void>((done) => (release = done));
+      await page.route(/\/embed-text\//, async (route) => {
+        await loadingRead;
+        await route.continue();
+      });
+      const answered = page.waitForResponse(/\/embed-text\//, {
+        timeout: 20_000,
+      });
+      await page.goto(localisePath('/support', locale));
+      const form = page.locator('shydesk-support');
+      const loading = await form.getByText(/…$/).innerText();
+      release();
+
+      const answer = await answered;
+      expect(answer.url()).toContain(`/embed-text/${locale}.json`);
+      const words = (await answer.json()) as Record<string, string>;
+      const inLocale = (english: string): string => {
+        const word = words[english];
+        expect(word, `${locale} has words for "${english}"`).toBeTruthy();
+        expect(word, `"${english}" in ${locale}`).not.toBe(english);
+        return word ?? '';
+      };
+
+      expect.soft(loading).toBe(inLocale('Loading the support form…'));
+      const fields = [
+        { english: 'Category', field: selectNamed(form, inLocale('Category')) },
+        ...FORM_FIELDS.map((english) => ({
+          english,
+          field: form.getByLabel(inLocale(english), { exact: true }),
+        })),
+      ];
+      for (const { english, field } of fields)
+        await expect
+          .soft(field, `the "${english}" field, named in ${locale}`)
+          .toBeVisible({ timeout: 10_000 });
+      await expect
+        .soft(
+          form.getByRole('button', { name: inLocale('Send'), exact: true }),
+          `the Send button, named in ${locale}`,
+        )
+        .toBeEnabled({ timeout: 20_000 });
+      await expectOneHeightToReady(
+        page,
+        localisePath('/support', locale),
+        testInfo.project.name,
+      );
+    },
+  );
 
 // AC5's other half (#1032): the support form as dev ShyDesk draws it, in its
 // shadow DOM, takes a 44 px touch on every control, adds no sideways scroll
@@ -286,8 +504,9 @@ test(
         'dev ShyDesk accepts https://dev.shyden.co.uk alone as an origin, so a preview of the build cannot draw its form',
     },
   },
-  async ({ page }) => {
-    test.setTimeout(60_000);
+  async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await recordPieceHeights(page);
     const form = page.locator('shydesk-support');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
@@ -339,6 +558,7 @@ test(
             .toBeGreaterThanOrEqual(4.5);
       });
     }
+    await expectOneHeightToReady(page, '/support', testInfo.project.name);
   },
 );
 

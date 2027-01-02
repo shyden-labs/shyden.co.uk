@@ -83,7 +83,7 @@ type Allowance = {
   /** The rule's whole chain; absent for a colour written in code. */
   rule?: readonly string[];
   /** Absent for a file whose every literal is its purpose. */
-  literals?: readonly string[];
+  literals?: readonly string[] | undefined;
   reason: string;
 };
 

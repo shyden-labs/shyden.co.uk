@@ -13,6 +13,7 @@
  * the unit tests compare bytes with it.
  */
 
+import { itemAt } from '../../../../src/lib/item-at.ts';
 export type PlistValue =
   string | number | boolean | Buffer | readonly PlistValue[] | PlistDictionary;
 
@@ -220,13 +221,13 @@ export function decodeBinaryPlist(bytes: Buffer): PlistValue {
       const refs = refsAt(start, length * 2);
       const result: Record<string, PlistValue> = {};
       for (let index = 0; index < length; index += 1) {
-        const key = read(refs[index], depth + 1);
+        const key = read(itemAt(refs, index), depth + 1);
         if (typeof key !== 'string') {
           throw new PlistFormatError(
             `dictionary key ${index} at ${offset} is not a string`,
           );
         }
-        setEntry(result, key, read(refs[length + index], depth + 1));
+        setEntry(result, key, read(itemAt(refs, length + index), depth + 1));
       }
       return result;
     }
@@ -333,7 +334,7 @@ export function encodeBinaryPlist(value: PlistValue): Buffer {
       const keyRefs = keys.map((key) => visit(key, depth + 1));
       entry.refs = [
         ...keyRefs,
-        ...keys.map((key) => visit(node[key], depth + 1)),
+        ...keys.map((key) => visit(itemAt(node, key), depth + 1)),
       ];
     }
     return index;

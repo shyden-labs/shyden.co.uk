@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { THEMES } from '../palette';
 import { emulateTheme } from '../themes';
 import { PUBLISHED_ROUTES } from './published-paths';
@@ -29,6 +30,7 @@ import {
 import { ACCENT_CHECK, PALETTE_CHECKS } from './checks/palette';
 import { RECORDER_CHECKS } from './checks/recorders';
 import { PRIVACY_LINK_CHECKS } from './checks/privacy-link';
+import { SUMMARY_CHECKS } from './checks/summaries';
 import { PRIVACY_PAGE_CHECKS } from './checks/privacy-page';
 
 /**
@@ -61,8 +63,11 @@ import { PRIVACY_PAGE_CHECKS } from './checks/privacy-page';
  * size, then loads the page again at each width a check asks for. On a real
  * phone everything is read on its one load, at the width it has.
  */
-const [SEAM_CHECK, ...BODY_CHECKS] = RENDERED_TEXT_SELF_CHECKS;
-const [SPACE_CHECK, PLACEHOLDER_CHECK, TOUCHING_CHECK] = RENDERED_TEXT_CHECKS;
+const SEAM_CHECK = itemAt(RENDERED_TEXT_SELF_CHECKS, 0);
+const BODY_CHECKS = RENDERED_TEXT_SELF_CHECKS.slice(1);
+const SPACE_CHECK = itemAt(RENDERED_TEXT_CHECKS, 0);
+const PLACEHOLDER_CHECK = itemAt(RENDERED_TEXT_CHECKS, 1);
+const TOUCHING_CHECK = itemAt(RENDERED_TEXT_CHECKS, 2);
 
 const WALK: readonly PageCheck[] = [
   ...HEAD_CHECKS,
@@ -70,6 +75,7 @@ const WALK: readonly PageCheck[] = [
   ...SERVED_PAGE_CHECKS,
   ...REPORT_PRESENCE_CHECKS,
   ...PRIVACY_LINK_CHECKS,
+  ...SUMMARY_CHECKS,
   ...PRIVACY_PAGE_CHECKS,
   ...CHROME_CHECKS,
   ...HOMEPAGE_WIDTH_CHECKS,

@@ -18,6 +18,7 @@
  *
  * and commit the file in a pull request of its own.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { timingsFromLogs } from './e2e-shard-plan.mjs';
 
@@ -36,7 +37,7 @@ export function timingsFileText(source, seconds) {
   const sorted = Object.fromEntries(
     Object.keys(seconds)
       .sort((a, b) => a.localeCompare(b))
-      .map((key) => [key, Math.round(seconds[key] * 10) / 10]),
+      .map((key) => [key, Math.round(itemAt(seconds, key) * 10) / 10]),
   );
   return `${JSON.stringify({ source, seconds: sorted }, null, 2)}\n`;
 }

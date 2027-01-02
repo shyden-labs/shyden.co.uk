@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -150,7 +151,7 @@ describe('the count mode', () => {
       `GET /accounts/${ACCOUNT}/d1/database?name=shyden-reports`,
       `POST /accounts/${ACCOUNT}/d1/database/${PROD_ID}/query`,
     ]);
-    expect(JSON.parse(asked[1].body)).toEqual({
+    expect(JSON.parse(itemAt(asked, 1).body)).toEqual({
       sql: 'SELECT count(*) FROM reports',
     });
     expect(asked.every(({ auth }) => auth === 'Bearer cf-read-token')).toBe(
@@ -162,7 +163,7 @@ describe('the count mode', () => {
     const before = new Date().toISOString().slice(0, 10);
     await run();
     const after = new Date().toISOString().slice(0, 10);
-    const [list] = await github.record();
+    const list = itemAt(await github.record(), 0);
     const since = new URL(list.url, github.url).searchParams.get('since');
     // Either side of midnight UTC, if the run straddled it.
     expect([`${before}T00:00:00Z`, `${after}T00:00:00Z`]).toContain(since);

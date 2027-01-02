@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { blankCommentLines, isMarkerCommentLine } from './source-text';
 import { readFileSync } from 'node:fs';
@@ -365,7 +366,7 @@ describe('protected terms are wrapped before they are sent', () => {
     const broken = catalogue.filter(
       (source) =>
         unescapeXml(
-          unprotectTerms(buildRequestBody([source], 'zh').text[0]),
+          unprotectTerms(itemAt(buildRequestBody([source], 'zh').text, 0)),
         ) !== source,
     );
     expect(

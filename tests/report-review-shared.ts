@@ -3,6 +3,7 @@
  * suite's stand-ins and the logs suite's real cases (#822), so neither holds
  * a copy of the other's fixtures.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import {
   reportRows,
   type Catalogues,
@@ -38,7 +39,7 @@ export const answer = (results: unknown[]) => [
 ];
 
 export const row = (overrides: Record<string, unknown> = {}): ReportRow =>
-  reportRows(answer([stored(overrides)]))[0];
+  itemAt(reportRows(answer([stored(overrides)])), 0);
 
 /** Fixture tables: small, and different in every locale that matters here. */
 export const fixture: Catalogues = {

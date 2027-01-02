@@ -189,6 +189,59 @@ test.describe('header + footer', () => {
     },
   );
 
+  // #1125: Safari held keyboard focus on a clicked <summary> for good. Every
+  // disclosure a page shows is tapped, so one added later is covered too.
+  for (const path of [
+    '/',
+    '/classroom-groups',
+    '/yeetalk-calculators',
+    '/support',
+    '/api/docs/',
+  ]) {
+    test(
+      `${path}: focus walks on from every disclosure that was clicked`,
+      {
+        tag: '@desktop',
+        annotation: {
+          type: GROUP_ONLY,
+          description: 'a hardware keyboard: the phones have no Tab key',
+        },
+      },
+      async ({ page, browserName }) => {
+        // Narrow, so the header shows its menu beside the language list.
+        await atViewport(page, { width: 390, height: 844 });
+        await page.goto(path);
+        const summaries = page.locator('summary:visible');
+        await expect(summaries.first()).toBeVisible();
+        const count = await summaries.count();
+        expect(
+          count,
+          'the menu and the language list at least',
+        ).toBeGreaterThan(1);
+        for (let i = 0; i < count; i += 1) {
+          for (const direction of ['forwards', 'backwards'] as const) {
+            // A fresh page each time: an open menu lies over what is below it.
+            await page.goto(path);
+            const summary = summaries.nth(i);
+            const label =
+              (await summary.getAttribute('aria-label')) ??
+              (await summary.innerText());
+            const name = `${i + 1} of ${count}, ${label}, ${direction}`;
+            const before = await summary.evaluate(
+              (el) => (el.parentElement as HTMLDetailsElement).open,
+            );
+            await tapOn(summary);
+            await expect
+              .soft(summary.locator('xpath=..'), name)
+              .toHaveJSProperty('open', !before);
+            await page.keyboard.press(tabKey(browserName, direction));
+            await expect.soft(summary, name).not.toBeFocused();
+          }
+        }
+      },
+    );
+  }
+
   test('no header link overrides the visitor’s own Tab preference', async ({
     page,
   }) => {

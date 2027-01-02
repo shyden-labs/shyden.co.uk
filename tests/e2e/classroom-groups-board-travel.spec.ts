@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { recordDealTimes, dealSpread } from './deal-times';
 import { tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
@@ -547,7 +548,7 @@ test.describe('the board deals by moving students into their cards', () => {
     expect(
       Math.max(...rows.map((m) => m.delay + m.duration)),
       'the last landing',
-    ).toBe(schedule.starts[COUNT - 1] + FLIGHT_NORMAL_MS);
+    ).toBe(itemAt(schedule.starts, COUNT - 1) + FLIGHT_NORMAL_MS);
     expect(made.filter((m) => m.on === 'chip')).toHaveLength(COUNT);
     expect(
       made.filter((m) => m.on === 'card').map((m) => m.duration),

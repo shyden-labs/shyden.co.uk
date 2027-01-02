@@ -17,6 +17,7 @@
  * that stops runs the capture: a reader that cannot see is never a reason to
  * skip. `tests/guards/capture-scope.test.ts` traces the real tree.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { posix } from 'node:path';
 
 /**
@@ -70,8 +71,8 @@ const SPECIFIER = /(?:\bfrom|\bimport)\s*(?:\(\s*)?(['"])(\.\.?\/[^'"\n]+?)\1/g;
  * @returns {string[]}
  */
 export function relativeSpecifiers(source) {
-  return [...source.matchAll(SPECIFIER)].map(
-    ([, , specifier]) => specifier.split('?')[0],
+  return [...source.matchAll(SPECIFIER)].map((found) =>
+    itemAt(itemAt(found, 2).split('?'), 0),
   );
 }
 

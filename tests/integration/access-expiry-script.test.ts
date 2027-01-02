@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { join } from 'node:path';
 import { FAILURE_TITLE, NOT_ON_MAIN_NOTICE } from '../../src/lib/access-expiry';
@@ -321,7 +322,7 @@ describe('the report-failure mode', () => {
   it('asks GitHub for the workflow on main, with the token, first (#882)', async () => {
     const { code, out } = await run(['report-failure']);
     expect(code, out).toBe(0);
-    const [first] = await github.record();
+    const first = itemAt(await github.record(), 0);
     expect([first.method, first.url, first.auth]).toEqual([
       'GET',
       WORKFLOW_ON_MAIN,

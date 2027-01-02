@@ -38,7 +38,7 @@ export const PRIVACY_EN: LegalDocument = {
   title: 'Privacy — Shyden',
   description: 'What shyden.co.uk keeps about visitors, why, and for how long.',
   heading: 'Privacy',
-  updated: 'Last updated 22 November 2026.',
+  updated: 'Last updated 28 December 2026.',
   lead: [
     {
       kind: 'p',
@@ -115,7 +115,7 @@ export const PRIVACY_EN: LegalDocument = {
           kind: 'ul',
           items: [
             [
-              'The message, its replies and the email address are kept until a year after the conversation is closed. Photos and videos are deleted 30 days after it is closed. If it is reopened, the clock stops. Anything covered by a legal obligation to preserve it, or reported to the authorities, is kept for as long as that obligation lasts.',
+              'The message, its replies and the email address are kept until a year after the conversation is closed. Photos and videos are deleted 30 days after it is closed. If it is reopened, the clock stops. Anything covered by a legal obligation to preserve it, or reported to the authorities, is kept for as long as that obligation lasts. After that, only a record without the text stays: the ticket ID, product, type, status and dates.',
             ],
             [
               'Your internet address is checked by Cloudflare Turnstile, which keeps automated spam out, and is used to count requests so that no one can flood the form. Those counts are deleted within about an hour.',
@@ -141,7 +141,7 @@ export const PRIVACY_EN: LegalDocument = {
               text: "Cloudflare's privacy policy",
               href: 'https://www.cloudflare.com/privacypolicy/',
             },
-            ". ShyDesk's own request records, which include your internet address, your browser and an approximate location, are kept for 3 days.",
+            ". ShyDesk's own request records, which include your internet address, your browser and an approximate location, are kept for up to 7 days.",
           ],
         },
       ],
@@ -224,7 +224,7 @@ export const PRIVACY_ID: LegalDocument = {
   description:
     'Apa yang disimpan shyden.co.uk tentang pengunjung, mengapa, dan berapa lama.',
   heading: 'Privasi',
-  updated: 'Terakhir diperbarui 22 November 2026.',
+  updated: 'Terakhir diperbarui 28 Desember 2026.',
   lead: [
     {
       kind: 'p',
@@ -301,7 +301,7 @@ export const PRIVACY_ID: LegalDocument = {
           kind: 'ul',
           items: [
             [
-              'Pesan, balasannya, dan alamat email disimpan hingga satu tahun setelah percakapan ditutup. Foto dan video dihapus 30 hari setelah percakapan ditutup. Jika percakapan dibuka kembali, hitungan waktunya berhenti berjalan. Apa pun yang tercakup oleh kewajiban hukum untuk menyimpannya, atau yang dilaporkan kepada pihak berwenang, disimpan selama kewajiban itu berlaku.',
+              'Pesan, balasannya, dan alamat email disimpan hingga satu tahun setelah percakapan ditutup. Foto dan video dihapus 30 hari setelah percakapan ditutup. Jika percakapan dibuka kembali, hitungan waktunya berhenti berjalan. Apa pun yang tercakup oleh kewajiban hukum untuk menyimpannya, atau yang dilaporkan kepada pihak berwenang, disimpan selama kewajiban itu berlaku. Setelah itu, yang tersisa hanya catatan tanpa teksnya: ID tiket, produk, jenis, status, dan tanggal-tanggalnya.',
             ],
             [
               'Alamat internet Anda diperiksa oleh Cloudflare Turnstile, yang mencegah spam otomatis, dan digunakan untuk menghitung permintaan agar tidak ada yang dapat membanjiri formulir. Hitungan tersebut dihapus dalam waktu sekitar satu jam.',
@@ -327,7 +327,7 @@ export const PRIVACY_ID: LegalDocument = {
               text: 'kebijakan privasi Cloudflare',
               href: 'https://www.cloudflare.com/privacypolicy/',
             },
-            '. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan selama 3 hari.',
+            '. Catatan permintaan milik ShyDesk sendiri, yang mencakup alamat internet Anda, peramban Anda, dan perkiraan lokasi, disimpan paling lama 7 hari.',
           ],
         },
       ],

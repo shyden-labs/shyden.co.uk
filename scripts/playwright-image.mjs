@@ -19,6 +19,7 @@
  *
  *   node scripts/playwright-image.mjs   # writes ref=<image> to $GITHUB_OUTPUT
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { argv, env, exit } from 'node:process';
 
@@ -55,12 +56,12 @@ export function pinnedImage(dockerfileText) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => /^FROM\s/i.test(line));
-  const match = froms.length === 1 ? PINNED.exec(froms[0]) : null;
+  const match = froms.length === 1 ? PINNED.exec(itemAt(froms, 0)) : null;
   if (!match)
     throw new Error(
       `${DOCKERFILE} must hold one FROM ${REPOSITORY}:vX.Y.Z-noble@sha256:<64 hex>`,
     );
-  return { version: match[1], digest: match[2] };
+  return { version: itemAt(match, 1), digest: itemAt(match, 2) };
 }
 
 /**

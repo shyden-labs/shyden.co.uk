@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { withoutTsComments } from './source-text';
@@ -37,7 +38,9 @@ const sitemapLocales = (): Record<string, string> => {
   const source = withoutTsComments(readFileSync(CONFIG, 'utf8'));
   const block = /sitemap\(\s*\{[\s\S]*?locales:\s*\{([\s\S]*?)\}/.exec(source);
   if (!block) throw new Error(`${CONFIG}: no sitemap locales map found`);
-  const entries = [...block[1].matchAll(/([A-Za-z-]+)\s*:\s*'([^']+)'/g)];
+  const entries = [
+    ...itemAt(block, 1).matchAll(/([A-Za-z-]+)\s*:\s*'([^']+)'/g),
+  ];
   return Object.fromEntries(entries.map((m) => [m[1], m[2]]));
 };
 

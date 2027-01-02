@@ -66,6 +66,19 @@ describe('the privacy pages (#1080, #1082)', () => {
     ).toEqual(['Ask on the form.', 'a', 'b', 'c']);
   });
 
+  it("says ShyDesk's request records are kept up to 7 days, as Cloudflare keeps Workers Logs (#1252)", () => {
+    // Read on ShyDesk's live account on 2026-12-28: events at least 6 days 17
+    // hours old, and Cloudflare's Workers Logs limit is 7 days on every plan.
+    const line = (doc: LegalDocument, words: string) =>
+      legalTexts(doc).filter((text) => text.includes(words));
+    expect(line(PRIVACY_EN, "ShyDesk's own request records")).toEqual([
+      expect.stringMatching(/are kept for up to 7 days\.$/),
+    ]);
+    expect(line(PRIVACY_ID, 'Catatan permintaan milik ShyDesk')).toEqual([
+      expect.stringMatching(/disimpan paling lama 7 hari\.$/),
+    ]);
+  });
+
   it('the English opening ends by saying which text governs (Shyden, 2026-11-22)', () => {
     expect(legalTexts({ ...PRIVACY_EN, sections: [] }).at(-1)).toBe(
       'This page is also available in Indonesian. For residents of Indonesia, the Indonesian text governs; for everyone else, this English text governs.',

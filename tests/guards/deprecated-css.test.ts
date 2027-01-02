@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, searched } from '../source-files';
@@ -25,7 +26,7 @@ const DECLARATION = /(?:^|[{;])\s*(-{0,2}[a-z][\w-]*\s*:[^;{}]*)(?=[;}])/gi;
 
 /** Every declaration in `css`, which reaches here comment-free. */
 const declarationsIn = (css: string): string[] =>
-  [...css.matchAll(DECLARATION)].map(([, declaration]) => declaration.trim());
+  [...css.matchAll(DECLARATION)].map((found) => itemAt(found, 1).trim());
 
 /**
  * A `clip` declaration: the property itself, in any case. `clip-path`, a

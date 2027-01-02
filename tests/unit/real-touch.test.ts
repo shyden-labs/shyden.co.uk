@@ -157,9 +157,14 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
       wheelMoves = true,
       landsAfterSamples = 0,
       restyleOnWheel = 0,
+      pausesMidway = null as { firstPx: number; holdSamples: number } | null,
     } = {},
   ) {
     const sent: unknown[] = [];
+    // A turn the engine scrolls in two parts with a held frame between
+    // (CI's WebKit under load, #1448: 8 px of 59, then still past the rest
+    // check): the first part lands, the rest only after `holdSamples` reads.
+    let midway = pausesMidway;
     let scrollY = startY;
     // A restyle the turn meets (a theme switch's 1 px shift, #1296): the
     // element moves this far at once, while its scroll is still pending.
@@ -177,6 +182,13 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     });
     const land = () => {
       if (pending === null || pending.samples > 0) return;
+      if (midway !== null) {
+        const { firstPx, holdSamples } = midway;
+        midway = null;
+        scrollY = Math.min(maxScroll, Math.max(0, scrollY + firstPx));
+        pending = { dy: pending.dy - firstPx, samples: holdSamples };
+        return;
+      }
       scrollY = Math.min(maxScroll, Math.max(0, scrollY + pending.dy));
       pending = null;
     };
@@ -207,9 +219,17 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
         }
         const r = rect();
         if (arg === undefined)
-          return [r.x, r.y, r.width, r.height, 0, VIEW.height, 0, scrollY].join(
-            ',',
-          );
+          return [
+            r.x,
+            r.y,
+            r.width,
+            r.height,
+            0,
+            VIEW.height,
+            0,
+            scrollY,
+            maxScroll,
+          ].join(',');
         const point = {
           x: r.x + (arg.offset ? arg.offset.x : r.width / 2),
           y: r.y + (arg.offset ? arg.offset.y : r.height / 2),
@@ -287,6 +307,30 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     expect(wheelsOf(sent).every(([, dx, dy]) => dx === 0 && dy > 0)).toBe(true);
     expect(kinds(sent)).not.toContain('scrollIntoViewIfNeeded');
     clearOfTheEdges(centreY());
+  });
+
+  it('scrollToOn waits out a held frame mid-scroll and sends one turn, never a second on top (#1487)', async () => {
+    // Measured on CI's WebKit (run 51875268818): a 1228 px turn read at rest
+    // part-way, a second turn of 533 px sent on top, and the preview video
+    // ended 533 px past the view's middle, so the press landed off the page.
+    setUp();
+    const { target, sent, centreY } = fakeDesktop(2500, {
+      pausesMidway: { firstPx: 695, holdSamples: 40 },
+    });
+    await settle(scrollToOn(target));
+    expect(wheelsOf(sent)).toHaveLength(1);
+    clearOfTheEdges(centreY());
+  });
+
+  it('scrollToOn fails naming the distance when a turn stops short, never sending another (#1487)', async () => {
+    setUp();
+    const { target, sent } = fakeDesktop(2500, {
+      pausesMidway: { firstPx: 695, holdSamples: 1_000_000 },
+    });
+    await expect(settle(scrollToOn(target))).rejects.toThrow(
+      /moved 695 of 2160 px/,
+    );
+    expect(wheelsOf(sent)).toHaveLength(1);
   });
 
   it('scrollToOn turns the wheel the other way for an element above the view', async () => {
@@ -458,6 +502,32 @@ describe('the desktop engines scroll with the real wheel (#1004)', () => {
     });
     await settle(scrollOver(target, 240));
     expect(centreY()).toBe(320 + 1 - 240);
+  });
+
+  it('scrollOver returns only once the page has moved the whole turn, through a held frame mid-scroll (#1448)', async () => {
+    setUp();
+    const { target, centreY } = fakeDesktop(300, {
+      pausesMidway: { firstPx: 8, holdSamples: 40 },
+    });
+    await settle(scrollOver(target, 240));
+    expect(centreY()).toBe(320 - 240);
+  });
+
+  it('scrollOver stops at the end of the page when the turn asks for more (#1448)', async () => {
+    setUp();
+    const { target, centreY } = fakeDesktop(300, { length: 1000 });
+    await settle(scrollOver(target, 600));
+    expect(centreY()).toBe(320 - (1000 - 720));
+  });
+
+  it('scrollOver fails naming the distance when the page stops short of the turn (#1448)', async () => {
+    setUp();
+    const { target } = fakeDesktop(300, {
+      pausesMidway: { firstPx: 8, holdSamples: 1_000_000 },
+    });
+    await expect(settle(scrollOver(target, 240))).rejects.toThrow(
+      /moved 8 of 240 px/,
+    );
   });
 
   it('scrollOver wheels an element below the view in first', async () => {

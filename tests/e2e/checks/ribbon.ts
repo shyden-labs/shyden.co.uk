@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { itemAt } from '../../../src/lib/item-at.ts';
 import { test, expect } from '../fixtures';
 import { visibleLinesReaderScript } from '../../visible-text';
 import { shoot } from '../evidence';
@@ -99,7 +100,7 @@ const scoreRuns = async (
       text: string;
       ink: string;
       opacity: number;
-      rects: number[][];
+      rects: [number, number, number, number][];
     }[] = [];
     // Readable text anywhere on the first screen, over the band or not: the
     // producer the narrowed population above is taken from.
@@ -118,7 +119,12 @@ const scoreRuns = async (
       if (readable.length) seen += 1;
       const rects = readable
         .filter((r) => r.top < ribbon)
-        .map((r) => [r.x + 1, r.y + 1, r.width - 2, r.height - 2]);
+        .map((r): [number, number, number, number] => [
+          r.x + 1,
+          r.y + 1,
+          r.width - 2,
+          r.height - 2,
+        ]);
       if (rects.length)
         found.push({
           text: node.textContent.trim().slice(0, 40),
@@ -161,8 +167,13 @@ const scoreRuns = async (
             Math.max(1, Math.floor(w)),
             Math.max(1, Math.floor(h)),
           ).data;
-          for (let i = 0; i < d.length; i += 4)
-            seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+          // Every pixel is four bytes in range, so no byte is missing.
+          for (let i = 0; i < d.length; i += 4) {
+            const red = d[i] ?? 0;
+            const green = d[i + 1] ?? 0;
+            const blue = d[i + 2] ?? 0;
+            seen.add((red << 16) | (green << 8) | blue);
+          }
         }
         return [...seen];
       });
@@ -174,12 +185,13 @@ const scoreRuns = async (
     const ink = parseColour(run.ink);
     if (ink === null) throw new Error(`unreadable ink ${run.ink} at ${where}`);
     // No pixels would score Infinity, a pass nobody measured.
-    if (grounds[n].length === 0)
+    const ground = itemAt(grounds, n);
+    if (ground.length === 0)
       throw new Error(`no ground was read behind ${where}`);
     const drawn = { rgb: ink.rgb, alpha: ink.alpha * run.opacity };
-    const ratio = grounds[n].reduce((worst, packed) => {
-      const ground: RGB = [packed >> 16, (packed >> 8) & 255, packed & 255];
-      return Math.min(worst, contrast(over(drawn, ground), ground));
+    const ratio = ground.reduce((worst, packed) => {
+      const behind: RGB = [packed >> 16, (packed >> 8) & 255, packed & 255];
+      return Math.min(worst, contrast(over(drawn, behind), behind));
     }, Infinity);
     return { where, ratio };
   });

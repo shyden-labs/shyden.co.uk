@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,7 +57,7 @@ describe('the dashboard log', () => {
       { group: 'android', event: 'end' },
     ]);
     // `group` first, so a half-written final line still says whose it was.
-    expect(Object.keys(lines(file)[0])[0]).toBe('group');
+    expect(Object.keys(itemAt(lines(file), 0))[0]).toBe('group');
   });
 
   it('names the group unknown rather than leaving it out', () => {
@@ -64,7 +65,7 @@ describe('the dashboard log', () => {
     const log = new DashboardLog('probe', { DASHBOARD_JSONL_FILE: file });
     log.start();
     log.append({ event: 'end' });
-    expect(lines(file)[0].group).toBe('unknown-group');
+    expect(itemAt(lines(file), 0).group).toBe('unknown-group');
   });
 
   it('truncates, so an old run cannot bleed into this one', () => {
@@ -110,7 +111,7 @@ describe('the dashboard log', () => {
     rmSync(dirname(file), { recursive: true, force: true });
     log.append({ event: 'test' });
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error.mock.calls[0][0]).toContain('will stop updating for');
+    expect(itemAt(error.mock.calls, 0)[0]).toContain('will stop updating for');
   });
 
   it('stops being live once a write has failed, and says so', () => {

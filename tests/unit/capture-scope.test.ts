@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { pullRequestChanges } from '../../scripts/docs-only.mjs';
 import {
   captureFromDiff,
@@ -12,7 +13,7 @@ import {
 const tree = (files: Record<string, string>) => ({
   read: (path: string) => {
     if (!Object.hasOwn(files, path)) throw new Error(`read ${path}`);
-    return files[path];
+    return itemAt(files, path);
   },
   exists: (path: string) => Object.hasOwn(files, path),
 });

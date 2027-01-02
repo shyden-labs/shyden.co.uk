@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import {
   accountArguments,
@@ -1086,7 +1087,8 @@ describe('the tests a timed-out shard was running (#938)', () => {
 
   it('refuses a result with no start time', () => {
     const undated = spec('undated', 9, [result(1, 50, 0, 'skipped')]);
-    delete (undated.tests[0].results[0] as { startTime?: string }).startTime;
+    delete (itemAt(undated.tests, 0).results[0] as { startTime?: string })
+      .startTime;
     expect(() => runningAtTimeout(report([undated]))).toThrow(
       'a.spec.ts:9 › a group › undated holds a result with no start time (#938)',
     );

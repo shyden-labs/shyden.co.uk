@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import type { BackTranslationUnit } from './back-translate.ts';
 
 /**
@@ -28,13 +29,14 @@ export function editDistance(a: string, b: string): number {
     const current = [row];
     for (let column = 1; column <= to.length; column += 1)
       current[column] = Math.min(
-        previous[column] + 1,
-        current[column - 1] + 1,
-        previous[column - 1] + (from[row - 1] === to[column - 1] ? 0 : 1),
+        itemAt(previous, column) + 1,
+        itemAt(current, column - 1) + 1,
+        itemAt(previous, column - 1) +
+          (from[row - 1] === to[column - 1] ? 0 : 1),
       );
     previous = current;
   }
-  return previous[to.length];
+  return itemAt(previous, to.length);
 }
 
 /** A message arm's key as `backTranslationUnits` spells it. */
@@ -50,7 +52,8 @@ export function armDrift(units: readonly BackTranslationUnit[]): ArmDrift[] {
   for (const { key, translation } of units) {
     const match = ARM_KEY.exec(key);
     if (!match) continue;
-    const [, message, arm] = match;
+    const message = itemAt(match, 1);
+    const arm = itemAt(match, 2);
     const arms = messages.get(message) ?? new Map<string, string>();
     arms.set(arm, translation);
     messages.set(message, arms);

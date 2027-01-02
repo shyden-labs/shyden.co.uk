@@ -97,7 +97,7 @@ export const githubJson = (token, userAgent, timeoutMs) => {
           body === undefined
             ? headers
             : { ...headers, 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(timeoutMs()),
       });
       const answer = await response.text();

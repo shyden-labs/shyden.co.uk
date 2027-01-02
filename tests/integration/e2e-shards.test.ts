@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -202,9 +203,9 @@ describe('the verdict, run as build-and-test runs it', () => {
   });
 
   it('names a file that is not an account at all', () => {
-    const [first, ...rest] = accountFiles(whole());
-    writeFileSync(first, '{ not json');
-    const run = verdict([first, ...rest], succeeded);
+    const files = accountFiles(whole());
+    writeFileSync(itemAt(files, 0), '{ not json');
+    const run = verdict(files, succeeded);
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/not an account/);
   });
@@ -218,7 +219,9 @@ describe('the verdict, run as build-and-test runs it', () => {
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
     expect(run.stdout).toMatch(/docs-only/);
-    expect(run.stdout).toMatch(/coverage, e2e, functions, sanity-on-build/);
+    expect(run.stdout).toMatch(
+      /browser-coverage, coverage, e2e, functions, joined-coverage, sanity-on-build/,
+    );
   });
 
   it('fails a docs-only verdict when a shard ran anyway', () => {

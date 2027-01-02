@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import {
   assetsMap,
@@ -96,7 +97,7 @@ describe('pairing a recording with the asset that holds it', () => {
     for (const [key, body] of [
       ['a-journey', 'first recording'],
       ['another-journey', 'second recording, different bytes'],
-    ]) {
+    ] as const) {
       const abs = join(dir, `${key}.webm`);
       writeFileSync(abs, body);
       recordings[key] = abs;
@@ -112,8 +113,8 @@ describe('pairing a recording with the asset that holds it', () => {
   it('gives each key the id of the asset whose content is that file', () => {
     const map = assetsMap({ plan: recordings, stored });
     expect(map).toEqual({
-      'a-journey': `/_blob/${stored[0].id}`,
-      'another-journey': `/_blob/${stored[1].id}`,
+      'a-journey': `/_blob/${itemAt(stored, 0).id}`,
+      'another-journey': `/_blob/${itemAt(stored, 1).id}`,
     });
     // The control that matters: two different recordings must not resolve to
     // one id. A join returning the first asset for everything satisfies the
@@ -142,16 +143,19 @@ describe('pairing a recording with the asset that holds it', () => {
     // reads exactly like one that was never recorded. Before the upload the
     // same state means "still to do", and that reading belongs to
     // `pendingUploads`, not here.
-    expect(() => assetsMap({ plan: recordings, stored: [stored[0]] })).toThrow(
-      /another-journey/,
-    );
+    expect(() =>
+      assetsMap({ plan: recordings, stored: [itemAt(stored, 0)] }),
+    ).toThrow(/another-journey/);
   });
 
   it('refuses an asset whose stored byte count is not the file it came from', () => {
     // The listing reports what the store actually holds. If that disagrees
     // with the file on disk, the upload did not land what we think it did,
     // and the page would show it to the operator as evidence.
-    const short = [stored[0], { ...stored[1], bytes: stored[1].bytes - 1 }];
+    const short = [
+      itemAt(stored, 0),
+      { ...itemAt(stored, 1), bytes: itemAt(stored, 1).bytes - 1 },
+    ];
     expect(() => assetsMap({ plan: recordings, stored: short })).toThrow(
       /byte/,
     );

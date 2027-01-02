@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { parseSource } from './ast';
 import { cssRules } from './css-rules';
 import {
@@ -146,7 +147,7 @@ function classesIn(selector: string): string[] {
     scoped += ' '.repeat(end + 1 - i);
     i = end;
   }
-  return [...scoped.matchAll(CLASS_SELECTOR)].map((match) => match[1]);
+  return [...scoped.matchAll(CLASS_SELECTOR)].map((match) => itemAt(match, 1));
 }
 
 // ---------------------------------------------------------------------------

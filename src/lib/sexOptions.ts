@@ -109,9 +109,8 @@ export const sexWhyReturning = (
       !s.absent &&
       previous.find((was) => was.number === s.number)?.absent === true,
   );
-  if (returned.length !== 1) return null;
-  const [who] = returned;
-  if (who.sex) return null;
+  const [who, ...others] = returned;
+  if (!who || others.length > 0 || who.sex) return null;
   return t.sexWhyReturning({
     who: who.name ? who.name : t.studentNumber({ n: who.number }),
   });

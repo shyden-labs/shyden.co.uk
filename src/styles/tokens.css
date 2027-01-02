@@ -504,6 +504,15 @@ main:focus {
   border: 0;
 }
 
+/* A click on a summary lands on the summary itself, never on what is inside it
+   (#1125). Safari starts the next Tab from the thing clicked, and from inside a
+   summary the walk finds that same summary as its next stop, for good (WebKit
+   bug 319162). So each summary keeps its words in an element, and that element
+   lets the pointer through; `checks/summaries.ts` holds both on every page. */
+summary * {
+  pointer-events: none;
+}
+
 /* Reduced motion. A short duration alone does not stop an `infinite`
    animation: it runs a whole cycle every hundredth of a millisecond, and the
    homepage's language band was painted at a different offset on every frame

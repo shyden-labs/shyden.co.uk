@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { main } from '../../scripts/deploy-failure.mjs';
 
 /**
@@ -82,7 +83,7 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
           at,
           body:
             init.body === undefined ? undefined : JSON.parse(String(init.body)),
-          auth: headers.authorization,
+          auth: itemAt(headers, 'authorization'),
         });
         const reply = routes[at];
         if (reply === undefined) return new Response('', { status: 404 });
@@ -176,10 +177,30 @@ describe('deploy-failure.mjs main() (#725, #1258)', () => {
     vi.stubEnv('GITHUB_REF_NAME', '1258-release-checks');
     expect(await main([])).toBe(0);
     expect(lines.at(-1)).toBe(
-      'A failure on 1258-release-checks, not develop: no notice.',
+      'A failure on 1258-release-checks, which dev is not deployed from: no notice.',
     );
     expect(asked).toEqual([]);
   });
+
+  it.each([
+    ['dev', 'deploy-dev', 'main'],
+    ['prod', 'deploy-prod', 'v0.1.0'],
+  ])(
+    'a failed %s run opens its issue when %s fails on %s (#1458, #1468)',
+    async (pipeline, job, ref) => {
+      vi.stubEnv('DEPLOY_PIPELINE', pipeline);
+      vi.stubEnv('GITHUB_REF_NAME', ref);
+      vi.stubEnv(
+        'NEEDS',
+        JSON.stringify({ [job]: { result: 'failure', outputs: {} } }),
+      );
+      expect(await main([])).toBe(0);
+      const opened = asked.find(({ at }) => at === NEW_ISSUE);
+      expect((opened?.body as { body: string } | undefined)?.body).toContain(
+        `\`${ref}\``,
+      );
+    },
+  );
 
   it('still sends the notice when it cannot read the needs, the jobs or the log, naming each', async () => {
     vi.stubEnv('NEEDS', 'not json');

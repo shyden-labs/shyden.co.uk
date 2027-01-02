@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import {
   celebrationPlan,
@@ -29,7 +30,8 @@ describe('the celebration, all together', () => {
   it('fires a confetti volley from both bottom corners on every stage', () => {
     for (const { cannons } of full()) {
       expect(cannons).toHaveLength(2);
-      const [left, right] = cannons;
+      const left = itemAt(cannons, 0);
+      const right = itemAt(cannons, 1);
       expect(left.x).toBeLessThanOrEqual(0.1);
       expect(right.x).toBeGreaterThanOrEqual(0.9);
       expect(left.dir).toBe(1);

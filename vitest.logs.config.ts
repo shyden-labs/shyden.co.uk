@@ -26,6 +26,6 @@ export default defineConfig({
     setupFiles: [...SHARED_SETUP],
     // The verbose listing, then what loading each file cost.
     reporters: ['verbose'],
-    globalSetup: unit.test?.globalSetup,
+    globalSetup: unit.test?.globalSetup ?? [],
   },
 });

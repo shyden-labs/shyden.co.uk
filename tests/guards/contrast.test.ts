@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { filesUnder, nonEmpty, searched } from '../source-files';
 import { stylesheetCss } from '../unit/source-text';
@@ -402,7 +403,7 @@ describe('the palette meets WCAG AA by computation, not by comment', () => {
       if (fill === null) throw new Error('--disabled-fill is not a colour');
 
       const grounds = [
-        ...new Set(PAIRS.map((pair) => pair.bg[pair.bg.length - 1])),
+        ...new Set(PAIRS.map((pair) => itemAt(pair.bg, pair.bg.length - 1))),
       ].filter((name) => name !== '--disabled-fill');
       const collisions = grounds.filter((name) => {
         const ground = parseColour(from.get(name) ?? '');

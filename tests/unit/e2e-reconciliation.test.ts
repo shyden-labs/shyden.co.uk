@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import {
   parseListTotal,
@@ -495,7 +496,7 @@ describe("test-e2e's entry probe refuses before it runs anything (#572, #1295)",
     // per probe, and timed out at 32-34 s under load (#572). A `npx` that
     // killed its caller guarded that while the script ran `npx`; it now runs
     // the runner it is handed, so the runner here records every call.
-    const probe = PROBES['test-e2e.mjs'];
+    const probe = itemAt(PROBES, 'test-e2e.mjs');
     const calls: unknown[] = [];
     const spawn = ((...args: unknown[]) => {
       calls.push(args);

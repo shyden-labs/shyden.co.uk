@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { searched } from '../source-files';
 import {
@@ -254,7 +255,8 @@ describe('buildGroups — invariants that must hold for ANY input', () => {
       );
       const s = shape(groups);
       // Only meaningful when more than one group exists.
-      if (s.length > 1) expect(s[0] - s[s.length - 1]).toBeLessThanOrEqual(1);
+      if (s.length > 1)
+        expect(itemAt(s, 0) - itemAt(s, s.length - 1)).toBeLessThanOrEqual(1);
     }
   });
 
@@ -370,7 +372,9 @@ describe('students are records identified by a number', () => {
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(
-      out.result.groups[0].map((s) => s.number).sort((a, b) => a - b),
+      itemAt(out.result.groups, 0)
+        .map((s) => s.number)
+        .sort((a, b) => a - b),
     ).toEqual([4, 9]);
   });
 
@@ -407,9 +411,13 @@ describe('students are records identified by a number', () => {
     // A bare .sort() sorts lexicographically -- correct here only by luck,
     // because every number involved is a single digit. Fix round 1, F-5.
     expect(
-      out.result.groups[0].map((s) => s.number).sort((a, b) => a - b),
+      itemAt(out.result.groups, 0)
+        .map((s) => s.number)
+        .sort((a, b) => a - b),
     ).toEqual([1, 2, 3]);
-    expect(out.result.groups[0].every((s) => s.name === null)).toBe(true);
+    expect(itemAt(out.result.groups, 0).every((s) => s.name === null)).toBe(
+      true,
+    );
   });
 
   it('counts a record list before building it, so 501 records is refused', () => {
@@ -668,7 +676,7 @@ describe('buildGroups — names that are not plain ASCII', () => {
       base({ students: [student({ number: 1, name: nfd })] }),
     );
     if (!out.ok) throw new Error(`expected success, got ${out.error.code}`);
-    expect(out.result.groups.flat()[0].name).toBe(nfc);
+    expect(itemAt(out.result.groups.flat(), 0).name).toBe(nfc);
   });
 
   it('a roster of non-Latin names comes back intact through display normalisation', () => {
@@ -719,7 +727,7 @@ describe('buildGroups — display normalisation preserves case', () => {
       base({ students: [student({ number: 1, name: 'Ana' })] }),
     );
     if (!out.ok) throw new Error(`expected success, got ${out.error.code}`);
-    expect(out.result.groups.flat()[0].name).toBe('Ana');
+    expect(itemAt(out.result.groups.flat(), 0).name).toBe('Ana');
   });
 });
 
@@ -734,7 +742,7 @@ describe('buildGroups — a blank name collapses to null', () => {
       base({ students: [student({ number: 1, name: '   ' })] }),
     );
     if (!out.ok) throw new Error(`expected success, got ${out.error.code}`);
-    expect(out.result.groups.flat()[0].name).toBeNull();
+    expect(itemAt(out.result.groups.flat(), 0).name).toBeNull();
   });
 
   it('nameKey trims padding around a real name', () => {
@@ -745,7 +753,7 @@ describe('buildGroups — a blank name collapses to null', () => {
       base({ students: [student({ number: 1, name: '  Ana  ' })] }),
     );
     if (!out.ok) throw new Error(`expected success, got ${out.error.code}`);
-    expect(out.result.groups.flat()[0].name).toBe('Ana');
+    expect(itemAt(out.result.groups.flat(), 0).name).toBe('Ana');
   });
 });
 
@@ -801,7 +809,7 @@ describe('buildGroups — a blank together (or apart) collapses to null, not a s
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.result.groups.flat()[0].apart).toBeNull();
+    expect(itemAt(out.result.groups.flat(), 0).apart).toBeNull();
   });
 });
 
@@ -1201,7 +1209,7 @@ describe('together letters', () => {
     // 2 exists to preserve while rescuing the search.
     for (const letter of 'ABCDEFGHIJ') {
       const withLetter = students.filter((s) => s.together === letter);
-      const host = groupOf(groups, withLetter[0].number);
+      const host = groupOf(groups, itemAt(withLetter, 0).number);
       for (const s of withLetter) {
         expect(host?.map((m) => m.number)).toContain(s.number);
       }
@@ -2544,7 +2552,9 @@ describe('sex mode: separate', () => {
       if (!out.ok) return;
       expect(out.result.groups).toHaveLength(1);
       expect(
-        out.result.groups[0].map((s) => s.number).sort((a, b) => a - b),
+        itemAt(out.result.groups, 0)
+          .map((s) => s.number)
+          .sort((a, b) => a - b),
       ).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       expect(out.result.warnings).toEqual([
         { code: WARNING_CODES.sexSpillover, students: [7, 8], sex: 'F' },
@@ -2955,7 +2965,9 @@ describe('sex mode: separate', () => {
       if (!out.ok) return;
       expect(out.result.groups).toHaveLength(1);
       expect(
-        out.result.groups[0].map((s) => s.number).sort((a, b) => a - b),
+        itemAt(out.result.groups, 0)
+          .map((s) => s.number)
+          .sort((a, b) => a - b),
       ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       // ONE warning, not two -- and it names everyone, boys then girls
       // (`[...boysIdx, ...girlsIdx]` at the construction site).
@@ -2973,19 +2985,19 @@ describe('sex mode: separate', () => {
       const names = Array.from({ length: 12 }, (_, i) =>
         en.studentNumber({ n: i + 1 }),
       );
-      expect(renderWarning(out.result.warnings[0], en)).toBe(
+      expect(renderWarning(itemAt(out.result.warnings, 0), en)).toBe(
         'Student 1, Student 2, Student 3, Student 4, Student 5, Student 6, Student 7, Student 8, Student 9, Student 10, Student 11 and Student 12 were placed in one combined group because there were not enough of either sex to make a group of their own. That is simply how the numbers divided, not a mistake to fix.',
       );
-      expect(renderWarning(out.result.warnings[0], en)).toBe(
+      expect(renderWarning(itemAt(out.result.warnings, 0), en)).toBe(
         en.warnings.SEX_BOTH_TOO_SMALL({ names }),
       );
       const idNames = Array.from({ length: 12 }, (_, i) =>
         id.studentNumber({ n: i + 1 }),
       );
-      expect(renderWarning(out.result.warnings[0], id)).toBe(
+      expect(renderWarning(itemAt(out.result.warnings, 0), id)).toBe(
         'Siswa 1, Siswa 2, Siswa 3, Siswa 4, Siswa 5, Siswa 6, Siswa 7, Siswa 8, Siswa 9, Siswa 10, Siswa 11, dan Siswa 12 digabungkan menjadi satu kelompok karena jumlah laki-laki maupun perempuan tidak cukup untuk membentuk kelompok sendiri-sendiri. Ini murni soal angka, bukan kesalahan yang perlu diperbaiki.',
       );
-      expect(renderWarning(out.result.warnings[0], id)).toBe(
+      expect(renderWarning(itemAt(out.result.warnings, 0), id)).toBe(
         id.warnings.SEX_BOTH_TOO_SMALL({ names: idNames }),
       );
     });
@@ -3016,7 +3028,9 @@ describe('sex mode: separate', () => {
       if (!out.ok) return;
       expect(out.result.groups).toHaveLength(1);
       expect(
-        out.result.groups[0].map((s) => s.number).sort((a, b) => a - b),
+        itemAt(out.result.groups, 0)
+          .map((s) => s.number)
+          .sort((a, b) => a - b),
       ).toEqual([1, 2, 3]);
       expect(
         searched(out.result.warnings, { of: students, what: 'students' }),
@@ -3465,8 +3479,12 @@ describe('leftovers, against the new constraints', () => {
       expect(
         searched(out.result.warnings, { of: roster, what: 'students' }),
       ).toEqual([]);
-      const boysGroups = out.result.groups.filter((g) => g[0].sex === 'M');
-      const girlsGroups = out.result.groups.filter((g) => g[0].sex === 'F');
+      const boysGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'M',
+      );
+      const girlsGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'F',
+      );
       expect(shape(boysGroups)).toEqual([6, 4, 4]);
       expect(shape(girlsGroups)).toEqual([6, 4, 4, 4]);
     });
@@ -3482,8 +3500,12 @@ describe('leftovers, against the new constraints', () => {
       );
       expect(out.ok).toBe(true);
       if (!out.ok) return;
-      const boysGroups = out.result.groups.filter((g) => g[0].sex === 'M');
-      const girlsGroups = out.result.groups.filter((g) => g[0].sex === 'F');
+      const boysGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'M',
+      );
+      const girlsGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'F',
+      );
       expect(shape(boysGroups)).toEqual([5, 5, 4]);
       expect(shape(girlsGroups)).toEqual([5, 5, 4, 4]);
     });
@@ -3581,7 +3603,9 @@ describe('leftovers, against the new constraints', () => {
       expect(
         searched(out.result.warnings, { of: roster, what: 'students' }),
       ).toEqual([]);
-      const boysGroups = out.result.groups.filter((g) => g[0].sex === 'M');
+      const boysGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'M',
+      );
       expect(boysGroups).toHaveLength(3);
       expect(shape(boysGroups)).toEqual([6, 4, 4]);
     });
@@ -3597,7 +3621,9 @@ describe('leftovers, against the new constraints', () => {
       );
       expect(out.ok).toBe(true);
       if (!out.ok) return;
-      const boysGroups = out.result.groups.filter((g) => g[0].sex === 'M');
+      const boysGroups = out.result.groups.filter(
+        (g) => itemAt(g, 0).sex === 'M',
+      );
       expect(shape(boysGroups)).toEqual([5, 5, 4]);
     });
   });
@@ -3610,7 +3636,7 @@ describe('the search budget is injected, so a unit test reaches "gave up" withou
   // gave-up tests above lean on this: they pass a small budget, and their
   // real-budget versions run in tests/simulation/.
   const roster = Array.from({ length: 12 }, (_, i) =>
-    student({ number: i + 1, apart: ['X', 'Y', 'Z'][i % 3] }),
+    student({ number: i + 1, apart: itemAt(['X', 'Y', 'Z'], i % 3) }),
   );
   const input = base({ students: roster, mode: { kind: 'perGroup', size: 3 } });
 

@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { chooseOption } from '../real-select';
 import { setCheckedOn, tapOn } from '../real-touch';
 import { typeInto } from '../real-typing';
@@ -65,10 +66,10 @@ const openTool = async (
   locale: Locale,
 ) => {
   await buildRoster(page, [
-    ['F', NAMES[0]],
-    ['M', NAMES[1]],
-    ['F', NAMES[2]],
-    ['M', NAMES[3]],
+    ['F', itemAt(NAMES, 0)],
+    ['M', itemAt(NAMES, 1)],
+    ['F', itemAt(NAMES, 2)],
+    ['M', itemAt(NAMES, 3)],
   ]);
   for (const row of [0, 1])
     await chooseOption(
@@ -105,7 +106,7 @@ test.describe('the sentences corrected on #319', () => {
       // The how-to's second step names who is being split.
       await tapOn(tool.locator('#cg-howto-toggle'));
       const step = tool.locator('#cg-howto-body ol li').nth(1);
-      await softVisibleText(step, t.howToSteps[1]);
+      await softVisibleText(step, itemAt(t.howToSteps, 1));
       await shoot(
         tool,
         `${locale}: the second step reads “${t.howToSteps[1]}”`,
@@ -309,7 +310,7 @@ test.describe('the sentences corrected on #319', () => {
       const clash = tool.locator('#cg-roster-problem');
       await softVisibleText(
         clash,
-        t.rosterClashMessage({ names: [NAMES[0], NAMES[1]] }),
+        t.rosterClashMessage({ names: [itemAt(NAMES, 0), itemAt(NAMES, 1)] }),
       );
       await shoot(
         tool,
@@ -398,8 +399,8 @@ test.describe('the sentences corrected on #319', () => {
   }) => {
     const t = getStrings('id');
     await buildRosterAtPath(page, '/id/classroom-groups', [
-      ['F', NAMES[0]],
-      ['M', NAMES[1]],
+      ['F', itemAt(NAMES, 0)],
+      ['M', itemAt(NAMES, 1)],
     ]);
     const rows = page.locator('.cg-student');
     for (let row = 0; row < 2; row++)

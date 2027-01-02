@@ -37,7 +37,7 @@ const repository = () => {
 
 describe('the release inventory (#362)', () => {
   let repo: ReturnType<typeof repository>;
-  const sha: Record<string, string> = {};
+  const sha = { base: '', squash: '', single: '', merge: '', head: '' };
 
   beforeAll(() => {
     repo = repository();

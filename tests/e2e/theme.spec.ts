@@ -1,4 +1,5 @@
 import { GROUP_ONLY } from '../group-tags';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { tabTo } from '../tab-to';
 import { backOn, doubleTapOn, tapOn } from '../real-touch';
 import type { Page } from '@playwright/test';
@@ -569,12 +570,12 @@ test.describe('nothing moves when the theme changes (#386)', () => {
               dark.length,
             );
             const moved = dark
-              .map((d, i) => ({ d, o: other[i] }))
+              .map((d, i) => ({ d, o: itemAt(other, i) }))
               .filter(
                 ({ d, o }) =>
                   !d.inSwitch &&
                   (d.rendered !== o.rendered ||
-                    d.box.some((v, k) => Math.abs(v - o.box[k]) > 0.5)),
+                    d.box.some((v, k) => Math.abs(v - itemAt(o.box, k)) > 0.5)),
               )
               .map(
                 ({ d, o }) => `${d.what} dark ${d.box} -> ${label} ${o.box}`,

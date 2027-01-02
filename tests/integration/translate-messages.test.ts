@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -21,7 +22,7 @@ describe('the harness runs under plain Node', () => {
                 ...blankCommentLines(readFileSync(script, 'utf8')).matchAll(
                   /from '(\.\.\/src\/[^']+)'/g,
                 ),
-              ].map(([, specifier]) => resolve(dirname(script), specifier)),
+              ].map((found) => resolve(dirname(script), itemAt(found, 1))),
           ),
         ),
       ],

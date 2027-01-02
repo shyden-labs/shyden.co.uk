@@ -21,6 +21,7 @@
  * (every page committed and every page kept, each with its count) to
  * `$GITHUB_STEP_SUMMARY`, and `changed=true|false` to `$GITHUB_OUTPUT`.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { argv, env } from 'node:process';
@@ -76,12 +77,14 @@ const BASELINE = new RegExp(
  * @returns {{ baselines: string[], other: string[] }}
  */
 export const baselineChanges = (porcelain) => {
+  /** @type {string[]} */
   const baselines = [];
+  /** @type {string[]} */
   const other = [];
   for (const entry of porcelain.split('\n')) {
     if (entry === '') continue;
     const match = BASELINE.exec(entry);
-    if (match) baselines.push(match[2]);
+    if (match) baselines.push(itemAt(match, 2));
     else other.push(entry);
   }
   return { baselines, other };

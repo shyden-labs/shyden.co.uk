@@ -39,7 +39,9 @@ const statuses: ReadonlyArray<[Outcome, string]> = [
 {isBetaLocale(lang) && (
   <Fragment>
     <details class="report" data-report lang={lang}>
-      <summary>{t.open}</summary>
+      <summary>
+        <span>{t.open}</span>
+      </summary>
       <form method="post" action="/api/report" data-report-form>
         <p>{t.intro}</p>
         <input type="hidden" name="locale" value={lang} />

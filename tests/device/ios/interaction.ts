@@ -22,6 +22,7 @@
  *    pointerdown inside the element's box within `TAP_LANDING_CEILING_MS`;
  *    a touch that went elsewhere is named.
  */
+import { itemAt } from '../../../src/lib/item-at.ts';
 import type { PageDriver, PageElement } from './page-driver';
 import {
   toScreenPoint,
@@ -60,18 +61,21 @@ export type TapPort = Pick<
 export function nativeAt(xml: string, point: Point): string[] {
   const stack: { inPage: boolean; label: string | null }[] = [];
   let deepest: string[] = [];
-  for (const [, close, type, attrs, selfClose] of xml.matchAll(
-    /<(\/?)XCUIElementType(\w+)([^>]*?)(\/?)>/g,
-  )) {
+  for (const tag of xml.matchAll(/<(\/?)XCUIElementType(\w+)([^>]*?)(\/?)>/g)) {
+    const close = itemAt(tag, 1);
+    const type = itemAt(tag, 2);
+    const attrs = itemAt(tag, 3);
+    const selfClose = itemAt(tag, 4);
     if (close) {
       stack.pop();
       continue;
     }
     const attr = (name: string) =>
       new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
-    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((n) =>
-      Number(attr(n)),
-    );
+    const x = Number(attr('x'));
+    const y = Number(attr('y'));
+    const width = Number(attr('width'));
+    const height = Number(attr('height'));
     const parentInPage = stack.at(-1)?.inPage ?? false;
     const inPage = parentInPage || type === 'WebView';
     const covers =
@@ -447,7 +451,7 @@ export class RealTapInteraction implements Interaction {
       throw new Error(
         `the phone shows ${buttons.length} buttons labelled "${label}"; which one is ${element.selector}'s option is not known`,
       );
-    const [button] = buttons;
+    const button = itemAt(buttons, 0);
     await this.wda.tap({
       x: button.x + button.width / 2,
       y: button.y + button.height / 2,
@@ -508,7 +512,7 @@ export class RealTapInteraction implements Interaction {
         element.selector,
         `the keyboard hides ${element.selector}, and the phone shows ${buttons.length} buttons labelled "Done" to close it`,
       );
-    const [done] = buttons;
+    const done = itemAt(buttons, 0);
     await this.wda.tap({
       x: done.x + done.width / 2,
       y: done.y + done.height / 2,

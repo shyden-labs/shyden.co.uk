@@ -321,7 +321,7 @@ describe('a draft that changed a slot is not trusted', () => {
       readFileSync(join('scripts', 'i18n-translate.mjs'), 'utf8'),
     );
     for (const [call, why] of [
-      ['needsSending(', 'a cached draft that changed a slot is sent again'],
+      ['sendPlan(', 'a cached draft that changed a slot is sent again'],
       ['tagSlots: true', 'the retry sends its slots tagged'],
       ['betterDraft(', 'the retry keeps the better draft'],
     ])

@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import { CSV_LOCALES } from '../csv-locale.ts';
 import { en } from './en.ts';
 import { id } from './id.ts';
@@ -154,7 +155,7 @@ function sentencesByBranch(template: string): {
 } {
   const sentences = messageUnits(template);
   const select = describeMessage(template).selects[0];
-  if (!select) return { sentences: new Map([['', sentences[0]]]) };
+  if (!select) return { sentences: new Map([['', itemAt(sentences, 0)]]) };
   if (select.keys.length !== sentences.length)
     throw new Error(
       `${JSON.stringify(template)} has ${select.keys.length} branches of {${select.name}} and ${sentences.length} sentences`,
@@ -162,7 +163,7 @@ function sentencesByBranch(template: string): {
   return {
     choice: select.name,
     sentences: new Map(
-      select.keys.map((branch, at) => [branch, sentences[at]]),
+      select.keys.map((branch, at) => [branch, itemAt(sentences, at)]),
     ),
   };
 }
@@ -393,7 +394,7 @@ export function engineSource(
         readable.map(({ code }) => code).join(', ') || 'nothing'
       }`,
     );
-  return candidates[0].code;
+  return itemAt(candidates, 0).code;
 }
 
 /** The JSON body of one `POST /translate`: a batch, read back into English. */
@@ -525,8 +526,8 @@ const table = (rows: readonly Comparison[]): string[] => [
 function median(sorted: readonly number[]): number {
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
+    ? itemAt(sorted, middle)
+    : (itemAt(sorted, middle - 1) + itemAt(sorted, middle)) / 2;
 }
 
 /**
@@ -543,7 +544,7 @@ export function reviewMarkdown(
     if (rows.length === 0)
       return `<details><summary>${locale} — 0 compared</summary>\n\nNothing was read back.\n\n</details>`;
     const scores = rows.map(({ score }) => score);
-    const heading = `${locale} — ${rows.length} compared, lowest ${Math.round(scores[0])}, median ${Math.round(median(scores))}`;
+    const heading = `${locale} — ${rows.length} compared, lowest ${Math.round(itemAt(scores, 0))}, median ${Math.round(median(scores))}`;
     const sentences = rows.filter((row) => !isLabel(row.english));
     const labels = rows.filter((row) => isLabel(row.english));
     return [

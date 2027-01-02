@@ -1,3 +1,4 @@
+import { itemAt } from '../src/lib/item-at.ts';
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
 import { DEFAULT_LOCALE, getSiteStrings } from '../src/lib/i18n';
@@ -20,7 +21,7 @@ export async function expectNotFoundServed(
   const response = await request.get(path);
   expect(response.status(), `${path} HTTP status`).toBe(404);
   const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(await response.text());
-  expect(heading && renderedText(heading[1]), `${path} <h1>`).toBe(
+  expect(heading && renderedText(itemAt(heading, 1)), `${path} <h1>`).toBe(
     getSiteStrings(DEFAULT_LOCALE).notFound.heading,
   );
 }

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { itemAt } from '../../src/lib/item-at.ts';
 import { LOCALES } from '../../src/lib/i18n/index';
 import {
   siteEn,
@@ -40,7 +41,10 @@ const SITE: Record<string, SiteStrings> = {
  * This was a hand-written two of three: `/classroom-groups` could ship an
  * English title in zh, vi and th with every suite green (#390 F130).
  */
-const PAGES = sitePaths().map((path) => ({ path, title: TITLE_FOR[path] }));
+const PAGES = sitePaths().map((path) => ({
+  path,
+  title: itemAt(TITLE_FOR, path),
+}));
 
 test.describe('every locale, every page', () => {
   test('every shipped locale has site copy', () => {

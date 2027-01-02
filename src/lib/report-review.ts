@@ -68,10 +68,12 @@ const USAGE = `usage: npm run reports:review <${REVIEW_DATABASES.join('|')}>`;
 export function databaseFrom(args: readonly string[]): ReviewDatabase {
   const [name] = args;
   const known = REVIEW_DATABASES.find((database) => database === name);
-  if (args.length !== 1 || known === undefined)
+  if (args.length !== 1 || known === undefined) {
+    const names = REVIEW_DATABASES.map((database) => `"${database}"`);
     throw new Error(
-      `${USAGE}\n  the database is ${REVIEW_DATABASES.map((database) => `"${database}"`).join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
+      `${USAGE}\n  the database is ${names.join(' or ')}; got ${JSON.stringify(args.join(' '))}`,
     );
+  }
   return known;
 }
 
@@ -107,26 +109,28 @@ function checkedRow(result: unknown, at: number): ReportRow {
   const fields: Record<string, unknown> =
     result && typeof result === 'object' ? { ...result } : {};
   const id = typeof fields.id === 'string' ? fields.id : `at position ${at}`;
-  const text: Record<string, string> = {};
-  for (const column of COLUMNS) {
+  const text = (column: (typeof COLUMNS)[number]): string => {
     const value = fields[column];
     if (typeof value !== 'string')
       throw new Error(`report ${id}: column ${column} is not text`);
-    text[column] = value;
-  }
-  if (!isLocale(text.locale))
+    return value;
+  };
+  // Every column first, so a missing one is named before a wrong locale is.
+  for (const column of COLUMNS) text(column);
+  const locale = text('locale');
+  if (!isLocale(locale))
     throw new Error(
-      `report ${id}: locale ${JSON.stringify(text.locale)} is not one the site has`,
+      `report ${id}: locale ${JSON.stringify(locale)} is not one the site has`,
     );
   return {
-    id: text.id,
-    received_at: text.received_at,
-    locale: text.locale,
-    page: text.page,
-    quote: text.quote,
-    keys: decodedKeys(id, text.keys),
-    suggestion: text.suggestion,
-    note: text.note,
+    id: text('id'),
+    received_at: text('received_at'),
+    locale,
+    page: text('page'),
+    quote: text('quote'),
+    keys: decodedKeys(id, text('keys')),
+    suggestion: text('suggestion'),
+    note: text('note'),
   };
 }
 
@@ -182,7 +186,7 @@ const SHORT_ESCAPES: Readonly<Record<string, string>> = {
   '\r': 'r',
   '\t': 't',
 };
-const BACKSLASH = String.fromCharCode(92);
+const BACKSLASH = String.fromCodePoint(92);
 
 /**
  * Text for a terminal: a line break, a control or format character (a

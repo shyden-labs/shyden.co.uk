@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { parseNumberSets, studentsForInput } from '../../src/lib/numberSets';
 import { ERROR_CODES, MAX_STUDENTS, buildGroups } from '../../src/lib/grouping';
@@ -380,10 +381,10 @@ describe('studentsForInput -- typed numbers become a roster', () => {
       apart: [[4, 5]],
     }) as ReturnType<typeof student>[];
     const byNumber = Object.fromEntries(built.map((s) => [s.number, s]));
-    expect(byNumber[1].together).toBe('A');
-    expect(byNumber[1].apart).toBeNull();
-    expect(byNumber[4].apart).toBe('A');
-    expect(byNumber[4].together).toBeNull();
+    expect(itemAt(byNumber, 1).together).toBe('A');
+    expect(itemAt(byNumber, 1).apart).toBeNull();
+    expect(itemAt(byNumber, 4).apart).toBe('A');
+    expect(itemAt(byNumber, 4).together).toBeNull();
   });
 
   // AC11's raw material: the same number in both fields carries both

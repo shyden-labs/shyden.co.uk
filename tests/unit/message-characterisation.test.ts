@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { stringLeaves } from '../../src/lib/catalogue-leaves';
@@ -93,7 +94,7 @@ function withListDecision(
     throw new Error(
       `expected the list exactly once in ${JSON.stringify(before)}`,
     );
-  return before.replace(oldForms[0], () => after);
+  return before.replace(itemAt(oldForms, 0), () => after);
 }
 
 /**

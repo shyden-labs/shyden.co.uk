@@ -36,6 +36,7 @@
  * startup, which frees this server's port the same way the shared preview
  * server's port is freed -- by port, never by process-name pattern.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { die, stackOf } from './errors.mjs';
 import {
   DASHBOARD_FILES,
@@ -202,7 +203,7 @@ function applyEvent(group, ev) {
 /** @param {GroupName} name */
 function tailOneFile(name) {
   const file = JSONL_FILE[name];
-  const t = tail[name];
+  const t = itemAt(tail, name);
   let size;
   try {
     size = statSync(file).size;
@@ -239,7 +240,7 @@ function tailOneFile(name) {
       } catch {
         continue; // a torn line should not be possible (appendFileSync's writes are whole-line and small enough to be atomic), but a parse failure must not crash the tailer -- skip it, the next tick's growth is unaffected
       }
-      applyEvent(state.groups[name], ev);
+      applyEvent(itemAt(state.groups, name), ev);
       changed = true;
     }
   } finally {
@@ -263,8 +264,8 @@ function refreshArtifacts() {
   if (groups) {
     for (const name of GROUP_NAMES) {
       if (groups[name]?.notRun) {
-        state.groups[name].expected = true;
-        state.groups[name].notRun = groups[name].notRun;
+        itemAt(state.groups, name).expected = true;
+        itemAt(state.groups, name).notRun = groups[name].notRun;
       }
     }
   }
@@ -274,17 +275,17 @@ function refreshArtifacts() {
     state.aborted = final.aborted ?? null;
     if (Array.isArray(final.groups)) {
       for (const g of final.groups) {
-        if (state.groups[g.name]) state.groups[g.name].final = g;
+        if (state.groups[g.name]) itemAt(state.groups, g.name).final = g;
       }
     }
   }
 
   const mode = readJsonIfPresent(IOS_MODE_FILE);
-  if (mode) state.groups.ios.mode = mode;
+  if (mode) itemAt(state.groups, 'ios').mode = mode;
 
   for (const [name, indexFile] of Object.entries(REPORT_INDEX)) {
     if (existsSync(indexFile))
-      state.groups[name].report = `file://${indexFile}`;
+      itemAt(state.groups, name).report = `file://${indexFile}`;
   }
 }
 

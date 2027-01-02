@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -90,7 +91,7 @@ describe('live: the deployment a project serves', () => {
     expect(code, out).toBe(0);
     expect(out).toBe('d-live\n');
     expect(asked()).toEqual([`GET ${PROJECT}`]);
-    expect(received[0].auth).toBe('Bearer cf-token');
+    expect(itemAt(received, 0).auth).toBe('Bearer cf-token');
   });
 
   it('a refused read exits 1 naming the status, and prints no id', async () => {

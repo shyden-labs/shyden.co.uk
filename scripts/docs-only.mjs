@@ -58,9 +58,11 @@ export const DOCS_READ_BY_CODE = Object.freeze([
  * 2026-10-06).
  */
 export const SKIPPED_WHEN_DOCS_ONLY = Object.freeze([
+  'browser-coverage',
   'coverage',
   'e2e',
   'functions',
+  'joined-coverage',
   'sanity-on-build',
   'sonarcloud',
 ]);

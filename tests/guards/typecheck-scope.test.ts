@@ -69,7 +69,7 @@ describe('typecheck reads the scripts that deploy this site (#228)', () => {
     // tree -- whatever the program admits, it reads.
     const config = tsconfig();
     expect(config.compilerOptions?.allowJs).toBeUndefined();
-    expect(config.extends).toBe('astro/tsconfigs/strict');
+    expect(config.extends).toBe('astro/tsconfigs/strictest');
   });
 
   it('excludes nothing under scripts/, so a new script is covered', () => {

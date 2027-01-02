@@ -8,6 +8,19 @@ import { BAND_WIDTHS } from './homepage';
 import type { PageCheck } from '../page-checks';
 
 /**
+ * What stays of a support request once its text is deleted (#1491, for
+ * shyden-labs/shydesk#191 AC3), in Shyden's approved words of 2026-12-26.
+ * Written out here rather than read from `privacy.ts`, so a page that lost
+ * the line fails instead of agreeing with itself.
+ */
+const WHAT_STAYS: Readonly<Record<string, string>> = {
+  '/privacy/':
+    'After that, only a record without the text stays: the ticket ID, product, type, status and dates.',
+  '/id/privacy/':
+    'Setelah itu, yang tersisa hanya catatan tanpa teksnya: ID tiket, produk, jenis, status, dan tanggal-tanggalnya.',
+};
+
+/**
  * The privacy page meets the site's own floors (#1080 AC4): no sideways
  * scroll and nothing escaping its column at any width from 320px, every line
  * of text at WCAG AA in both themes, and the footer's links at least 44px.
@@ -15,6 +28,21 @@ import type { PageCheck } from '../page-checks';
  * from the target size; the footer's stand alone, so they are measured.
  */
 export const PRIVACY_PAGE_CHECKS: readonly PageCheck[] = [
+  {
+    name: "the privacy page says what stays after a support request's text is deleted",
+    routes: () => privacyPaths(),
+    themes: THEMES,
+    run: async ({ page, route, theme }) => {
+      const line = WHAT_STAYS[route];
+      expect(line, `${route}: a sentence to look for`).toBeDefined();
+      const item = page
+        .locator('main article li')
+        .filter({ hasText: line ?? '' });
+      await expect.soft(item, `${route} ${theme}`).toHaveCount(1);
+      // Its contrast is the check below's, which reads every line at AA.
+      await expect.soft(item, `${route} ${theme}`).toBeVisible();
+    },
+  },
   {
     name: 'the privacy page: no sideways scroll, nothing escapes its column, every line AA, footer links 44px',
     routes: () => privacyPaths(),

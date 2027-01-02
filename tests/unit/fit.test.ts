@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { fitScale, fontThatFits, settleFont } from '../../src/lib/fit';
+import {
+  dropToMiddle,
+  evenColumns,
+  fitScale,
+  fontThatFits,
+  settleFont,
+} from '../../src/lib/fit';
 
 /**
  * Stage 5, Task 4. Z-07, Z-08, Z-09.
@@ -243,5 +249,73 @@ describe('settleFont', () => {
       throw new Error('no reading is needed');
     };
     expect(settleFont(700, atBase, atApplied, 24, measure, 4)).toBe(38.2);
+  });
+});
+
+describe('evenColumns (#1377)', () => {
+  it.each([
+    { cards: 6, fit: 5, columns: 3 },
+    { cards: 7, fit: 5, columns: 4 },
+    { cards: 11, fit: 4, columns: 4 },
+    { cards: 10, fit: 3, columns: 3 },
+    { cards: 5, fit: 4, columns: 3 },
+    { cards: 8, fit: 4, columns: 4 },
+    { cards: 50, fit: 1, columns: 1 },
+  ])(
+    '$cards cards where $fit fit take $columns columns',
+    ({ cards, fit, columns }) => {
+      expect(evenColumns(cards, fit)).toBe(columns);
+    },
+  );
+
+  it('keeps one row when every card fits on it', () => {
+    expect(evenColumns(2, 5)).toBe(2);
+  });
+
+  it('never adds a row, and no fewer columns would keep the rows', () => {
+    for (let cards = 1; cards <= 50; cards += 1) {
+      for (let fit = 1; fit <= 8; fit += 1) {
+        const columns = evenColumns(cards, fit);
+        const rows = Math.ceil(cards / fit);
+        const at = `${cards} cards, ${fit} fit`;
+        expect(columns, at).toBeLessThanOrEqual(fit);
+        expect(Math.ceil(cards / columns), at).toBe(rows);
+        if (columns > 1) {
+          expect(Math.ceil(cards / (columns - 1)), at).toBeGreaterThan(rows);
+        }
+      }
+    }
+  });
+
+  it('answers one column for a board with no cards or no reading', () => {
+    expect(evenColumns(0, 5)).toBe(1);
+    expect(evenColumns(6, 0)).toBe(1);
+    expect(evenColumns(6, Number.NaN)).toBe(1);
+  });
+});
+
+describe('dropToMiddle (#1377)', () => {
+  it("moves the cards down until their middle is the screen's", () => {
+    expect(
+      dropToMiddle({ screen: 800, top: 150, height: 300, slack: 350 }),
+    ).toBe(100);
+  });
+
+  it('stops where the sheet would start to scroll', () => {
+    expect(
+      dropToMiddle({ screen: 800, top: 150, height: 300, slack: 40 }),
+    ).toBe(40);
+  });
+
+  it('never moves the cards up', () => {
+    expect(
+      dropToMiddle({ screen: 800, top: 400, height: 300, slack: 50 }),
+    ).toBe(0);
+  });
+
+  it('stays put on a sheet that already overflows', () => {
+    expect(
+      dropToMiddle({ screen: 800, top: 150, height: 300, slack: -20 }),
+    ).toBe(0);
   });
 });

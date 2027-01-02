@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync, rmSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -598,10 +599,10 @@ describe('the generator carries no ticket prose', () => {
     const prose = [
       CONTENT.headline,
       CONTENT.lede,
-      CONTENT.sections[0].heading,
-      CONTENT.sections[0].body,
+      itemAt(CONTENT.sections, 0).heading,
+      itemAt(CONTENT.sections, 0).body,
       CONTENT.notCovered,
-      CONTENT.mutations[0].what,
+      itemAt(CONTENT.mutations, 0).what,
     ];
     for (const phrase of prose)
       expect(
@@ -1182,7 +1183,7 @@ describe('the page references its recordings by a path the artifact serves', () 
   it('emits only media references the artifact serves', () => {
     const key = 'a-journey|chromium';
     const html = build({ videos: new Map([[key, blobPath(key)]]) });
-    const srcs = [...html.matchAll(/src="([^"]*)"/g)].map((m) => m[1]);
+    const srcs = [...html.matchAll(/src="([^"]*)"/g)].map((m) => itemAt(m, 1));
 
     const unservable = srcs.filter(
       (src) => !src.startsWith('data:') && !src.startsWith('/_blob/'),

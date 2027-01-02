@@ -105,7 +105,7 @@ export const serialiseForCompare = (roster: Student[]): string =>
  * cannot drift apart.
  */
 export const LETTERS: readonly string[] = Array.from({ length: 26 }, (_, i) =>
-  String.fromCharCode(65 + i),
+  String.fromCodePoint(65 + i),
 );
 
 /**
@@ -132,7 +132,7 @@ export const availableLetters = (
   for (const s of roster) {
     const letter = s[field];
     if (!letter) continue;
-    const code = letter.toUpperCase().charCodeAt(0) - 64;
+    const code = (letter.toUpperCase().codePointAt(0) ?? 0) - 64;
     if (code > highest) highest = code;
   }
   return LETTERS.slice(0, Math.min(LETTERS.length, highest + 1));
@@ -173,6 +173,66 @@ export interface Problem {
 const label = (student: Student, t: Strings): string =>
   student.name ? student.name : t.studentNumber({ n: student.number });
 
+/** The roster's students by one of their letters; a student with none is in no set. */
+const byLetter = (
+  students: readonly Student[],
+  field: 'together' | 'apart',
+): Student[][] => {
+  const sets = new Map<string, Student[]>();
+  for (const s of students) {
+    const letter = s[field];
+    if (letter === null) continue;
+    const set = sets.get(letter) ?? [];
+    set.push(s);
+    sets.set(letter, set);
+  }
+  return [...sets.values()];
+};
+
+/** One problem per number more than one student holds, naming its first holder. */
+const duplicateProblems = (
+  roster: readonly Student[],
+  t: Strings,
+): Problem[] => {
+  const problems: Problem[] = [];
+  const holders = new Map<number, Student>();
+  const reportedDuplicates = new Set<number>();
+  for (const s of roster) {
+    const holder = holders.get(s.number);
+    if (!holder) {
+      holders.set(s.number, s);
+      continue;
+    }
+    if (reportedDuplicates.has(s.number)) continue;
+    reportedDuplicates.add(s.number);
+    problems.push({
+      kind: 'duplicate',
+      students: [s.number],
+      message: t.rosterDuplicateMessage({
+        number: s.number,
+        name: label(holder, t),
+      }),
+    });
+  }
+  return problems;
+};
+
+/** One problem per set of present students who must be both together and apart. */
+const clashProblems = (roster: readonly Student[], t: Strings): Problem[] =>
+  byLetter(
+    roster.filter((s) => !s.absent),
+    'together',
+  )
+    .flatMap((block) => byLetter(block, 'apart'))
+    .filter((clashers) => clashers.length > 1)
+    .map((clashers) => ({
+      kind: 'clash',
+      students: clashers.map((s) => s.number),
+      message: t.rosterClashMessage({
+        names: clashers.map((s) => label(s, t)),
+      }),
+    }));
+
 /**
  * Every duplicate number and together/apart clash currently in the roster
  * -- see `Problem`'s own doc comment for why this exists alongside the
@@ -197,55 +257,10 @@ const label = (student: Student, t: Strings): string =>
  * `buildGroups`.
  */
 export function rosterProblems(roster: Student[], t: Strings): Problem[] {
-  const problems: Problem[] = [];
-
-  const holders = new Map<number, Student>();
-  const reportedDuplicates = new Set<number>();
-  for (const s of roster) {
-    const holder = holders.get(s.number);
-    if (!holder) {
-      holders.set(s.number, s);
-      continue;
-    }
-    if (reportedDuplicates.has(s.number)) continue;
-    reportedDuplicates.add(s.number);
-    problems.push({
-      kind: 'duplicate',
-      students: [s.number],
-      message: t.rosterDuplicateMessage({
-        number: s.number,
-        name: label(holder, t),
-      }),
-    });
-  }
-
-  const present = roster.filter((s) => !s.absent);
-  const togetherBlocks = new Map<string, Student[]>();
-  for (const s of present) {
-    if (s.together === null) continue;
-    const block = togetherBlocks.get(s.together) ?? [];
-    block.push(s);
-    togetherBlocks.set(s.together, block);
-  }
-  for (const block of togetherBlocks.values()) {
-    const byApartLetter = new Map<string, Student[]>();
-    for (const s of block) {
-      if (s.apart === null) continue;
-      const clashers = byApartLetter.get(s.apart) ?? [];
-      clashers.push(s);
-      byApartLetter.set(s.apart, clashers);
-    }
-    for (const clashers of byApartLetter.values()) {
-      if (clashers.length < 2) continue;
-      problems.push({
-        kind: 'clash',
-        students: clashers.map((s) => s.number),
-        message: t.rosterClashMessage({
-          names: clashers.map((s) => label(s, t)),
-        }),
-      });
-    }
-  }
+  const problems = [
+    ...duplicateProblems(roster, t),
+    ...clashProblems(roster, t),
+  ];
 
   // Pushed LAST, deliberately. Only the FIRST problem is surfaced
   // (`#cg-roster-problem`), and a missing sex is the least specific thing

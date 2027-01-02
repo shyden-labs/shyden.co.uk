@@ -20,6 +20,21 @@ export interface ToolState {
   dirty: boolean;
 }
 
+/** Student details: what the roster holds, or that it holds nobody. */
+const rosterState = (state: ToolState, t: Strings): string => {
+  if (state.rosterSize === 0) return t.stateNoneAdded;
+  const parts: string[] = [];
+  if (state.named > 0) parts.push(t.stateNamed({ n: state.named }));
+  if (state.absent > 0) parts.push(t.stateAbsent({ n: state.absent }));
+  if (state.together > 0) parts.push(t.stateTogether({ n: state.together }));
+  if (state.apart > 0) parts.push(t.stateApart({ n: state.apart }));
+  // Every one of named/absent/together/apart is 0: there IS a roster, but
+  // nothing about it is worth calling out yet -- everyone is present,
+  // unnamed, and unlettered. Falls back to a plain count rather than
+  // leaving the header blank.
+  return parts.join(' · ') || t.stateAdded({ n: state.rosterSize });
+};
+
 /**
  * The four collapsed headers' state strings.
  *
@@ -36,27 +51,13 @@ export interface ToolState {
  * sentence for it, and this function does not invent one.
  */
 export function sectionState(state: ToolState, t: Strings) {
-  const parts: string[] = [];
-  if (state.rosterSize === 0) parts.push(t.stateNoneAdded);
-  else {
-    if (state.named > 0) parts.push(t.stateNamed({ n: state.named }));
-    if (state.absent > 0) parts.push(t.stateAbsent({ n: state.absent }));
-    if (state.together > 0) parts.push(t.stateTogether({ n: state.together }));
-    if (state.apart > 0) parts.push(t.stateApart({ n: state.apart }));
-    // Every one of named/absent/together/apart is 0: there IS a roster, but
-    // nothing about it is worth calling out yet -- everyone is present,
-    // unnamed, and unlettered. Falls back to a plain count rather than
-    // leaving the header blank.
-    if (parts.length === 0) parts.push(t.stateAdded({ n: state.rosterSize }));
-  }
-
   const opts: string[] = [];
   if (state.sexMode === 'mix') opts.push(t.stateMixed);
   if (state.sexMode === 'separate') opts.push(t.stateSeparated);
   if (state.leftovers === 'bunch') opts.push(t.stateBunched);
 
   return {
-    studentDetails: parts.join(' · '),
+    studentDetails: rosterState(state, t),
     groupingOptions: opts.length ? opts.join(' · ') : t.stateNone,
     importExport: state.dirty ? t.stateUnsaved : t.stateNothingToSave,
   };

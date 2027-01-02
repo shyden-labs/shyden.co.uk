@@ -24,6 +24,13 @@ export const PROBES: Readonly<Record<string, Probe>> = {
     status: 1,
     says: 'set ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET',
   },
+  // With no folder to read and no file to write, each says how it is used (#901).
+  'browser-coverage.ts': {
+    args: [],
+    status: 2,
+    says: 'usage: browser-coverage.ts',
+  },
+  'join-lcov.ts': { args: [], status: 2, says: 'usage: join-lcov.ts' },
   'changelog.mjs': {
     args: [],
     status: 1,

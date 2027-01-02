@@ -1,10 +1,12 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { projectTimings, formatTimings } from '../../scripts/test-e2e.mjs';
 import {
-  projectTimings,
-  formatTimings,
+  CAPTURE_BUDGET_MS,
   TEST_BUDGET_MS,
-} from '../../scripts/test-e2e.mjs';
+  testBudget,
+} from '../../scripts/e2e-budget.mjs';
 import { withoutTsComments } from './source-text';
 import { commentsIn, parseSource } from './ast';
 import { searched } from '../source-files';
@@ -84,14 +86,17 @@ describe('per-project e2e timings', () => {
 
   it('reports the tail, not the mean — a mean hides the one test that timed out', () => {
     const durations = [100, 200, 300, 400, 500, 600, 700, 800, 900, 29000];
-    const [row] = projectTimings(
-      report(
-        durations.map((d, i) => ({
-          project: 'mobile-safari',
-          title: `t${i}`,
-          durations: [d],
-        })),
+    const row = itemAt(
+      projectTimings(
+        report(
+          durations.map((d, i) => ({
+            project: 'mobile-safari',
+            title: `t${i}`,
+            durations: [d],
+          })),
+        ),
       ),
+      0,
     );
     // Nearest-rank: p50 is the 5th of ten, p90 the 9th.
     expect(row.p50).toBe(500);
@@ -102,8 +107,13 @@ describe('per-project e2e timings', () => {
   it('takes the SLOWEST attempt of a retried test, not the last', () => {
     // A test that times out at 30s and passes at 800ms on retry is the exact
     // case #44 is about. Reporting 800ms would erase the finding.
-    const [row] = projectTimings(
-      report([{ project: 'webkit', title: 'flaky', durations: [30000, 800] }]),
+    const row = itemAt(
+      projectTimings(
+        report([
+          { project: 'webkit', title: 'flaky', durations: [30000, 800] },
+        ]),
+      ),
+      0,
     );
     expect(row.max).toBe(30000);
   });
@@ -115,7 +125,10 @@ describe('per-project e2e timings', () => {
         { project: 'webkit', title: 'the slow one', durations: [9000] },
       ]),
     );
-    expect(rows[0].slowest[0]).toEqual({ title: 'the slow one', ms: 9000 });
+    expect(itemAt(rows, 0).slowest[0]).toEqual({
+      title: 'the slow one',
+      ms: 9000,
+    });
   });
 
   it('survives a report with no tests rather than dividing by zero', () => {
@@ -142,6 +155,29 @@ describe('per-project e2e timings', () => {
     // without it makes the reader look it up and guess.
     expect(table).toContain('30000');
   });
+
+  it('names the limit its run used, so a capture run is read against 50 s (#1493)', () => {
+    const table = formatTimings(
+      projectTimings(
+        report([{ project: 'webkit', title: 'x', durations: [1234] }]),
+      ),
+      50000,
+    );
+    expect(table).toContain('per-test budget in this run is 50000ms');
+    expect(table).not.toContain('30000');
+  });
+});
+
+describe('each run has one limit, from one home (#1493)', () => {
+  it("an ordinary run keeps Playwright's 30 s", () => {
+    expect(testBudget({})).toBe(30000);
+    expect(testBudget({ EVIDENCE_DIR: '' })).toBe(30000);
+  });
+
+  it('a capture run, with EVIDENCE_DIR set, has 50 s', () => {
+    expect(testBudget({ EVIDENCE_DIR: '/tmp/evidence' })).toBe(50000);
+    expect(CAPTURE_BUDGET_MS).toBe(50000);
+  });
 });
 
 describe('the budget every table is measured against is the real one', () => {
@@ -150,7 +186,8 @@ describe('the budget every table is measured against is the real one', () => {
    * against it: "a max approaching it is #44 rather than a merely slow page".
    * What makes that true is Playwright's default per-test timeout, which holds
    * only while `playwright.config.ts` overrides neither `timeout` nor
-   * `navigationTimeout`. That was documented in three comments and asserted
+   * `navigationTimeout` for an ordinary run. A capture run has a longer limit
+   * (#1493), set from `scripts/e2e-budget.mjs`, which the tables print for it. That was documented in three comments and asserted
    * nowhere — so an override would leave both tables measuring against a
    * number the run no longer uses, and every conclusion drawn from them wrong
    * with nothing going red.
@@ -164,12 +201,19 @@ describe('the budget every table is measured against is the real one', () => {
   const config = () =>
     withoutTsComments(readFileSync('playwright.config.ts', 'utf8'));
 
-  it('overrides no timeout of any kind, so the defaults are what run', () => {
+  it("sets no timeout but the capture run's, from the one home the tables read", () => {
     // Deliberately every `*timeout:` setting, not just `timeout` and
     // `navigationTimeout`: `actionTimeout` and an `expect` timeout would move
     // these numbers just as silently, and the claim being protected is that
-    // NOTHING in this config overrides a default the tables assume.
-    expect(config()).not.toMatch(/[a-z]*timeout\s*:/i);
+    // NOTHING in this config sets a limit the tables do not name. The one
+    // exception is the capture runs' whole-test limit (#1493, Shyden's choice),
+    // and it is `CAPTURE_BUDGET_MS`, which the tables print for those runs.
+    expect(config().match(/[a-z]*timeout\s*:\s*[\w.]+/gi)).toEqual([
+      'timeout: CAPTURE_BUDGET_MS',
+    ]);
+    expect(config()).toMatch(
+      /import \{ CAPTURE_BUDGET_MS \} from '\.\/scripts\/e2e-budget\.mjs'/,
+    );
   });
 
   it("measures against Playwright's documented default", () => {
@@ -181,7 +225,8 @@ describe('the budget every table is measured against is the real one', () => {
     // assertion vacuous: if the stripper stopped stripping, the guard would go
     // on passing while reading something other than what it claims to. The
     // config discusses `timeout` at length and configures none, so the word
-    // must be present in the PROSE and gone once stripped.
+    // must be present in the PROSE, and once stripped only the capture
+    // runs' one setting is left (#1493).
     //
     // Sliced out of the comments rather than read off the raw file (#183): an
     // unanchored `/\btimeout\b/i` over raw text is satisfied by a `timeout:`
@@ -194,6 +239,6 @@ describe('the budget every table is measured against is the real one', () => {
       .map((comment) => raw.slice(comment.pos, comment.end))
       .join('\n');
     expect(prose).toMatch(/\btimeout\b/i);
-    expect(withoutTsComments(raw)).not.toMatch(/\btimeout\b/i);
+    expect(withoutTsComments(raw).match(/\btimeout\b/gi)).toEqual(['timeout']);
   });
 });

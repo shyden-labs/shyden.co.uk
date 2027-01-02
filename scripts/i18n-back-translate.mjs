@@ -30,6 +30,7 @@
  * an engine. This file is wiring: read, fetch, write. Node 24 strips
  * TypeScript natively, so the catalogues import directly with no build step.
  */
+import { itemAt } from '../src/lib/item-at.ts';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   TRANSLATED_LOCALES,
@@ -83,7 +84,7 @@ async function main() {
     const read = await readBack(url, apiKey, source, distinct);
     /** @type {Map<string, string>} */
     const back = new Map([['', '']]);
-    distinct.forEach((text, index) => back.set(text, read[index]));
+    distinct.forEach((text, index) => back.set(text, itemAt(read, index)));
     for (const unit of units) {
       const backTranslation = back.get(sendable(unit.translation));
       // Every distinct translation was sent and every answer checked for

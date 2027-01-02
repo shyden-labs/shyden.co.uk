@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, expect, it } from 'vitest';
 import { crc32, deflateSync } from 'node:zlib';
 import { decodePng, shrinkPng } from '../device/ios/png-shrink';
@@ -38,25 +39,26 @@ const pngOf = (
   } = {},
 ): Buffer => {
   const { filter = 0, depth = 8, colour, interlace = 0 } = options;
-  const channels = rows[0][0].length;
+  const channels = itemAt(itemAt(rows, 0), 0).length;
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(rows[0].length, 0);
+  header.writeUInt32BE(itemAt(rows, 0).length, 0);
   header.writeUInt32BE(rows.length, 4);
   header.writeUInt8(depth, 8);
   header.writeUInt8(colour ?? (channels === 4 ? 6 : 2), 9);
   header.writeUInt8(interlace, 12);
-  const stride = rows[0].length * channels;
+  const stride = itemAt(rows, 0).length * channels;
   const raw = rows.map((row) => Buffer.from(row.flat()));
   const lines = raw.map((line, y) => {
-    const prev = y > 0 ? raw[y - 1] : Buffer.alloc(stride);
+    const prev = y > 0 ? itemAt(raw, y - 1) : Buffer.alloc(stride);
     const out = Buffer.alloc(stride + 1);
     out[0] = filter;
     for (let i = 0; i < stride; i++) {
-      const a = i >= channels ? line[i - channels] : 0;
-      const b = prev[i];
-      const c = i >= channels ? prev[i - channels] : 0;
-      const predictor = [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter];
-      out[i + 1] = (line[i] - predictor) & 0xff;
+      const a = i >= channels ? itemAt(line, i - channels) : 0;
+      const b = itemAt(prev, i);
+      const c = i >= channels ? itemAt(prev, i - channels) : 0;
+      // A filter the format does not have predicts nothing: the reader refuses it.
+      const predictor = [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter] ?? 0;
+      out[i + 1] = (itemAt(line, i) - predictor) & 0xff;
     }
     return out;
   });

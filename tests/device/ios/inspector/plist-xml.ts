@@ -8,6 +8,7 @@
  * the design's section 8 records an exchange), and leaving it out keeps a
  * third-party URL out of the source.
  */
+import { itemAt } from '../../../../src/lib/item-at.ts';
 import {
   PlistFormatError,
   decodeBinaryPlist,
@@ -76,7 +77,7 @@ function element(value: PlistValue): string {
   if (!isPlistDictionary(value))
     throw new PlistFormatError('a value of no plist type');
   const entries = Object.keys(value).map(
-    (key) => `<key>${escape(key)}</key>${element(value[key])}`,
+    (key) => `<key>${escape(key)}</key>${element(itemAt(value, key))}`,
   );
   return `<dict>${entries.join('')}</dict>`;
 }
@@ -112,7 +113,7 @@ export function decodeXmlPlist(xml: string): PlistValue {
     }
     at += match[0].length;
     return {
-      name: match[2],
+      name: itemAt(match, 2),
       closing: match[1] === '/',
       empty: match[3] === '/',
     };

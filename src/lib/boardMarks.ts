@@ -1,3 +1,4 @@
+import { itemAt } from './item-at.ts';
 /**
  * What each group shows on the projected board (#1338): a shape, a tone and
  * its number, so a student finds their group from their seat by more than
@@ -19,7 +20,7 @@ export interface GroupMark {
 export function groupMark(index: number): GroupMark {
   const slot = index % BOARD_SHAPES.length;
   return {
-    shape: BOARD_SHAPES[slot],
+    shape: itemAt(BOARD_SHAPES, slot),
     tone: (slot + 1) as BoardTone,
     number: index + 1,
   };

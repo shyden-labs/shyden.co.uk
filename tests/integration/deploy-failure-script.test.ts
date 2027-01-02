@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -111,7 +112,7 @@ beforeAll(async () => {
       // `null` is a route that never answers, so presence is read with `in`.
       const reply =
         key in routes
-          ? routes[key]
+          ? itemAt(routes, key)
           : { status: 404, body: { message: 'Not Found' } };
       if (reply === null) return; // never answer: the script must time out
       response.writeHead(reply.status, {
@@ -174,7 +175,7 @@ const posted = (method: string, url: string) => {
     (request) => request.method === method && request.url === url,
   );
   expect(matching.length, `requests at ${method} ${url}`).toBe(1);
-  return JSON.parse(matching[0].body) as Record<string, unknown>;
+  return JSON.parse(itemAt(matching, 0).body) as Record<string, unknown>;
 };
 
 describe('a failed deploy with no open notice', () => {
@@ -208,11 +209,11 @@ describe('a failed deploy with no open notice', () => {
 
   it('asks GitHub with the workflow token', async () => {
     await run();
-    expect(received[0].auth).toBe('Bearer gh-token');
+    expect(itemAt(received, 0).auth).toBe('Bearer gh-token');
   });
 });
 
-describe('only a failure on develop is reported', () => {
+describe('only a failure on a branch dev deploys itself is reported', () => {
   it('a run in which nothing failed says so, and nothing else', async () => {
     const { code, out } = await run({
       NEEDS: JSON.stringify({
@@ -230,7 +231,7 @@ describe('only a failure on develop is reported', () => {
     const { code, out } = await run({ GITHUB_REF_NAME: '725-plant' });
     expect(code, out).toBe(0);
     expect(out).toBe(
-      'Failed: deploy-dev.\nFall-back: none.\nA failure on 725-plant, not develop: no notice.\n',
+      'Failed: deploy-dev.\nFall-back: none.\nA failure on 725-plant, which dev is not deployed from: no notice.\n',
     );
   });
 
@@ -394,7 +395,7 @@ describe('a production release that fails its live check (#748)', () => {
         ? {}
         : { 'fall-back': { result: fallBack, outputs: {} } }),
     });
-  const prod = (needs: string, ref = 'main') => ({
+  const prod = (needs: string, ref = 'v1.4.0') => ({
     DEPLOY_PIPELINE: 'prod',
     GITHUB_REF_NAME: ref,
     NEEDS: needs,
@@ -407,7 +408,7 @@ describe('a production release that fails its live check (#748)', () => {
     expect(issue.title).toBe(PROD_TITLE);
     expect(issue.assignees).toEqual(['ShydenMcM']);
     expect(String(issue.body).split('\n')[0]).toBe(
-      'A production release from `main` failed.',
+      'The production release `v1.4.0` failed.',
     );
     expect(String(issue.body)).toContain(
       `- Fall-back: waiting for approval in \`prod\`. Approving it makes production serve deployment \`d-prev\` again, the one live before this release: https://github.com/shyden-labs/shyden.co.uk/actions/runs/${RUN}`,
@@ -438,16 +439,18 @@ describe('a production release that fails its live check (#748)', () => {
     expect(
       String(posted('POST', `${REPO}/issues/900/comments`).body),
     ).toContain(
-      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`main\` (commit \`${SHA}\`) and the live site now differ.`,
+      `- Fall-back: done. Production serves deployment \`d-prev\` again, the one live before this release, so \`v1.4.0\` (commit \`${SHA}\`) and the live site now differ.`,
     );
     expect(outcome.out).toContain('Commented on the open notice, #900.');
   });
 
-  it('a prod failure on any branch but main sends nothing', async () => {
+  it('a prod failure on anything but a release tag sends nothing', async () => {
     const { code, out } = await run(prod(prodNeeds(), 'develop'));
     expect(code, out).toBe(0);
     expect(asked()).toEqual([]);
-    expect(out).toContain('A failure on develop, not main: no notice.');
+    expect(out).toContain(
+      'A failure on develop, which production is not deployed from: no notice.',
+    );
   });
 
   it('a pipeline it does not know stops before any request', async () => {

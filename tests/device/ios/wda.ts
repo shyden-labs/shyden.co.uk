@@ -85,7 +85,7 @@ export function httpFor(baseUrl: string): Http {
       response = await fetch(baseUrl + path, {
         method,
         headers: { 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(WDA_COMMAND_CEILING_MS),
       });
     } catch (error) {

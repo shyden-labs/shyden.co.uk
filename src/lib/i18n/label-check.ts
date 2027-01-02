@@ -1,3 +1,4 @@
+import { itemAt } from '../item-at.ts';
 import { isLabel, type BackTranslationUnit } from './back-translate.ts';
 import { LOCALES, type Locale } from './locales.ts';
 import type { SiteStrings } from './site.ts';
@@ -82,11 +83,10 @@ const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 /** The code point that ends where `index` starts, or '' at the start. */
 const codePointBefore = (text: string, index: number): string => {
   if (index === 0) return '';
-  const low = text.charCodeAt(index - 1);
-  const high = index >= 2 ? text.charCodeAt(index - 2) : 0;
-  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff
-    ? text.slice(index - 2, index)
-    : text.slice(index - 1, index);
+  // A code point above U+FFFF takes two places, so read from two back it
+  // answers whole; anything else there is a neighbour, not this one's half.
+  const fromTwoBack = index >= 2 ? (text.codePointAt(index - 2) ?? 0) : 0;
+  return text.slice(index - (fromTwoBack > 0xffff ? 2 : 1), index);
 };
 
 /** The code point that starts at `index`, or '' at the end. */
@@ -343,7 +343,7 @@ const SITE_PAGES: Record<keyof SiteStrings, string> = {
 export function renderedOn(key: string): string {
   if (key.startsWith('csv.')) return 'the CSV file a teacher downloads';
   if (!key.startsWith('site.')) return '/classroom-groups';
-  const section = key.slice('site.'.length).split(/[.[ ]/)[0];
+  const section = itemAt(key.slice('site.'.length).split(/[.[ ]/), 0);
   if (!Object.hasOwn(SITE_PAGES, section))
     throw new Error(
       `renderedOn: site.ts has no section "${section}" with a page (${key})`,

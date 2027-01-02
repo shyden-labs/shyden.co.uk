@@ -22,6 +22,6 @@ export default defineConfig({
     // The verbose listing its command once named (a reporter on the command
     // line replaces this whole list), then what loading each file cost.
     reporters: ['verbose'],
-    globalSetup: unit.test?.globalSetup,
+    globalSetup: unit.test?.globalSetup ?? [],
   },
 });

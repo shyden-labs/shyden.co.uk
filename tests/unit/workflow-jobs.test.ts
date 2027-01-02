@@ -1,3 +1,4 @@
+import { itemAt } from '../../src/lib/item-at.ts';
 import { describe, it, expect } from 'vitest';
 import {
   RUNNER_DEFAULT_TIMEOUT_MINUTES,
@@ -352,7 +353,8 @@ describe('no job runs on the runner default budget (#157)', () => {
         '  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n',
       'fixture.yml',
     );
-    const [caller, ordinary] = jobs;
+    const caller = itemAt(jobs, 0);
+    const ordinary = itemAt(jobs, 1);
     expect(caller.uses).toBe('./.github/workflows/ci.yml');
     // GitHub refuses `runs-on` beside a job-level `uses:`, so a caller asks
     // for no runner of its own; the jobs it calls do.
